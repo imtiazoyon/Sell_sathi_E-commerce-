@@ -6,8 +6,8 @@ A separate marketplace prototype inspired by the shopping flow of Daraz Banglade
 - Live Supabase test catalog: 500 products in 24 categories (194 base products from the public [DummyJSON products API](https://dummyjson.com/docs/products), expanded with clearly labeled synthetic variants). Prices are illustrative BDT values, images are sample thumbnails from DummyJSON, not Daraz listings.
 - Responsive storefront, categories, search, sorting, flash deals, related-product suggestions, cart and mock checkout.
 - Buyer and administrator access-code login. Start a private isolated demo workspace to generate separate high-entropy codes; each expires after seven days. Codes are hashed server-side; admin actions are not allowed for a buyer code. This is a **sandbox**, not a production customer-account system. The signed-in test owner can switch between roles in the same browser; separate browsers can sign in with the appropriate code.
-- Admin panel: add/edit products, compress and upload up to ten sample JPEG images, toggle product visibility, confirm/cancel orders, mark mock payment, inspect audit log.
-- Rule-based agent: read metrics and propose product/order actions. The owner must approve changes. No real AI inference, ad spending, messaging, shipping or payment integration.
+- Admin panel: add/edit products, compress and upload up to ten sample JPEG images, toggle product visibility, update storefront banner/announcement, pause checkout in maintenance mode, confirm/cancel orders, mark mock payment, inspect audit log.
+- Rule-based agent: read metrics and propose product/order and website-settings actions. The owner must approve changes. No real AI inference, ad spending, messaging, shipping or payment integration.
 - Server-side checks: isolated workspaces, private RLS tables, capability-scoped RPCs, idempotent mutations, stock reservation and cancellation, captured prices, stale edit rejections, and bounded test sessions. No real customer names, addresses, phone numbers or financial information.
 
 ## Project layout
