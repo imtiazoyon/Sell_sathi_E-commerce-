@@ -48,5 +48,22 @@ await assert.rejects(()=>action(admin,'product_hide',{id:pDelete.id,revision:pDe
 await assert.rejects(()=>action(buyer,'checkout',{items:[{id:pDelete.id,quantity:1,price:pDelete.price}]}));
 const nextItem=await action(admin,'product_add',{title:'After deletion',category:'qa',price:700,stock:2,description:'test'});assert(nextItem.product_id>item.id);
 
+
+const remain=await rpc('lab_snapshot',[admin]);const victim=remain.products.find(x=>x.active&&x.stock>=2);
+const savedCount=remain.orders.length;
+await assert.rejects(()=>action(buyer,'checkout',{items:[{id:victim.id,quantity:1,price:victim.price+1}]}));
+await assert.rejects(()=>action(buyer,'checkout',{items:[{id:victim.id,quantity:0,price:victim.price}]}));
+await assert.rejects(()=>action(buyer,'checkout',{items:[{id:victim.id,quantity:99,price:victim.price},{id:victim.id,quantity:1,price:victim.price}]}));
+assert.equal((await rpc('lab_snapshot',[admin])).orders.length,savedCount);
+assert.equal((await rpc('lab_snapshot',[admin])).products.find(x=>x.id===victim.id).stock,victim.stock);
+const pendingOrder=await action(buyer,'checkout',{items:[{id:victim.id,quantity:1,price:victim.price}]});
+const current=(await rpc('lab_snapshot',[admin])).products.find(x=>x.id===victim.id);
+await action(admin,'product_delete',{id:current.id,revision:current.revision});
+await action(admin,'cancel',{order_id:pendingOrder.order_id});
+const afterCancel=await rpc('lab_snapshot',[admin]);
+assert(!afterCancel.products.some(x=>x.id===victim.id));
+assert.equal(afterCancel.orders.find(x=>x.id===pendingOrder.order_id).status,'cancelled');
+assert.equal(afterCancel.orders.find(x=>x.id===pendingOrder.order_id).items[0].price,victim.price);
+
 console.log('PASS: delete with preserved orders, 500 catalog, private tables, separate roles/workspaces, order price, idempotency, stock reservation/cancel, stale edits, product add/hide, payment gate');
 await db.close();
