@@ -34,5 +34,19 @@ s=await rpc('lab_snapshot',[admin]);assert.equal(s.orders[0].paid,false);assert.
 assert.equal((await rpc('lab_snapshot',[buyer2])).orders.length,0);assert.equal((await rpc('lab_snapshot',[buyer2])).products.find(x=>x.id===p.id).stock,p.stock);
 let added=await action(admin,'product_add',{title:'Test only',category:'lab',price:500,stock:3,description:'Synthetic',image:'data:image/jpeg;base64,AAAA'}); s=await rpc('lab_snapshot',[admin]);assert.equal(s.products.length,501);const item=s.products.find(x=>x.id===added.product_id);assert.equal(item.image,'data:image/jpeg;base64,AAAA');await assert.rejects(()=>action(admin,'product_edit',{id:item.id,revision:item.revision,title:item.title,category:item.category,price:item.price,stock:item.stock,description:item.description,image:'data:text/html;base64,AAAA'}));
 await action(admin,'product_hide',{id:item.id,revision:item.revision,active:false});assert.equal((await rpc('lab_snapshot',[buyer])).products.length,500);
-const cfg={hero_title:'New banner',hero_subtitle:'Test store',announcement:'Demo only',maintenance:true};await assert.rejects(()=>action(buyer,'site_update',cfg));await action(admin,'site_update',cfg);assert.equal((await rpc('lab_snapshot',[buyer])).settings.hero_title,'New banner');assert.equal((await rpc('lab_snapshot',[buyer2])).settings.maintenance,false);await assert.rejects(()=>action(buyer,'checkout',{items:[{id:p.id,quantity:1,price:p.price}]}));await action(admin,'site_update',{...cfg,maintenance:false});assert.equal((await rpc('lab_snapshot',[buyer])).settings.maintenance,false);console.log('PASS: 500 catalog, private tables, separate roles/workspaces, order price, idempotency, stock reservation/cancel, stale edits, product add/hide, payment gate');
+const cfg={hero_title:'New banner',hero_subtitle:'Test store',announcement:'Demo only',maintenance:true};await assert.rejects(()=>action(buyer,'site_update',cfg));await action(admin,'site_update',cfg);assert.equal((await rpc('lab_snapshot',[buyer])).settings.hero_title,'New banner');assert.equal((await rpc('lab_snapshot',[buyer2])).settings.maintenance,false);await assert.rejects(()=>action(buyer,'checkout',{items:[{id:p.id,quantity:1,price:p.price}]}));await action(admin,'site_update',{...cfg,maintenance:false});assert.equal((await rpc('lab_snapshot',[buyer])).settings.maintenance,false);
+const pre=await rpc('lab_snapshot',[admin]);const pDelete=pre.products.find(x=>x.id===p.id);const dkey=crypto.randomUUID();
+await assert.rejects(()=>action(buyer,'product_delete',{id:pDelete.id,revision:pDelete.revision}));
+await assert.rejects(()=>action(admin,'product_delete',{id:pDelete.id,revision:pDelete.revision-1}));
+assert.equal((await action(admin,'product_delete',{id:pDelete.id,revision:pDelete.revision},dkey)).deleted,true);
+assert.equal((await action(admin,'product_delete',{id:pDelete.id,revision:pDelete.revision},dkey)).deleted,true);
+assert(!(await rpc('lab_snapshot',[admin])).products.some(x=>x.id===p.id));
+assert(!(await rpc('lab_snapshot',[buyer])).products.some(x=>x.id===p.id));
+assert((await rpc('lab_snapshot',[buyer2])).products.some(x=>x.id===p.id));
+assert((await rpc('lab_snapshot',[admin])).orders.find(x=>x.id===order.order_id).items.some(x=>x.product_id===p.id));
+await assert.rejects(()=>action(admin,'product_hide',{id:pDelete.id,revision:pDelete.revision+1,active:true}));
+await assert.rejects(()=>action(buyer,'checkout',{items:[{id:pDelete.id,quantity:1,price:pDelete.price}]}));
+const nextItem=await action(admin,'product_add',{title:'After deletion',category:'qa',price:700,stock:2,description:'test'});assert(nextItem.product_id>item.id);
+
+console.log('PASS: delete with preserved orders, 500 catalog, private tables, separate roles/workspaces, order price, idempotency, stock reservation/cancel, stale edits, product add/hide, payment gate');
 await db.close();

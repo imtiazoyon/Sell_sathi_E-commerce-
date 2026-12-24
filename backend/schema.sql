@@ -15,7 +15,7 @@ create table commerce_lab.products(
  workspace uuid references commerce_lab.workspaces(id) on delete cascade, id integer, title text not null, category text not null,
  price integer not null check(price between 1 and 100000000),stock integer not null check(stock between 0 and 100000),
  rating numeric not null default 0,discount integer not null default 0,image text not null default '',description text not null default '',
- active boolean not null default true, revision integer not null default 1, primary key(workspace,id)
+ active boolean not null default true, deleted_at timestamptz, revision integer not null default 1, primary key(workspace,id)
 );
 create table commerce_lab.orders(
  workspace uuid references commerce_lab.workspaces(id) on delete cascade, id bigint generated always as identity,
@@ -74,7 +74,7 @@ declare w uuid;r text;
 begin
  select wid,role into w,r from commerce_lab.identity(p_token);
  return jsonb_build_object('role',r,'expires_at',(select expires_at from commerce_lab.workspaces where id=w),'settings',(select settings from commerce_lab.workspaces where id=w),
- 'products',coalesce((select jsonb_agg(to_jsonb(p)-'workspace' order by p.id) from commerce_lab.products p where workspace=w and (r='admin' or active)),'[]'::jsonb),
+ 'products',coalesce((select jsonb_agg(to_jsonb(p)-'workspace' order by p.id) from commerce_lab.products p where workspace=w and deleted_at is null and (r='admin' or active)),'[]'::jsonb),
  'orders',coalesce((select jsonb_agg(to_jsonb(o)-'workspace'||jsonb_build_object('items',coalesce((select jsonb_agg(to_jsonb(i)-'workspace'-'order_id' order by i.product_id) from commerce_lab.order_items i where i.workspace=w and i.order_id=o.id),'[]'::jsonb)) order by o.id desc) from commerce_lab.orders o where workspace=w),'[]'::jsonb),
  'audit',case when r='admin' then coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc) from (select kind,created_at,result from commerce_lab.actions where workspace=w order by created_at desc limit 40) q),'[]'::jsonb) else '[]'::jsonb end);
 end $$;
@@ -85,7 +85,7 @@ p commerce_lab.products%rowtype;o commerce_lab.orders%rowtype;line jsonb;seen in
 begin
  select wid,role into w,r from commerce_lab.identity(p_token);
  if p_key is null or p_data is null or jsonb_typeof(p_data)<>'object' or length(p_data::text)>150000 then raise exception 'Invalid request';end if;
- if (r='buyer' and p_action not in ('checkout')) or (r='admin' and p_action not in ('product_add','product_edit','product_hide','confirm','cancel','pay','site_update')) then raise exception 'Action not allowed for role' using errcode='42501';end if;
+ if (r='buyer' and p_action not in ('checkout')) or (r='admin' and p_action not in ('product_add','product_edit','product_hide','product_delete','confirm','cancel','pay','site_update')) then raise exception 'Action not allowed for role' using errcode='42501';end if;
  perform 1 from commerce_lab.workspaces where id=w and expires_at>now() for update;
  if not found then raise exception 'Demo session expired';end if;
  fp:=commerce_lab.hash_token(p_action||':'||p_data::text);
@@ -102,22 +102,29 @@ begin
   end if;
   if nm is null or length(nm) not between 1 and 120 or ct is null or length(ct) not between 1 and 60 or length(desc_text)>500 or pr is null or pr not between 1 and 100000000 or qty is null or qty not between 0 and 100000 then raise exception 'Invalid product details';end if;
   if p_action='product_add' then
-   if (select count(*) from commerce_lab.products where workspace=w)>=550 then raise exception 'Demo product limit reached';end if;
+   if (select count(*) from commerce_lab.products where workspace=w and deleted_at is null)>=550 then raise exception 'Demo product limit reached';end if;
    select coalesce(max(id),0)+1 into pid from commerce_lab.products where workspace=w;
    insert into commerce_lab.products(workspace,id,title,category,description,price,stock,image) values(w,pid,nm,ct,desc_text,pr,qty,coalesce(photo,''));
   else
    pid:=(p_data->>'id')::integer;rev:=(p_data->>'revision')::integer;
    update commerce_lab.products set title=nm,category=ct,description=desc_text,price=pr,stock=qty,image=coalesce(photo,image),revision=revision+1
-   where workspace=w and id=pid and revision=rev;
+   where workspace=w and id=pid and revision=rev and deleted_at is null;
    if not found then raise exception 'Product changed; reload and review';end if;
   end if;
   out:=jsonb_build_object('product_id',pid);
  elsif p_action='product_hide' then
   pid:=(p_data->>'id')::integer;rev:=(p_data->>'revision')::integer;
   if jsonb_typeof(p_data->'active') is distinct from 'boolean' then raise exception 'Invalid visibility';end if;
-  update commerce_lab.products set active=(p_data->>'active')::boolean,revision=revision+1 where workspace=w and id=pid and revision=rev;
+  update commerce_lab.products set active=(p_data->>'active')::boolean,revision=revision+1 where workspace=w and id=pid and revision=rev and deleted_at is null;
   if not found then raise exception 'Product changed; reload and review';end if;
   out:=jsonb_build_object('product_id',pid);
+ elsif p_action='product_delete' then
+  pid:=(p_data->>'id')::integer;rev:=(p_data->>'revision')::integer;
+  -- Delete from both buyer and admin catalogs; keep a minimal tombstone to preserve past order links.
+  update commerce_lab.products set active=false,deleted_at=now(),image='',description='',revision=revision+1
+  where workspace=w and id=pid and revision=rev and deleted_at is null;
+  if not found then raise exception 'Product changed or deleted; reload and review';end if;
+  out:=jsonb_build_object('product_id',pid,'deleted',true);
  elsif p_action='site_update' then
   nm:=btrim(p_data->>'hero_title');ct:=btrim(p_data->>'hero_subtitle');desc_text:=btrim(p_data->>'announcement');
   if nm is null or length(nm) not between 1 and 80 or ct is null or length(ct) not between 1 and 160 or desc_text is null or length(desc_text) not between 1 and 100 or jsonb_typeof(p_data->'maintenance') is distinct from 'boolean' then raise exception 'Invalid website settings';end if;
@@ -132,7 +139,7 @@ begin
    pid:=(line->>'id')::integer;qty:=(line->>'quantity')::integer;pr:=(line->>'price')::integer;
    if pid is null or qty is null or qty not between 1 and 99 or pr is null or pid=any(seen) then raise exception 'Invalid or duplicate cart item';end if;
    seen:=array_append(seen,pid);
-   select * into p from commerce_lab.products where workspace=w and id=pid and active;
+   select * into p from commerce_lab.products where workspace=w and id=pid and active and deleted_at is null;
    if not found or p.stock<qty or p.price<>pr then raise exception 'Price or stock changed; review cart';end if;
    update commerce_lab.products set stock=stock-qty,revision=revision+1 where workspace=w and id=pid;
    insert into commerce_lab.order_items values(w,oid,pid,p.title,qty,p.price);
