@@ -10,7 +10,7 @@ export function cartView() {
   }));
   const total = entries.reduce((n, x) => n + (x.p?.price || 0) * x.qty, 0);
   return (
-    '<div class="panel"><h1>Shopping cart</h1><p class="muted">Mock checkout only. No payment or delivery.</p>' +
+    '<div class="panel"><h1>Shopping cart</h1><p class="muted">Preview checkout only. No payment will be charged or delivery arranged.</p>' +
     entries
       .map(({ p, qty }) =>
         p
@@ -37,7 +37,7 @@ export function cartView() {
         money(total) +
         '</h2><button class="primary" data-checkout ' +
         (cfg().maintenance ? 'disabled' : '') +
-        '>Place test order</button></div>'
+        '>Create preview order</button></div>'
       : '<p style="margin:15px 0">Your cart is empty.</p><button class="primary" data-nav="store">Continue shopping</button>') +
     '</div>'
   );
@@ -100,11 +100,11 @@ export function handleCartClick(e, d) {
       state.cart = {};
       persist();
       state.page = 'account';
-      toast('Test order #' + result.order_id + ' created. No money charged.');
+      toast('Preview order #' + result.order_id + ' created. No money charged.');
       try {
         await refresh();
       } catch {
-        toast('Order placed. Refresh to see it.');
+        toast('Preview order created. Refresh to see it.');
       }
       requestRender();
     });

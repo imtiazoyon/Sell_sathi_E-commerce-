@@ -60,7 +60,7 @@ const idle=p=>p.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
 async function login(page,role,email){
  await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();
  await page.locator('.inbox-head').click();
- const form=page.locator('[data-account-role='+role+']');await form.locator('[name=email]').fill(email);await form.locator('[name=password]').fill('synthetic-password');await form.locator('button').click();
+ const form=page.locator('[data-form=account-login]');await form.locator('[name=email]').fill(email);await form.locator('[name=password]').fill('synthetic-password');await form.locator('button').click();
  await idle(page);await page.locator('.chat-shell').waitFor();
 }
 async function send(p,body){await p.locator('#chat-message').fill(body);await p.locator('.chat-send').click();await idle(p);await p.locator('.chat-text').filter({hasText:body}).last().waitFor();}

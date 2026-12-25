@@ -5,7 +5,7 @@ import { cfg } from './settings.js';
 import { mutate, refresh } from './api.js';
 export function agentView() {
   return (
-    '<div class="panel"><h2>Business Agent <span class="pill">Rule-based test</span></h2><p class="muted">Ask about sales or stock, or give a command. The agent proposes changes; you review and approve. No paid AI or external messaging.</p><div class="row" style="margin-top:12px">' +
+    '<div class="panel"><h2>Business Agent <span class="pill">Rule-based assistant</span></h2><p class="muted">Ask about sales or stock, or give a command. The agent proposes changes; you review and approve. No paid AI or external messaging.</p><div class="row" style="margin-top:12px">' +
     ['sales', 'low stock', 'pending orders', 'restock']
       .map((x) => '<button data-ask="' + x + '">' + pretty(x) + '</button>')
       .join('') +
@@ -104,7 +104,7 @@ export function askAgent(raw) {
         data: {
           order_id: order.id,
         },
-        description: action + ' test order #' + order.id,
+        description: action + ' preview order #' + order.id,
         key: crypto.randomUUID(),
       };
     else msg = 'Order not found.';
@@ -115,7 +115,7 @@ export function askAgent(raw) {
         ...cfg(),
         maintenance: q.endsWith('on'),
       },
-      description: q.endsWith('on') ? 'Pause demo checkout' : 'Resume demo checkout',
+      description: q.endsWith('on') ? 'Pause checkout' : 'Resume checkout',
       key: crypto.randomUUID(),
     };
   } else if (/^banner\s*:/i.test(raw)) {
@@ -158,22 +158,22 @@ export function askAgent(raw) {
           category: p[1],
           price,
           stock,
-          description: 'Agent-created test product',
+          description: 'Created through Business Agent',
         },
         description: 'Add ' + p[0] + ' at ' + money(price) + ' · stock ' + stock,
         key: crypto.randomUUID(),
       };
     } else msg = 'Use: add: Name | category | price | stock';
   } else if (/আজ|গত মাস|last month|today/.test(q))
-    msg = 'That reporting period is not available in this test yet.';
+    msg = 'That reporting period is not available yet.';
   else if (/বিক্রি|sales|revenue|সেল/.test(q)) {
     const paid = state.data.orders.filter((o) => o.paid && o.status === 'confirmed');
     msg =
-      'Mock paid sales: ' +
+      'Recorded order value (preview): ' +
       money(paid.reduce((n, o) => n + o.total, 0)) +
       ' · ' +
       paid.length +
-      ' paid orders in this demo.';
+      ' orders with preview payments recorded.';
   } else if (/pending|পেন্ডিং|অর্ডার/.test(q))
     msg = state.data.orders.filter((o) => o.status === 'pending').length + ' orders pending.';
   else if (/restock|রিস্টক|কিনতে/.test(q))
@@ -222,7 +222,7 @@ export function handleAgentClick(e, d) {
       state.draft = null;
       state.chat.push({
         mine: false,
-        text: 'Approved test action completed.',
+        text: 'Approved action completed.',
       });
       try {
         await refresh();

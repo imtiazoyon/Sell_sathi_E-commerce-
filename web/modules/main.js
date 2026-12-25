@@ -1,8 +1,8 @@
 import { cfg, handleSettingsSubmit } from './settings.js';
 import { $, app, run, requestRender, registerRenderer, closeModal, toast } from './ui.js';
 import { state } from './state.js';
-import { session, handleRedirect } from './account-session.js';
-import { loginView, accountView, handleAuthClick, handleAuthSubmit } from './auth.js';
+import { session, handleRedirect, logoutAccount } from './account-session.js';
+import { loginView, accountView, handleAuthClick, handleAuthSubmit, resetLocal } from './auth.js';
 import {
   storeView,
   handleCatalogClick,
@@ -21,9 +21,10 @@ export function render() {
   document.body.classList.toggle('chat-active',!!chatting);
   if(!chatting)stopChat();
   document.querySelector('.testbar').textContent =
-    'SALESSATHI COMMERCE LAB • ' + cfg().announcement + ' • TEST ONLY';
+    'SALESSATHI MARKET • ' + cfg().announcement;
+  document.querySelectorAll('[data-seller-only]').forEach(el=>el.hidden=state.role!=='admin'||!session||!!session.recovery);
   $('cartCount').textContent = Object.values(state.cart).reduce((a, b) => a + b, 0);
-  if (state.page === 'login' || (!state.role && state.page !== 'store')) {
+  if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {
     app.innerHTML = loginView();
     return;
   }
@@ -36,6 +37,8 @@ export function render() {
 }
 
 export function nav(p) {
+  if(session?.recovery){state.page='login';requestRender();return}
+  if(p==='admin'&&state.role!=='admin'){p=state.role?'account':'login'}
   if(p==='chat'&&!state.role)state.nextPage='chat';else if(p!=='chat'&&p!=='login')state.nextPage=null;
   state.page = p;
   state.q = '';
@@ -65,6 +68,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (state.busy) return;
+  if(session?.recovery){if(d.logout!==undefined)handleAuthClick(e,d);return;}
   if (d.nav) {
     nav(d.nav);
     return;
@@ -110,14 +114,14 @@ document.addEventListener('change', (e) => {
 
 const redirectResult=handleRedirect();
 if (session?.recovery) {state.page='login';requestRender();}
-else if (state.token || session)
+else if (session)
   run(async () => {
     try {
       await refresh();
       state.page = state.role === 'admin' ? 'admin' : 'store';
       requestRender();
     } catch (e) {
-      app.innerHTML = loginView();
+      await logoutAccount();resetLocal();state.page='login';requestRender();
       toast('Could not restore session. Please log in or retry when connected.');
     }
   });

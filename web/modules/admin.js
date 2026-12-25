@@ -11,7 +11,7 @@ export function metrics() {
     ['Stock units', active.reduce((a, p) => a + p.stock, 0)],
     ['Pending orders', state.data.orders.filter((o) => o.status === 'pending').length],
     [
-      'Mock paid sales',
+      'Recorded order value (preview)',
       money(
         state.data.orders
           .filter((o) => o.paid && o.status === 'confirmed')
@@ -24,9 +24,7 @@ export function metrics() {
 export function adminView() {
   if (state.role !== 'admin')
     return (
-      '<div class="portal panel"><h1>Admin login required</h1><p class="muted">Buyer access cannot edit products or orders.</p><button class="primary" data-nav="login">Login</button>' +
-      (state.saved.admin ? '<button data-switch="admin">Use saved admin code</button>' : '') +
-      '</div>'
+      '<div class="portal panel"><h1>Seller access required</h1><p class="muted">This section is available only to authorized sellers.</p><button class="primary" data-nav="account">My account</button></div>'
     );
   const rows = state.data.products.filter(
     (p) =>
@@ -36,9 +34,7 @@ export function adminView() {
       ),
   );
   return (
-    '<section class="adminhead"><div><h1>SalesSathi Seller Center</h1><p>Admin workspace · test data only</p></div><div class="row"><button data-switch="buyer" ' +
-    (!state.saved.buyer ? 'disabled' : '') +
-    '>Open storefront</button><button data-nav="chat">Inbox</button><button data-logout>Logout</button></div></section><div class="metrics">' +
+    '<section class="adminhead"><div><h1>SalesSathi Seller Center</h1><p>Manage your catalog, orders and customer support</p></div><div class="row"><button data-nav="store">Open storefront</button><button data-nav="chat">Inbox</button><button data-logout>Logout</button></div></section><div class="metrics">' +
     metrics()
       .map(
         ([k, v]) => '<div class="metric"><small>' + k + '</small><strong>' + v + '</strong></div>',

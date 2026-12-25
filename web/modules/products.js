@@ -55,7 +55,7 @@ export function card(p) {
     money(p.price) +
     '</div><div class="rate">★ ' +
     Number(p.rating).toFixed(1) +
-    ' <span>• Demo</span></div><div class="cardfooter"><small>' +
+    ' <span>· Illustrative rating</span></div><div class="cardfooter"><small>' +
     (p.stock > 0 ? 'In stock: ' + p.stock : 'Sold out') +
     '</small><button class="add" data-add="' +
     p.id +
@@ -91,7 +91,7 @@ export function detail(p) {
       p.id +
       '" ' +
       (p.stock === 0 || state.role !== 'buyer' ? 'disabled' : '') +
-      '>Add to cart</button></div><p class="muted">Test product only. No real order or delivery.</p></div></div><h3>Related products</h3><div class="grid related">' +
+      '>Add to cart</button></div><p class="muted">Catalog preview. Payment and delivery are not available.</p></div></div><h3>Related products</h3><div class="grid related">' +
       (rel.map(card).join('') || '<p>No related items.</p>') +
       '</div>',
   );
@@ -113,7 +113,7 @@ export function productForm(p) {
       (p?.stock ?? 0) +
       '"></label></div><label>Description<textarea name="description" maxlength="500">' +
       esc(p?.description || '') +
-      '</textarea></label><label>Product image (optional)<input type="file" name="photo" accept="image/*"><small>Compressed to JPEG below 80 KB; ten demo uploads per workspace.</small></label><button class="primary">Save product</button></form>',
+      '</textarea></label><label>Product image (optional)<input type="file" name="photo" accept="image/*"><small>Compressed to JPEG below 80 KB; Up to ten uploaded photos per store.</small></label><button class="primary">Save product</button></form>',
   );
 }
 
@@ -154,7 +154,7 @@ export function handleProductsClick(e, d) {
   }
   if (d.visibility) {
     const p = product(d.visibility);
-    if (p && confirm((p.active ? 'Hide ' : 'Show ') + p.title + ' in this test store?'))
+    if (p && confirm((p.active ? 'Hide ' : 'Show ') + p.title + ' in the storefront?'))
       run(() =>
         doAction('product_hide', {
           id: p.id,

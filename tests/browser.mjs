@@ -11,20 +11,19 @@ const root = new URL("../", import.meta.url);
 const read = (name) => fs.readFileSync(new URL(name, root), "utf8");
 const origin = "http://127.0.0.1:38149";
 const db = new PGlite();
-await db.exec("create role anon; create role authenticated;");
+await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read("backend/schema.sql"));
 await db.exec(read("backend/public_catalog.sql"));
 await db.exec(
   "insert into commerce_lab.templates select n,'Synthetic product '||n,case when n%2=0 then 'lab' else 'other' end,500+n,10,4,0,'','Fake fixture',n,1 from generate_series(1,500)n",
 );
-await db.exec("set role anon");
-const names = {
-  lab_open: ["p_admin", "p_buyer"],
-  lab_snapshot: ["p_token"],
-  lab_action: ["p_token", "p_action", "p_data", "p_key"],
-  lab_public_catalog: [],
-};
-async function rpc(name, args) {
+await db.exec(read("backend/account_auth.sql"));
+const buyer=crypto.randomUUID(),admin=crypto.randomUUID(),emails={"buyer@example.invalid":buyer,"admin@example.invalid":admin},issued=new Map();
+for(const [email,id] of Object.entries(emails))await db.query("insert into auth.users values($1,$2,now(),'{}')",[id,email]);
+await db.query("insert into commerce_lab.account_admins values($1)",[admin]);
+const names={account_snapshot:[],account_action:["p_action","p_data","p_key"],lab_public_catalog:[]};
+async function rpc(name, args, id=null) {
+  await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
   assert(Object.hasOwn(names, name));
   const values = names[name].map((k) =>
     k === "p_data" ? JSON.stringify(args[k]) : args[k],
@@ -73,12 +72,22 @@ try {
       return;
     }
     const pathname = url.pathname;
+    if(pathname.startsWith("/auth/v1/")){
+      if(pathname.endsWith("/token")){
+        const d=req.postDataJSON(),id=emails[d.email];
+        if(!id||d.password!=="synthetic-password")return route.fulfill({status:400,json:{error_code:"invalid_credentials"}});
+        const token=crypto.randomUUID();issued.set(token,id);
+        return route.fulfill({status:200,json:{access_token:token,refresh_token:crypto.randomUUID(),expires_in:3600}});
+      }
+      if(pathname.endsWith("/logout")){issued.delete((req.headers().authorization||"").replace("Bearer ",""));return route.fulfill({status:204,body:""});}
+      return route.fulfill({status:400,json:{}});
+    }
     if (pathname.startsWith("/rest/v1/rpc/")) {
       assert.equal(req.headers().apikey, "synthetic-local-fixture");
       try {
         await route.fulfill({
           status: 200,
-          json: await rpc(pathname.split("/").at(-1), req.postDataJSON()),
+          json: await rpc(pathname.split("/").at(-1), req.postDataJSON(),issued.get((req.headers().authorization||"").replace("Bearer ",""))),
         });
       } catch (e) {
         await route.fulfill({
@@ -138,25 +147,20 @@ try {
   await page.getByText("Related products", { exact: true }).waitFor();
   await click("[data-close]");
   await click("[data-nav=login]");
-  await page.locator("details summary").click();
-  await fill("[data-role=admin] input[name=code]", "bad");
-  await click("[data-role=admin] button.primary");
-  assert(
-    (await page.locator("#toast").innerText()).includes("Invalid demo session"),
-  );
-  await click("[data-create]");
-  await page.locator("#modal .code").first().waitFor();
-  const admin = await page.locator("#modal .code").nth(0).innerText(),
-    buyer = await page.locator("#modal .code").nth(1).innerText();
-  assert.equal(admin.length, 64);
-  assert.equal(buyer.length, 64);
-  assert.notEqual(admin, buyer);
-  const snap = () => rpc("lab_snapshot", { p_token: admin });
-  assert.equal((await snap()).products.length, 500);
-  await page.locator("#modal [data-close]").last().click();
-  await click("[data-nav=admin]");
-  await page.getByText("Admin login required").waitFor();
-  await click("[data-nav=store]");
+  assert.equal(await page.locator("[data-form=account-login]").count(),1);
+  assert.equal(await page.locator("details,[data-create],[data-account-role]").count(),0);
+  const login=async(email,password="synthetic-password")=>{
+    await fill("[data-form=account-login] [name=email]",email);
+    await fill("[data-form=account-login] [name=password]",password);
+    await click("[data-form=account-login] button.primary");
+  };
+  const signAs=async(email)=>{await click("[data-nav=account]");await click("[data-logout]");await login(email)};
+  await login("buyer@example.invalid","wrong-password");
+  assert((await page.locator("#toast").innerText()).includes("Incorrect email or password"));
+  await login("buyer@example.invalid");
+  const snap=()=>rpc("account_snapshot",{},admin);
+  assert.equal((await snap()).products.length,500);
+  assert.equal(await page.locator("[data-seller-only]").isVisible(),false);
   await page.locator('[data-add="1"]').first().waitFor();
   await click('[data-add="1"]');
   await click('[data-add="2"]');
@@ -166,13 +170,13 @@ try {
   assert.equal(await page.locator('[data-qty="1"]').inputValue(), "2");
   await click('[data-remove="2"]');
   await click("[data-checkout]");
-  await page.getByText("My test orders").waitFor();
+  await page.getByText("My orders").waitFor();
   let s = await snap();
   assert.equal(s.orders.length, 1);
   const oid = s.orders[0].id;
   assert.equal(s.orders[0].total, 1002);
   assert.equal(s.products.find((p) => p.id === 1).stock, 8);
-  await click("[data-switch=admin]");
+  await signAs("admin@example.invalid");
   await click("[data-admin=orders]");
   await click('[data-order="' + oid + '"][data-action=confirm]');
   await click('[data-order="' + oid + '"][data-action=pay]');
@@ -223,7 +227,7 @@ try {
   assert(!(await snap()).products.some((p) => p.id === item.id));
   await click("[data-admin=agent]");
   await click("[data-ask=sales]");
-  await page.getByText("Mock paid sales:", { exact: false }).last().waitFor();
+  await page.getByText("Recorded order value (preview):", { exact: false }).last().waitFor();
   await fill("[data-form=agent] input", "price #1 1500");
   await click("[data-form=agent] button");
   await click("[data-reject]");
@@ -237,20 +241,20 @@ try {
   await page.locator("[name=maintenance]").check();
   await click("[data-form=site-settings] button.primary");
   assert.equal((await snap()).settings.maintenance, true);
-  await click("[data-switch=buyer]");
+  await signAs("buyer@example.invalid");
   await page.getByText("Maintenance mode:", { exact: false }).first().waitFor();
   await click('[data-add="1"]');
   await click("[data-nav=cart]");
   assert.equal(await page.locator("[data-checkout]").isDisabled(), true);
   await click("[data-nav=account]");
-  await click("[data-switch=admin]");
+  await signAs("admin@example.invalid");
   await click("[data-admin=agent]");
   await fill("[data-form=agent] input", "maintenance off");
   await click("[data-form=agent] button");
   await click("[data-approve]");
   assert.equal((await snap()).settings.maintenance, false);
   assert.equal((await snap()).settings.hero_title, "Example banner");
-  await click("[data-switch=buyer]");
+  await signAs("buyer@example.invalid");
   await page.reload();
   await page.getByText("Example banner", { exact: true }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -262,19 +266,14 @@ try {
   );
   await click("[data-nav=account]");
   await click("[data-logout]");
-  await page.getByRole("heading",{name:"Welcome to SalesSathi Market"}).waitFor();
-  await page.locator("details summary").click();
-  await fill("[data-role=admin] input[name=code]", buyer);
-  await click("[data-role=admin] button.primary");
-  assert((await page.locator("#toast").innerText()).includes("not a admin"));
-  await fill("[data-role=buyer] input[name=code]", buyer);
-  await click("[data-role=buyer] button.primary");
+  await page.getByRole("heading",{name:"Customer login"}).waitFor();
+  await login("buyer@example.invalid");
   await page.getByText("Example banner", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   assert.equal(modulePaths.size, 16);
   console.log(
-    "PASS: all 13 feature modules and main router, public browse/search/filter/sort/details, isolated login and role checks, cart/checkout, order confirmation/payment/cancellation, product CRUD/photo/hide/delete, Agent approve/cancel, maintenance, session reload and 390px mobile. No hosted traffic.",
+    "PASS: all 13 feature modules and main router, public browse/search/filter/sort/details, single verified login and role checks, cart/checkout, order confirmation/payment/cancellation, product CRUD/photo/hide/delete, Agent approve/cancel, maintenance, session reload and 390px mobile. No hosted traffic.",
   );
 } finally {
   await browser.close();

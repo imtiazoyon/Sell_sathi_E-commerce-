@@ -24,7 +24,7 @@ await add('admin@example.invalid','Admin test',true,true);
 const names={account_snapshot:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],lab_snapshot:['p_token'],lab_open:['p_admin','p_buyer'],lab_action:['p_token','p_action','p_data','p_key']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
 const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server'],headless:true});
-let signup,errors=[];
+let signup,errors=[],legacyRPCs=0;
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
  await context.route('**/*',async(route)=>{
@@ -48,7 +48,7 @@ try{
    await route.fulfill({status:400,json:{}});return;
   }
   if(path.startsWith('/rest/v1/rpc/')){
-   const n=path.split('/').at(-1),args=req.postDataJSON();assert(Object.hasOwn(names,n));
+   const n=path.split('/').at(-1),args=req.postDataJSON();assert(Object.hasOwn(names,n));if(['lab_open','lab_snapshot','lab_action'].includes(n))legacyRPCs++;
    const id=issued.get((req.headers().authorization||'').replace('Bearer ',''));
    try{
     await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
@@ -63,26 +63,26 @@ try{
   if(!/^(?:index\.html|style\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
   await route.fulfill({status:200,body:file==='modules/config.js'?config:read('web/'+file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
  });
+ await context.addInitScript(()=>{if(!sessionStorage.getItem('legacy-fixture-injected')){sessionStorage.setItem('legacy-fixture-injected','1');sessionStorage.setItem('ss-commerce-lab-v1',JSON.stringify({token:'a'.repeat(64),admin:'b'.repeat(64),buyer:'a'.repeat(64)}));sessionStorage.setItem('ss-commerce-lab-v1-cart',JSON.stringify({1:5}));}});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const idle=()=>page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
  const click=async(s)=>{await page.locator(s).filter({visible:true}).first().click();await idle();};
  const fill=async(s,t)=>page.locator(s).fill(t);
- await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();
- await click('[data-nav=login]');await click('[data-auth-mode=register]');
+ await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();assert.equal(await page.locator('#cartCount').innerText(),'0');assert.equal(await page.evaluate(()=>sessionStorage.getItem('ss-commerce-lab-v1')),null);
+ await click('[data-nav=login]');assert.equal(await page.locator('[data-form=account-login]').count(),1);assert.equal(await page.locator('[data-account-role], [data-create], [data-role], details').count(),0);assert(!(await page.locator('[data-form=account-login]').innerText()).match(/demo|test|admin/i));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);if(process.env.LOGIN_PREVIEW){await page.screenshot({path:process.env.LOGIN_PREVIEW+'-mobile.png'});await page.setViewportSize({width:1280,height:900});await page.screenshot({path:process.env.LOGIN_PREVIEW+'-desktop.png'});await page.setViewportSize({width:390,height:844});}await click('[data-auth-mode=register]');
  await fill('[name=name]','নতুন ক্রেতা');await fill('[name=email]','pending@example.invalid');await fill('[name=password]','synthetic-password');await fill('[name=confirm]','different-password');await click('[data-form=account-register] button');assert(!signup);assert((await page.locator('#toast').innerText()).includes('Passwords do not match'));
  await fill('[name=confirm]','synthetic-password');await click('[data-form=account-register] button');assert.equal(signup.data.name,'নতুন ক্রেতা');assert(!('role' in signup.data));await page.getByText('If the email can be registered', {exact:false}).waitFor();
  await add('pending@example.invalid','Pending',false);
- const login=async(role,email,password)=>{const f='[data-account-role='+role+']';await fill(f+' [name=email]',email);await fill(f+' [name=password]',password);await click(f+' button');};
- await login('buyer','pending@example.invalid','synthetic-password');assert((await page.locator('#toast').innerText()).includes('Verify your email'));
- await login('admin','buyer@example.invalid','synthetic-password');assert((await page.locator('#toast').innerText()).includes('not authorized'));
- await login('buyer','buyer@example.invalid','synthetic-password');await page.locator('[data-add]').first().waitFor();await click('[data-nav=account]');
- assert((await page.locator('#app').innerText()).includes('ক্রেতা পরীক্ষণ'));assert((await page.locator('#app').innerText()).includes('Verified email'));
+ const login=async(email,password)=>{const f='[data-form=account-login]';await fill(f+' [name=email]',email);await fill(f+' [name=password]',password);await click(f+' button');};
+ await login('pending@example.invalid','synthetic-password');assert((await page.locator('#toast').innerText()).includes('Verify your email'));
+ await login('buyer@example.invalid','synthetic-password');await page.locator('[data-add]').first().waitFor();await click('[data-nav=account]');
+ assert((await page.locator('#app').innerText()).includes('ক্রেতা পরীক্ষণ'));assert((await page.locator('#app').innerText()).includes('Verified email'));assert.equal(await page.locator('[data-seller-only]').isVisible(),false);assert.equal(await page.locator('#app [data-nav=admin]').count(),0);
  await page.reload();await idle();await click('[data-nav=account]');assert((await page.locator('#app').innerText()).includes('ক্রেতা পরীক্ষণ'));
- await click('[data-logout]');await login('admin','admin@example.invalid','synthetic-password');await page.getByText('Orders',{exact:true}).first().waitFor();
+ await click('[data-logout]');await login('admin@example.invalid','synthetic-password');await page.getByText('Orders',{exact:true}).first().waitFor();assert.equal(await page.locator('[data-admin=products]').isVisible(),true);
  assert((await page.locator('#app').innerText()).includes('Products'));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await click('[data-nav=account]');assert((await page.locator('#app').innerText()).includes('Admin test'));await click('[data-logout]');
  await click('[data-auth-mode=forgot]');await fill('[name=email]','buyer@example.invalid');await click('[data-form=account-forgot] button');assert((await page.locator('#app').innerText()).includes('If this email has an account'));
- assert.deepEqual(errors,[]);
- console.log('PASS: 390px browser registration/name, password mismatch, verification pending, buyer/admin role enforcement, refresh/session restore, logout and reset UI (synthetic Auth; real local SQL)');
+ assert.deepEqual(errors,[]);assert.equal(legacyRPCs,0);
+ console.log('PASS: 390px browser registration/name, password mismatch, verification pending, single login and server-derived buyer/admin role, refresh/session restore, logout and reset UI (synthetic Auth; real local SQL)');
 }finally{await browser.close();await db.close();}

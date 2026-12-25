@@ -3,20 +3,23 @@ import { esc, pretty, run } from './ui.js';
 import { doAction } from './api.js';
 export const baseCfg = {
   hero_title: 'Discover more. Shop smarter.',
-  hero_subtitle: '500 sample products, 24 categories. Explore Bangladesh’s test marketplace.',
-  announcement: 'TEST STORE — No real payments or delivery',
+  hero_subtitle: 'Explore our curated catalog across 24 categories.',
+  announcement: 'Catalog preview · Payments and delivery are not available',
   maintenance: false,
 };
 
-export const cfg = () => ({
-  ...baseCfg,
-  ...(state.data.settings || {}),
-});
+export const cfg = () => {
+ const current={...baseCfg,...(state.data.settings||{})};
+ // Map only the old built-in defaults; preserve administrator-authored settings.
+ if(current.hero_subtitle==='500 sample products, 24 categories. Explore Bangladesh’s test marketplace.')current.hero_subtitle=baseCfg.hero_subtitle;
+ if(current.announcement==='TEST STORE — No real payments or delivery')current.announcement=baseCfg.announcement;
+ return current;
+};
 
 export function maintenanceView() {
   const c = cfg();
   return (
-    '<div class="panel"><h2>Website maintenance</h2><p class="muted">Update the storefront banner and announcement, or temporarily pause test checkout. Changes appear immediately in the buyer view.</p><form class="form" data-form="site-settings"><label>Banner title<input name="hero_title" maxlength="80" required value="' +
+    '<div class="panel"><h2>Website maintenance</h2><p class="muted">Update the storefront banner and announcement, or temporarily pause checkout. Changes appear immediately in the buyer view.</p><form class="form" data-form="site-settings"><label>Banner title<input name="hero_title" maxlength="80" required value="' +
     esc(c.hero_title) +
     '"></label><label>Banner subtitle<input name="hero_subtitle" maxlength="160" required value="' +
     esc(c.hero_subtitle) +
@@ -24,7 +27,7 @@ export function maintenanceView() {
     esc(c.announcement) +
     '"></label><label class="row"><input name="maintenance" type="checkbox" ' +
     (c.maintenance ? 'checked' : '') +
-    ' style="width:auto"> Pause checkout (maintenance mode)</label><button class="primary">Save website settings</button></form><div class="row" style="margin:14px 0"><button data-refresh>Refresh storefront data</button><button data-admin="products">Manage product visibility</button><button data-codes>View test access codes</button></div><h3>Recent audit</h3>' +
+    ' style="width:auto"> Pause checkout (maintenance mode)</label><button class="primary">Save website settings</button></form><div class="row" style="margin:14px 0"><button data-refresh>Refresh storefront data</button><button data-admin="products">Manage product visibility</button></div><h3>Recent audit</h3>' +
     (state.data.audit.length
       ? state.data.audit
           .map(

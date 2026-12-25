@@ -17,7 +17,7 @@ export function orderList(admin = false) {
             '</p><p>' +
             money(o.total) +
             ' · ' +
-            (o.paid ? 'Mock paid' : 'Not paid') +
+            (o.paid ? 'Payment recorded (preview)' : 'Not paid') +
             '</p></div>' +
             (admin
               ? '<div class="row">' +
@@ -26,7 +26,7 @@ export function orderList(admin = false) {
                   : o.status === 'confirmed' && !o.paid
                     ? '<button data-order="' +
                       o.id +
-                      '" data-action="pay">Record mock payment</button>'
+                      '" data-action="pay">Record preview payment</button>'
                     : '') +
                 (o.status !== 'cancelled'
                   ? '<button class="danger" data-order="' +
@@ -38,12 +38,12 @@ export function orderList(admin = false) {
             '</div>',
         )
         .join('')
-    : '<p class="muted">No test orders yet.</p>';
+    : '<p class="muted">No orders yet.</p>';
 }
 
 export function handleOrdersClick(e, d) {
   if (d.order) {
-    if (confirm(pretty(d.action) + ' test order #' + d.order + '?'))
+    if (confirm(pretty(d.action) + ' preview order #' + d.order + '?'))
       run(() =>
         doAction(d.action, {
           order_id: +d.order,

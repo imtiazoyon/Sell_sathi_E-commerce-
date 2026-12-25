@@ -15,13 +15,13 @@ export async function rpc(n, args, account = false) {
     cache: 'no-store',
   });
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(j?.message || 'Connection unavailable');
+  if (!r.ok) throw new Error((j?.message || 'Connection unavailable').replace(/^Demo /,'Account '));
   return j;
 }
 
 export async function refresh() {
-  if (!state.token && !session) throw new Error('Please log in.');
-  let next = session ? await rpc('account_snapshot', {}, true) : await rpc('lab_snapshot', { p_token: state.token });
+  if (!session || session.recovery) throw new Error('Please log in.');
+  let next = await rpc('account_snapshot', {}, true);
   if (!next || !Array.isArray(next.products)) throw new Error('Store data unavailable.');
   state.role = next.role;
   state.data = next;
@@ -38,17 +38,15 @@ export async function mutate(action, params, key = null) {
       };
     key = state.pendingReq.key;
   }
-  let result = await rpc(session ? 'account_action' : 'lab_action', {
-    ...(session ? {} : { p_token: state.token }),
-    p_action: action, p_data: params, p_key: key,
-  }, !!session);
+  if (!session || session.recovery || !['buyer','admin'].includes(state.role)) throw Error('Please sign in.');
+  let result = await rpc('account_action', {p_action: action, p_data: params, p_key: key}, true);
   state.pendingReq = null;
   return result;
 }
 
 export async function doAction(action, params, key = null) {
   const result = await mutate(action, params, key);
-  toast('Test action completed.');
+  toast('Changes saved.');
   try {
     await refresh();
     requestRender();

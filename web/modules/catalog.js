@@ -38,10 +38,10 @@ export function storeView() {
   const featured = [...all].sort((a, b) => b.discount - a.discount).slice(0, 6);
   return (
     (cfg().maintenance
-      ? '<div class="callout"><b>Maintenance mode:</b> browsing is available but test checkout is paused.</div>'
+      ? '<div class="callout"><b>Maintenance mode:</b> browsing is available but checkout is paused.</div>'
       : '') +
     (!state.role
-      ? '<div class="callout row" style="justify-content:space-between"><span>Explore the demo catalog. Log in to place a mock order or manage the store.</span><button class="primary" data-nav="login">Admin / User login</button></div>'
+      ? '<div class="callout row" style="justify-content:space-between"><span>Welcome to SalesSathi Market. Sign in to save your orders and contact support.</span><button class="primary" data-nav="login">Sign in</button></div>'
       : '') +
     (!state.q && !state.cat
       ? '<div class="hero-wrap"><aside class="category-list"><b>SHOP BY CATEGORY</b>' +
@@ -56,19 +56,19 @@ export function storeView() {
               ' <span>›</span></button>',
           )
           .join('') +
-        '</aside><section class="hero"><div class="hero-copy"><span class="hero-kicker">MEGA SHOPPING DEMO</span><h1>' +
+        '</aside><section class="hero"><div class="hero-copy"><span class="hero-kicker">DISCOVER THE MARKET</span><h1>' +
         esc(cfg().hero_title) +
         '</h1><p>' +
         esc(cfg().hero_subtitle) +
         '</p><button data-jump="products">Shop the collection →</button></div>' +
-        '<div class="hero-visual" aria-label="Sample electronics and accessories"><div class="hero-disc"></div><div class="hero-laptop"><img src="' +
+        '<div class="hero-visual" aria-label="Featured electronics and accessories"><div class="hero-disc"></div><div class="hero-laptop"><img src="' +
         HERO_ART.laptop +
-        '" alt="Sample laptop"></div><div class="hero-phone"><img src="' +
+        '" alt="Laptop"></div><div class="hero-phone"><img src="' +
         HERO_ART.phone +
-        '" alt="Sample smartphone"></div><div class="hero-watch"><img src="' +
+        '" alt="Smartphone"></div><div class="hero-watch"><img src="' +
         HERO_ART.watch +
-        '" alt="Sample watch"></div><span class="hero-label">EXPLORE THE MARKET</span></div>' +
-        '</section></div><div class="features"><div><i>✓</i> Tested product catalog</div><div><i>🚚</i> Mock checkout</div><div><i>🛡</i> Separate secure roles</div><div><i>⚡</i> Agent-powered lab</div></div><div class="section-head"><h2>⚡ Flash deals</h2><small>Illustrative product offers</small></div><section class="flash"><div class="flashbar"><span>On sale now</span><button class="secondary" data-jump="products">Shop all</button></div><div class="grid">' +
+        '" alt="Watch"></div><span class="hero-label">EXPLORE THE MARKET</span></div>' +
+        '</section></div><div class="features"><div><i>✓</i> Product catalog</div><div><i>🚚</i> Order preview</div><div><i>🛡</i> Secure accounts</div><div><i>⚡</i> Customer support</div></div><div class="section-head"><h2>⚡ Flash deals</h2><small>Illustrative product offers</small></div><section class="flash"><div class="flashbar"><span>On sale now</span><button class="secondary" data-jump="products">Shop all</button></div><div class="grid">' +
         featured.map(card).join('') +
         '</div></section><div class="section-head"><h2>Categories</h2><small>' +
         cats.length +
