@@ -1,1 +1,1 @@
-{"name":"salessathi-commerce-lab","private":true,"type":"module","scripts":{"test":"node tests/backend.mjs && node tests/accounts.mjs"},"devDependencies":{"@electric-sql/pglite":"0.6.4"}}
+{"name":"salessathi-commerce-lab","private":true,"type":"module","scripts":{"test":"node tests/backend.mjs && node tests/accounts.mjs && node tests/chat.mjs"},"devDependencies":{"@electric-sql/pglite":"0.6.4"}}

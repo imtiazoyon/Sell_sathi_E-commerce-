@@ -19,7 +19,7 @@ async function accountLogin(email,password,expected){
   resetLocal();
   const data=await refresh();
   if(data.role!==expected)throw new Error(expected==='admin'?'This account is not authorized as an administrator.':'Use the administrator login for this account.');
-  state.page=expected==='admin'?'admin':'store';notice='';mode='login';requestRender();
+  state.page=state.nextPage==='chat'?'chat':expected==='admin'?'admin':'store';state.nextPage=null;notice='';mode='login';requestRender();
  }catch(e){await logoutAccount();resetLocal();state.page='login';throw e;}
 }
 
@@ -114,7 +114,7 @@ export function loginView() {
  '<div class="login-grid">'+loginForm('buyer','User login')+loginForm('admin','Admin login')+'</div><div class="row auth-links"><button class="primary" data-auth-mode="register">Create account</button><button data-auth-mode="forgot">Forgot password?</button><button data-auth-mode="resend">Resend verification</button></div><details><summary>Existing isolated demo workspaces</summary>'+demoLoginView()+'</details></div>';
 }
 export function accountView() {
-  if (session) return '<div class="panel"><h1>My account</h1><h2>'+esc(state.data.name)+'</h2><p class="muted">'+esc(state.data.email)+' · Verified email · '+(state.role==='admin'?'Administrator':'User')+'</p><button class="danger" data-logout>Logout</button></div><div class="panel"><h2>My test orders</h2>'+orderList(state.role==='admin')+'</div>';
+  if (session) return '<div class="panel"><h1>My account</h1><h2>'+esc(state.data.name)+'</h2><p class="muted">'+esc(state.data.email)+' · Verified email · '+(state.role==='admin'?'Administrator':'User')+'</p><div class="row"><button class="primary" data-nav="chat">Inbox</button><button class="danger" data-logout>Logout</button></div></div><div class="panel"><h2>My test orders</h2>'+orderList(state.role==='admin')+'</div>';
   return (
     '<div class="panel"><h1>My account</h1><p class="muted">' +
     (state.role === 'buyer' ? 'Demo buyer' : 'Demo administrator') +

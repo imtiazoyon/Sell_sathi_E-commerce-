@@ -15,7 +15,11 @@ import { rpc, refresh } from './api.js';
 import { handleProductsClick, handleProductsSubmit } from './products.js';
 import { handleOrdersClick } from './orders.js';
 import { handleAgentClick, handleAgentSubmit } from './agent.js';
+import { chatView, activateChat, stopChat, handleChatClick, handleChatInput, handleChatSubmit } from './chat.js';
 export function render() {
+  const chatting=state.page==='chat'&&session&&!session.recovery&&!!state.role;
+  document.body.classList.toggle('chat-active',!!chatting);
+  if(!chatting)stopChat();
   document.querySelector('.testbar').textContent =
     'SALESSATHI COMMERCE LAB • ' + cfg().announcement + ' • TEST ONLY';
   $('cartCount').textContent = Object.values(state.cart).reduce((a, b) => a + b, 0);
@@ -27,10 +31,12 @@ export function render() {
   else if (state.page === 'account') app.innerHTML = accountView();
   else if (state.page === 'cart') app.innerHTML = state.role === 'buyer' ? cartView() : loginView();
   else if (state.page === 'admin') app.innerHTML = adminView();
+  else if (state.page === 'chat') {app.innerHTML=chatView();activateChat();}
   else app.innerHTML = storeView();
 }
 
 export function nav(p) {
+  if(p==='chat'&&!state.role)state.nextPage='chat';else if(p!=='chat'&&p!=='login')state.nextPage=null;
   state.page = p;
   state.q = '';
   state.cat = '';
@@ -64,6 +70,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (
+    handleChatClick(d) ||
     handleCatalogClick(e, d) ||
     handleCartClick(e, d) ||
     handleAuthClick(e, d) ||
@@ -87,6 +94,7 @@ document.addEventListener('submit', (e) => {
   if (state.busy) return;
   const f = e.target,
     d = new FormData(f);
+  handleChatSubmit(f,d) ||
   handleCatalogSubmit(f, d) ||
     handleAuthSubmit(f, d) ||
     handleAdminSubmit(f, d) ||
@@ -94,6 +102,7 @@ document.addEventListener('submit', (e) => {
     handleSettingsSubmit(f, d) ||
     handleProductsSubmit(f, d);
 });
+document.addEventListener('input',handleChatInput);
 document.addEventListener('change', (e) => {
   handleCatalogChange(e);
   handleCartChange(e);

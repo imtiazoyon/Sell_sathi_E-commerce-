@@ -38,7 +38,7 @@ export function adminView() {
   return (
     '<section class="adminhead"><div><h1>SalesSathi Seller Center</h1><p>Admin workspace · test data only</p></div><div class="row"><button data-switch="buyer" ' +
     (!state.saved.buyer ? 'disabled' : '') +
-    '>Open storefront</button><button data-logout>Logout</button></div></section><div class="metrics">' +
+    '>Open storefront</button><button data-nav="chat">Inbox</button><button data-logout>Logout</button></div></section><div class="metrics">' +
     metrics()
       .map(
         ([k, v]) => '<div class="metric"><small>' + k + '</small><strong>' + v + '</strong></div>',

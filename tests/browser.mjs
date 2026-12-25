@@ -272,7 +272,7 @@ try {
   await page.getByText("Example banner", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  assert.equal(modulePaths.size, 15);
+  assert.equal(modulePaths.size, 16);
   console.log(
     "PASS: all 13 feature modules and main router, public browse/search/filter/sort/details, isolated login and role checks, cart/checkout, order confirmation/payment/cancellation, product CRUD/photo/hide/delete, Agent approve/cancel, maintenance, session reload and 390px mobile. No hosted traffic.",
   );

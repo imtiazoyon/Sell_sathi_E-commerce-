@@ -1,0 +1,100 @@
+// Synthetic verified accounts and browser UI over real isolated SQL; never sends live messages.
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require=createRequire(import.meta.url),{chromium}=require('playwright');
+const bundled=process.env.COMMERCE_CHROMIUM?null:(await import('@sparticuz/chromium')).default;
+const origin='http://127.0.0.1:38749';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const db=new PGlite();
+await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
+await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
+await db.exec("insert into commerce_lab.templates select n,'Synthetic product '||n,'lab',500+n,10,0,0,'','test',n,1 from generate_series(1,500)n");
+await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_chat.sql'));
+const accounts=new Map(),issued=new Map();
+async function add(email,name,admin=false){
+ const id=crypto.randomUUID();accounts.set(email,id);
+ await db.query("insert into auth.users values($1,$2,now(),$3::jsonb)",[id,email,JSON.stringify({name})]);
+ if(admin)await db.query('insert into commerce_lab.account_admins values($1)',[id]);
+}
+await add('buyer@example.invalid','নাফি');await add('buyer2@example.invalid','নাফি');await add('admin@example.invalid','Seller',true);
+const names={account_snapshot:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key']};
+const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
+const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server'],headless:true});
+let queue=Promise.resolve(),errors=[];
+async function rpc(n,args,id){
+ const task=queue.then(async()=>{
+  await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
+  try{const values=names[n].map(k=>k==='p_data'?JSON.stringify(args[k]):args[k]);return(await db.query('select public.'+n+'('+values.map((_,i)=>'$'+(i+1)).join(',')+') as v',values)).rows[0].v;}
+  finally{await db.exec('reset role');}
+ });
+ queue=task.catch(()=>{});return task;
+}
+async function context(viewport){
+ const ctx=await browser.newContext({viewport});
+ await ctx.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url());if(url.origin!==origin){await route.abort();return;}
+  if(url.pathname.startsWith('/auth/v1/')){
+   if(url.pathname.endsWith('/token')){
+    const payload=req.postDataJSON(),id=accounts.get(payload.email);
+    if(!id||payload.password!=='synthetic-password'){await route.fulfill({status:400,json:{error_code:'invalid_credentials'}});return;}
+    const token=crypto.randomUUID();issued.set(token,id);await route.fulfill({status:200,json:{access_token:token,refresh_token:crypto.randomUUID(),expires_in:3600}});return;
+   }
+   if(url.pathname.endsWith('/logout')){issued.delete((req.headers().authorization||'').replace('Bearer ',''));await route.fulfill({status:204,body:''});return;}
+   await route.fulfill({status:400,json:{}});return;
+  }
+  if(url.pathname.startsWith('/rest/v1/rpc/')){
+   const n=url.pathname.split('/').at(-1);assert(Object.hasOwn(names,n),n);
+   try{await route.fulfill({status:200,json:await rpc(n,req.postDataJSON(),issued.get((req.headers().authorization||'').replace('Bearer ','')))});}
+   catch(e){await route.fulfill({status:403,json:{message:e.message}});}return;
+  }
+  const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
+  if(!/^(?:index\.html|style\.css|app\.js|modules\/[a-z-]+\.js|assets\/chat-pattern\.svg)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
+  await route.fulfill({status:200,body:file==='modules/config.js'?config:read('web/'+file),
+   contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'text/html'});
+ });
+ const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));return page;
+}
+const idle=p=>p.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
+async function login(page,role,email){
+ await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();
+ await page.locator('.inbox-head').click();
+ const form=page.locator('[data-account-role='+role+']');await form.locator('[name=email]').fill(email);await form.locator('[name=password]').fill('synthetic-password');await form.locator('button').click();
+ await idle(page);await page.locator('.chat-shell').waitFor();
+}
+async function send(p,body){await p.locator('#chat-message').fill(body);await p.locator('.chat-send').click();await idle(p);await p.locator('.chat-text').filter({hasText:body}).last().waitFor();}
+try{
+ const buyer=await context({width:390,height:844});
+ await login(buyer,'buyer','buyer@example.invalid');
+ await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').innerText()).includes('দাম কত?'));
+ const admin=await context({width:390,height:844});await login(admin,'admin','admin@example.invalid');
+ await admin.locator('.chat-thread').first().waitFor();await admin.locator('.chat-thread').first().click();
+ await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();assert((await admin.locator('.chat-line.incoming').innerText()).includes('দাম কত?'));
+ await send(admin,'হ্যাঁ, পাওয়া যাবে।');
+ await buyer.getByText('হ্যাঁ, পাওয়া যাবে।',{exact:true}).waitFor({timeout:15000});
+ assert.equal(await buyer.locator('.chat-line.incoming').count(),1);
+ await buyer.locator('[data-chat-emoji-toggle]').click();await buyer.locator("[data-chat-emoji='👍']").click();
+ assert.equal(await buyer.locator('#chat-message').inputValue(),'👍');await buyer.locator('.chat-send').click();await idle(buyer);
+ await admin.locator('#chat-stream').getByText('👍',{exact:true}).waitFor({timeout:15000});
+ const other=await context({width:390,height:844});await login(other,'buyer','buyer2@example.invalid');
+ await other.getByText('Need help?',{exact:true}).waitFor();
+ assert.equal(await other.locator('.chat-text').count(),0);
+ await send(other,'<img src=x onerror=alert(1)>');assert.equal(await other.locator('.chat-text img').count(),0);
+ await admin.locator('[data-chat-back]').click();await admin.locator('.chat-thread').nth(1).waitFor({timeout:15000});
+ assert.equal(await admin.locator('.chat-thread').count(),2);
+ // Verify both same-name conversations are distinct.
+ const ids=await admin.locator('.chat-thread').evaluateAll(xs=>xs.map(x=>x.dataset.chatThread));assert.notEqual(ids[0],ids[1]);
+ await admin.locator('.chat-thread').filter({hasText:'দাম কত?'}).count().catch(()=>0);
+ await admin.locator('.chat-thread').filter({hasText:'You:'}).count().catch(()=>0);
+ await admin.setViewportSize({width:1280,height:900});await admin.locator('.chat-thread').filter({hasText:'👍'}).click();
+ await admin.locator('#chat-stream').getByText('হ্যাঁ, পাওয়া যাবে।',{exact:true}).waitFor();
+ assert.equal(await admin.locator('.chat-sidebar').isVisible(),true);
+ assert.equal(await buyer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.equal(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ if(process.env.CHAT_PREVIEW)await buyer.screenshot({path:process.env.CHAT_PREVIEW});
+ // Leaving chat resets state and prevents another account seeing old messages.
+ await buyer.locator('[data-chat-back]').click();await buyer.locator('.account-head').click();await buyer.locator('[data-logout]').click();await idle(buyer);assert.equal(await buyer.locator('.chat-text').count(),0);
+ assert.deepEqual(errors,[]);
+ console.log('PASS: two-way buyer/admin chat, automatic refresh, emoji, safe rendering, same-name privacy, mobile + desktop layout, account/logout isolation');
+}finally{await browser.close();await queue;await db.close();}
