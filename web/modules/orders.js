@@ -12,7 +12,7 @@ export function orderList(admin = false) {
             (o.status === 'confirmed' ? 'success' : '') +
             '">' +
             esc(o.status) +
-            '</span><p class="muted">' +
+            '</span>'+(admin && o.buyer_name ? '<p class="muted">Buyer: '+esc(o.buyer_name)+'</p>' : '')+'<p class="muted">' +
             o.items.map((i) => esc(i.title) + ' × ' + i.quantity).join(', ') +
             '</p><p>' +
             money(o.total) +

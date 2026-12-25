@@ -1,0 +1,88 @@
+// Isolated UI / SQL integration; the Auth provider is a synthetic stub, not real email delivery.
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require=createRequire(import.meta.url), {chromium}=require('playwright');
+const bundled=process.env.COMMERCE_CHROMIUM?null:(await import('@sparticuz/chromium')).default;
+const origin='http://127.0.0.1:38741';
+const read=(p)=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const db=new PGlite();
+await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
+await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
+await db.exec("insert into commerce_lab.templates select n,'Synthetic product '||n,'test',500+n,10,0,0,'','test',n,1 from generate_series(1,500)n");
+await db.exec(read('backend/account_auth.sql'));
+const users=new Map();const issued=new Map();
+async function add(email,name,confirmed,admin=false){
+ const id=crypto.randomUUID();
+ users.set(email,{id,confirmed,password:'synthetic-password'});
+ await db.query("insert into auth.users values($1,$2,case when $3 then now() else null end,$4::jsonb)",[id,email,confirmed,JSON.stringify({name})]);
+ if(admin)await db.query("insert into commerce_lab.account_admins values($1)",[id]);
+}
+await add('buyer@example.invalid','ক্রেতা পরীক্ষণ',true);
+await add('admin@example.invalid','Admin test',true,true);
+const names={account_snapshot:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],lab_snapshot:['p_token'],lab_open:['p_admin','p_buyer'],lab_action:['p_token','p_action','p_data','p_key']};
+const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
+const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server'],headless:true});
+let signup,errors=[];
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ await context.route('**/*',async(route)=>{
+  const req=route.request(),url=new URL(req.url());
+  if(url.origin!==origin){await route.abort();return;}
+  const path=url.pathname;
+  if(path.startsWith('/auth/v1/')){
+   const data=req.postDataJSON()||{};
+   if(path.endsWith('/signup')){
+    signup=data;await route.fulfill({status:200,json:{user:{email:data.email}}});return;
+   }
+   if(path.endsWith('/recover')||path.endsWith('/resend')||path.endsWith('/logout')){
+    await route.fulfill({status:200,json:{}});return;
+   }
+   if(path.endsWith('/token')){
+    const u=users.get(data.email);
+    if(!u||u.password!==data.password){await route.fulfill({status:400,json:{error_code:'invalid_credentials'}});return;}
+    if(!u.confirmed){await route.fulfill({status:400,json:{error_code:'email_not_confirmed'}});return;}
+    const t=crypto.randomUUID();issued.set(t,u.id);await route.fulfill({status:200,json:{access_token:t,refresh_token:crypto.randomUUID(),expires_in:3600}});return;
+   }
+   await route.fulfill({status:400,json:{}});return;
+  }
+  if(path.startsWith('/rest/v1/rpc/')){
+   const n=path.split('/').at(-1),args=req.postDataJSON();assert(Object.hasOwn(names,n));
+   const id=issued.get((req.headers().authorization||'').replace('Bearer ',''));
+   try{
+    await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
+    const values=names[n].map(k=>k==='p_data'?JSON.stringify(args[k]):args[k]);
+    const result=(await db.query('select public.'+n+'('+values.map((_,i)=>'$'+(i+1)).join(',')+') as v',values)).rows[0].v;
+    await route.fulfill({status:200,json:result});
+   }catch(e){await route.fulfill({status:403,json:{message:e.message}});}
+   finally{await db.exec('reset role');}
+   return;
+  }
+  const file=path==='/'?'index.html':path.slice(1);
+  if(!/^(?:index\.html|style\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
+  await route.fulfill({status:200,body:file==='modules/config.js'?config:read('web/'+file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
+ });
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const idle=()=>page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
+ const click=async(s)=>{await page.locator(s).filter({visible:true}).first().click();await idle();};
+ const fill=async(s,t)=>page.locator(s).fill(t);
+ await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();
+ await click('[data-nav=login]');await click('[data-auth-mode=register]');
+ await fill('[name=name]','নতুন ক্রেতা');await fill('[name=email]','pending@example.invalid');await fill('[name=password]','synthetic-password');await fill('[name=confirm]','different-password');await click('[data-form=account-register] button');assert(!signup);assert((await page.locator('#toast').innerText()).includes('Passwords do not match'));
+ await fill('[name=confirm]','synthetic-password');await click('[data-form=account-register] button');assert.equal(signup.data.name,'নতুন ক্রেতা');assert(!('role' in signup.data));await page.getByText('If the email can be registered', {exact:false}).waitFor();
+ await add('pending@example.invalid','Pending',false);
+ const login=async(role,email,password)=>{const f='[data-account-role='+role+']';await fill(f+' [name=email]',email);await fill(f+' [name=password]',password);await click(f+' button');};
+ await login('buyer','pending@example.invalid','synthetic-password');assert((await page.locator('#toast').innerText()).includes('Verify your email'));
+ await login('admin','buyer@example.invalid','synthetic-password');assert((await page.locator('#toast').innerText()).includes('not authorized'));
+ await login('buyer','buyer@example.invalid','synthetic-password');await page.locator('[data-add]').first().waitFor();await click('[data-nav=account]');
+ assert((await page.locator('#app').innerText()).includes('ক্রেতা পরীক্ষণ'));assert((await page.locator('#app').innerText()).includes('Verified email'));
+ await page.reload();await idle();await click('[data-nav=account]');assert((await page.locator('#app').innerText()).includes('ক্রেতা পরীক্ষণ'));
+ await click('[data-logout]');await login('admin','admin@example.invalid','synthetic-password');await page.getByText('Orders',{exact:true}).first().waitFor();
+ assert((await page.locator('#app').innerText()).includes('Products'));
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await click('[data-nav=account]');assert((await page.locator('#app').innerText()).includes('Admin test'));await click('[data-logout]');
+ await click('[data-auth-mode=forgot]');await fill('[name=email]','buyer@example.invalid');await click('[data-form=account-forgot] button');assert((await page.locator('#app').innerText()).includes('If this email has an account'));
+ assert.deepEqual(errors,[]);
+ console.log('PASS: 390px browser registration/name, password mismatch, verification pending, buyer/admin role enforcement, refresh/session restore, logout and reset UI (synthetic Auth; real local SQL)');
+}finally{await browser.close();await db.close();}

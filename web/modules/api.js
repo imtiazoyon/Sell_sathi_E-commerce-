@@ -1,11 +1,14 @@
 import { BASE, KEY } from './config.js';
 import { state } from './state.js';
+import { session, currentAccess } from './account-session.js';
 import { toast, requestRender } from './ui.js';
-export async function rpc(n, args) {
+export async function rpc(n, args, account = false) {
+  const access = account ? await currentAccess() : null;
   const r = await fetch(BASE + '/rest/v1/rpc/' + n, {
     method: 'POST',
     headers: {
       apikey: KEY,
+      ...(access ? { Authorization: 'Bearer '+access } : {}),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(args),
@@ -17,10 +20,8 @@ export async function rpc(n, args) {
 }
 
 export async function refresh() {
-  if (!state.token) throw new Error('Please log in to your demo workspace.');
-  let next = await rpc('lab_snapshot', {
-    p_token: state.token,
-  });
+  if (!state.token && !session) throw new Error('Please log in.');
+  let next = session ? await rpc('account_snapshot', {}, true) : await rpc('lab_snapshot', { p_token: state.token });
   if (!next || !Array.isArray(next.products)) throw new Error('Store data unavailable.');
   state.role = next.role;
   state.data = next;
@@ -37,12 +38,10 @@ export async function mutate(action, params, key = null) {
       };
     key = state.pendingReq.key;
   }
-  let result = await rpc('lab_action', {
-    p_token: state.token,
-    p_action: action,
-    p_data: params,
-    p_key: key,
-  });
+  let result = await rpc(session ? 'account_action' : 'lab_action', {
+    ...(session ? {} : { p_token: state.token }),
+    p_action: action, p_data: params, p_key: key,
+  }, !!session);
   state.pendingReq = null;
   return result;
 }

@@ -1,6 +1,7 @@
 import { cfg, handleSettingsSubmit } from './settings.js';
 import { $, app, run, requestRender, registerRenderer, closeModal, toast } from './ui.js';
 import { state } from './state.js';
+import { session, handleRedirect } from './account-session.js';
 import { loginView, accountView, handleAuthClick, handleAuthSubmit } from './auth.js';
 import {
   storeView,
@@ -98,7 +99,9 @@ document.addEventListener('change', (e) => {
   handleCartChange(e);
 });
 
-if (state.token)
+const redirectResult=handleRedirect();
+if (session?.recovery) {state.page='login';requestRender();}
+else if (state.token || session)
   run(async () => {
     try {
       await refresh();
@@ -106,7 +109,7 @@ if (state.token)
       requestRender();
     } catch (e) {
       app.innerHTML = loginView();
-      toast('Could not restore test session. Log in with your code or retry when connected.');
+      toast('Could not restore session. Please log in or retry when connected.');
     }
   });
 else
@@ -114,6 +117,7 @@ else
     try {
       state.data.products = await rpc('lab_public_catalog', {});
       requestRender();
+      if(redirectResult==='error')toast('Email link expired or invalid. Please request a new one.');
     } catch (e) {
       app.innerHTML =
         '<div class="panel"><h2>Store unavailable</h2><p>Check your connection and refresh.</p><button data-nav="store">Retry</button></div>';

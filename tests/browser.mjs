@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium: pw } = require("playwright");
-const chromium = (await import("@sparticuz/chromium")).default;
+const bundled = process.env.COMMERCE_CHROMIUM ? null : (await import("@sparticuz/chromium")).default;
 const root = new URL("../", import.meta.url);
 const read = (name) => fs.readFileSync(new URL(name, root), "utf8");
 const origin = "http://127.0.0.1:38149";
@@ -53,8 +53,8 @@ assert(
   candidateConfig.includes(origin) && !candidateConfig.includes(".supabase.co"),
 );
 const browser = await pw.launch({
-  executablePath: await chromium.executablePath(),
-  args: [...chromium.args, "--no-proxy-server"],
+  executablePath: process.env.COMMERCE_CHROMIUM || await bundled.executablePath(),
+  args: [...(bundled?.args || ["--no-sandbox"]), "--no-proxy-server"],
   headless: true,
 });
 let unexpected = [],
@@ -138,6 +138,7 @@ try {
   await page.getByText("Related products", { exact: true }).waitFor();
   await click("[data-close]");
   await click("[data-nav=login]");
+  await page.locator("details summary").click();
   await fill("[data-role=admin] input[name=code]", "bad");
   await click("[data-role=admin] button.primary");
   assert(
@@ -261,7 +262,8 @@ try {
   );
   await click("[data-nav=account]");
   await click("[data-logout]");
-  await page.getByText("Welcome to SalesSathi Market").waitFor();
+  await page.getByRole("heading",{name:"Welcome to SalesSathi Market"}).waitFor();
+  await page.locator("details summary").click();
   await fill("[data-role=admin] input[name=code]", buyer);
   await click("[data-role=admin] button.primary");
   assert((await page.locator("#toast").innerText()).includes("not a admin"));
@@ -270,7 +272,7 @@ try {
   await page.getByText("Example banner", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  assert.equal(modulePaths.size, 14);
+  assert.equal(modulePaths.size, 15);
   console.log(
     "PASS: all 13 feature modules and main router, public browse/search/filter/sort/details, isolated login and role checks, cart/checkout, order confirmation/payment/cancellation, product CRUD/photo/hide/delete, Agent approve/cancel, maintenance, session reload and 390px mobile. No hosted traffic.",
   );
