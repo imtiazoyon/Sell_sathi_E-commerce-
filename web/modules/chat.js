@@ -1,5 +1,5 @@
 import {state} from './state.js';
-import {session} from './account-session.js';
+import {session,currentAccess} from './account-session.js';
 import {rpc} from './api.js';
 import {esc,requestRender,run,toast} from './ui.js';
 
@@ -22,7 +22,7 @@ function status(s){const el=byId('chat-status');if(el)el.textContent=s;}
 
 function listMarkup(){
  if(!chat.threads.length)return '<div class="chat-empty-list"><span>✉</span><p>No conversations yet.</p><small>Customer messages will appear here.</small></div>';
- return chat.threads.map(t=>'<button class="chat-thread'+(chat.selected===t.id?' is-selected':'')+'" data-chat-thread="'+esc(t.id)+'"><span class="chat-avatar">'+esc(initials(t.buyer_name))+'</span><span class="chat-thread-text"><b>'+esc(t.buyer_name)+'</b><small>'+esc((t.last_role==='admin'?'You: ':'')+(t.preview||'Conversation'))+'</small><small class="chat-thread-ref">Chat '+esc(t.id.slice(0,6))+'</small></span><time>'+esc(safeTime(t.last_message_at,timeFmt))+'</time></button>').join('');
+ return chat.threads.map(t=>'<button class="chat-thread'+(chat.selected===t.id?' is-selected':'')+'" data-chat-thread="'+esc(t.id)+'"><span class="chat-avatar">'+esc(initials(t.buyer_name))+'</span><span class="chat-thread-text"><b>'+esc(t.buyer_name)+'</b><small>'+esc((t.last_role==='admin'?'Human: ':t.last_role==='ai'?'SalesSathi AI: ':'')+(t.preview||'Conversation'))+'</small><small class="chat-thread-ref">Chat '+esc(t.id.slice(0,6))+'</small></span><time>'+esc(safeTime(t.last_message_at,timeFmt))+'</time></button>').join('');
 }
 function messagesMarkup(){
  const chunks=[];let lastDate='';
@@ -31,9 +31,10 @@ function messagesMarkup(){
   const day=safeTime(m.sent_at,dateFmt);
   if(day!==lastDate){chunks.push('<div class="chat-date"><span>'+esc(day)+'</span></div>');lastDate=day;}
   const mine=m.sender_role===state.role;
-  chunks.push('<div class="chat-line '+(mine?'outgoing':'incoming')+'"><div class="chat-bubble"><span class="chat-text">'+esc(m.body)+'</span><span class="chat-time">'+esc(safeTime(m.sent_at,timeFmt))+(mine?' <span class="chat-check" aria-label="Sent">✓</span>':'')+'</span></div></div>');
+  const attribution=m.sender_role==='ai'?'SalesSathi AI':m.sender_role==='admin'?'Human':'';
+  chunks.push('<div class="chat-line '+(mine?'outgoing':'incoming')+'"><div class="chat-bubble"><span class="chat-text">'+esc(m.body)+'</span><span class="chat-time">'+esc(safeTime(m.sent_at,timeFmt))+(mine?' <span class="chat-check" aria-label="Sent">✓</span>':'')+'</span>'+(attribution?'<small class="chat-attribution">'+esc(attribution)+'</small>':'')+'</div></div>');
  }
- if(!chat.messages.length)chunks.push('<div class="chat-welcome"><span>👋</span><b>'+ (state.role==='buyer'?'Need help?':'Start the conversation') +'</b><p>'+ (state.role==='buyer'?'Send a message to SalesSathi Support.':'Send a reply to your customer.') +'</p></div>');
+ if(!chat.messages.length)chunks.push('<div class="chat-welcome"><span>👋</span><b>'+ (state.role==='buyer'?'Need help?':'Start the conversation') +'</b><p>'+ (state.role==='buyer'?'Ask SalesSathi AI for product information, or message a human seller.':'Send a reply to your customer.') +'</p></div>');
  return chunks.join('');
 }
 function paint({older=false,forceBottom=false}={}){
@@ -91,7 +92,7 @@ export function chatView(){
  if(!accountReady())return '<div class="portal panel"><h1>Inbox</h1><p class="muted">Sign in with a verified email account to message SalesSathi.</p><button class="primary" data-logout>Back to login</button></div>';
  ensureOwner();
  const admin=state.role==='admin', selected=!!chat.selected, thread=selectedThread(),name=admin?(thread?.buyer_name||'Customer'):'SalesSathi Support';
- const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div><button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="2000" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send message" type="submit">➤</button></form><small class="chat-safety">Don’t share payment details or passwords.</small></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
+ const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div><button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="2000" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send human message" type="submit">➤</button>'+(admin?'':'<button class="chat-ai-send" type="submit" name="ask_ai" value="1">Ask AI</button>')+'</form><small class="chat-safety">'+(admin?'Your replies are labelled Human.':'Ask AI sends your question to the AI assistant. The arrow sends to human support. Avoid private information, addresses, passwords and payment details.')+'</small></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
  return '<div class="chat-shell '+(admin?'chat-admin':'chat-buyer')+(admin&&selected?' chat-selected':'')+'">'+(admin?'<aside class="chat-sidebar"><div class="chat-sidebar-head"><button class="chat-round" data-chat-exit aria-label="Back to dashboard">←</button><div><h1>Inbox</h1><p>Customer conversations</p></div><button class="chat-round" data-chat-refresh aria-label="Refresh Inbox">↻</button></div><div class="chat-thread-list" id="chat-threads">'+listMarkup()+'</div></aside>':'')+conversation+'</div>';
 }
 function saveDraft(){const el=byId('chat-message');if(el)chat.drafts.set(draftKey(),el.value);}
@@ -124,6 +125,8 @@ export function handleChatInput(e){if(e.target.id==='chat-message'&&active())sav
 export function handleChatSubmit(f,d){
  if(f.dataset.form!=='market-chat')return false;
  const text=String(d.get('message')||'').trim(), thread=chat.selected, version=chat.version;
+ const askAI=state.role==='buyer'&&d.get('ask_ai')==='1';
+ if(askAI&&text.length>1200){toast('AI questions must be 1200 characters or less.');return true;}
  if(!text){toast('Write a message first.');return true;}
  const finger=JSON.stringify([state.role==='buyer'?'buyer':thread,text]);
  if(!chat.pending.has(finger))chat.pending.set(finger,crypto.randomUUID());
@@ -140,6 +143,17 @@ export function handleChatSubmit(f,d){
   const picker=byId('chat-emojis');if(picker)picker.hidden=true;
   paint({forceBottom:true});
   await refreshChat(true);
+  if(askAI){
+   status('SalesSathi AI is preparing a reply…');
+   try{
+    const token=await currentAccess();
+    const response=await fetch('https://sell-sathi.imtiazahmedoyon.workers.dev/api/agent/customer',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({threadId:result.thread_id,messageId:result.id}),cache:'no-store'});
+    const answer=await response.json().catch(()=>null);
+    if(!active()||chat.version!==version)return;
+    if(!response.ok)toast(answer?.error||'AI unavailable. Your message is still in the Inbox.');
+    await refreshChat(true);
+   }catch(e){if(active()&&chat.version===version){toast('AI unavailable. Your message is still in the Inbox.');await refreshChat(true);}}
+  }
  });
  return true;
 }

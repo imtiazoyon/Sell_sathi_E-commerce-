@@ -99,7 +99,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   if (state.busy) return;
   const f = e.target,
-    d = new FormData(f);
+    d = new FormData(f, e.submitter||undefined);
   handleCheckoutSubmit(f,d) ||
   handleChatSubmit(f,d) ||
   handleCatalogSubmit(f, d) ||
