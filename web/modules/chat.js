@@ -76,7 +76,10 @@ async function refreshChat(force=false){
    if(!chat.selected&&result.thread_id)chat.selected=result.thread_id;
    merge(result.messages);if(!chat.loadedOlder)chat.hasMore=!!result.has_more;
   }
-  status('Updated · refreshes every 4 seconds');
+  const threadMode=selectedThread();
+  const until=Date.parse(threadMode?.ai_wait_until||'');
+  const humanUntil=Date.parse(threadMode?.human_until||'');
+  status(until>Date.now()?'Human priority · AI waits '+Math.max(1,Math.ceil((until-Date.now())/1000))+'s':humanUntil>Date.now()?'Human support active · AI waits for reply':'Updated · refreshes every 4 seconds');
   paint();
  }catch(e){if(active()&&chat.version===version)status('Could not refresh. Trying again…');}
  finally{if(chat.version===version)chat.loading=false;}
@@ -92,7 +95,7 @@ export function chatView(){
  if(!accountReady())return '<div class="portal panel"><h1>Inbox</h1><p class="muted">Sign in with a verified email account to message SalesSathi.</p><button class="primary" data-logout>Back to login</button></div>';
  ensureOwner();
  const admin=state.role==='admin', selected=!!chat.selected, thread=selectedThread(),name=admin?(thread?.buyer_name||'Customer'):'SalesSathi Support';
- const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div><button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="'+(admin?2000:1200)+'" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send message" type="submit">➤</button></form><small class="chat-safety">'+(admin?'Your replies are labelled Human.':'SalesSathi AI may answer automatically. Human support can reply in the same conversation. Don’t share private information, addresses, passwords or payment details.')+'</small></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
+ const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div><button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="'+(admin?2000:1200)+'" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send message" type="submit">➤</button></form><small class="chat-safety">'+(admin?'Your replies are labelled Human.':'SalesSathi AI may answer automatically. If a human is helping, AI waits 2 minutes for their reply. Don’t share private information, addresses, passwords or payment details.')+'</small></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
  return '<div class="chat-shell '+(admin?'chat-admin':'chat-buyer')+(admin&&selected?' chat-selected':'')+'">'+(admin?'<aside class="chat-sidebar"><div class="chat-sidebar-head"><button class="chat-round" data-chat-exit aria-label="Back to dashboard">←</button><div><h1>Inbox</h1><p>Customer conversations</p></div><button class="chat-round" data-chat-refresh aria-label="Refresh Inbox">↻</button></div><div class="chat-thread-list" id="chat-threads">'+listMarkup()+'</div></aside>':'')+conversation+'</div>';
 }
 function saveDraft(){const el=byId('chat-message');if(el)chat.drafts.set(draftKey(),el.value);}
@@ -151,6 +154,7 @@ export function handleChatSubmit(f,d){
     const answer=await response.json().catch(()=>null);
     if(!active()||chat.version!==version)return;
     if(!response.ok)toast(answer?.error||'AI unavailable. Your message is still in the Inbox.');
+    else if(answer?.reason==='human-priority')toast('Human support has priority. AI will reply if no human responds in 2 minutes.');
     await refreshChat(true);
    }catch(e){if(active()&&chat.version===version){toast('AI unavailable. Your message is still in the Inbox.');await refreshChat(true);}}
   }
