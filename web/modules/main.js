@@ -1,0 +1,122 @@
+import { cfg, handleSettingsSubmit } from './settings.js';
+import { $, app, run, requestRender, registerRenderer, closeModal, toast } from './ui.js';
+import { state } from './state.js';
+import { loginView, accountView, handleAuthClick, handleAuthSubmit } from './auth.js';
+import {
+  storeView,
+  handleCatalogClick,
+  handleCatalogSubmit,
+  handleCatalogChange,
+} from './catalog.js';
+import { cartView, handleCartClick, handleCartChange } from './cart.js';
+import { adminView, handleAdminClick, handleAdminSubmit } from './admin.js';
+import { rpc, refresh } from './api.js';
+import { handleProductsClick, handleProductsSubmit } from './products.js';
+import { handleOrdersClick } from './orders.js';
+import { handleAgentClick, handleAgentSubmit } from './agent.js';
+export function render() {
+  document.querySelector('.testbar').textContent =
+    'SALESSATHI COMMERCE LAB • ' + cfg().announcement + ' • TEST ONLY';
+  $('cartCount').textContent = Object.values(state.cart).reduce((a, b) => a + b, 0);
+  if (state.page === 'login' || (!state.role && state.page !== 'store')) {
+    app.innerHTML = loginView();
+    return;
+  }
+  if (state.page === 'store') app.innerHTML = storeView();
+  else if (state.page === 'account') app.innerHTML = accountView();
+  else if (state.page === 'cart') app.innerHTML = state.role === 'buyer' ? cartView() : loginView();
+  else if (state.page === 'admin') app.innerHTML = adminView();
+  else app.innerHTML = storeView();
+}
+
+export function nav(p) {
+  state.page = p;
+  state.q = '';
+  state.cat = '';
+  state.limit = 24;
+  if (p === 'store' && !state.role && !state.data.products.length) {
+    run(async () => {
+      state.data.products = await rpc('lab_public_catalog', {});
+      requestRender();
+    });
+    return;
+  }
+  requestRender();
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth',
+  });
+}
+
+registerRenderer(render);
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('button,a[data-product]');
+  if (!button) return;
+  const d = button.dataset;
+  if (d.close !== undefined) {
+    closeModal();
+    return;
+  }
+  if (state.busy) return;
+  if (d.nav) {
+    nav(d.nav);
+    return;
+  }
+  if (
+    handleCatalogClick(e, d) ||
+    handleCartClick(e, d) ||
+    handleAuthClick(e, d) ||
+    handleAdminClick(e, d) ||
+    handleProductsClick(e, d) ||
+    handleOrdersClick(e, d)
+  )
+    return;
+  if (d.refresh !== undefined) {
+    run(async () => {
+      await refresh();
+      requestRender();
+      toast('Data refreshed');
+    });
+    return;
+  }
+  handleAgentClick(e, d);
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (state.busy) return;
+  const f = e.target,
+    d = new FormData(f);
+  handleCatalogSubmit(f, d) ||
+    handleAuthSubmit(f, d) ||
+    handleAdminSubmit(f, d) ||
+    handleAgentSubmit(f, d) ||
+    handleSettingsSubmit(f, d) ||
+    handleProductsSubmit(f, d);
+});
+document.addEventListener('change', (e) => {
+  handleCatalogChange(e);
+  handleCartChange(e);
+});
+
+if (state.token)
+  run(async () => {
+    try {
+      await refresh();
+      state.page = state.role === 'admin' ? 'admin' : 'store';
+      requestRender();
+    } catch (e) {
+      app.innerHTML = loginView();
+      toast('Could not restore test session. Log in with your code or retry when connected.');
+    }
+  });
+else
+  run(async () => {
+    try {
+      state.data.products = await rpc('lab_public_catalog', {});
+      requestRender();
+    } catch (e) {
+      app.innerHTML =
+        '<div class="panel"><h2>Store unavailable</h2><p>Check your connection and refresh.</p><button data-nav="store">Retry</button></div>';
+      throw e;
+    }
+  });
