@@ -18,6 +18,7 @@ await db.exec(
   "insert into commerce_lab.templates select n,'Synthetic product '||n,case when n%2=0 then 'lab' else 'other' end,500+n,10,4,0,'','Fake fixture',n,1 from generate_series(1,500)n",
 );
 await db.exec(read("backend/account_auth.sql"));
+await db.exec(read("backend/account_checkout.sql"));
 const buyer=crypto.randomUUID(),admin=crypto.randomUUID(),emails={"buyer@example.invalid":buyer,"admin@example.invalid":admin},issued=new Map();
 for(const [email,id] of Object.entries(emails))await db.query("insert into auth.users values($1,$2,now(),'{}')",[id,email]);
 await db.query("insert into commerce_lab.account_admins values($1)",[admin]);
@@ -170,11 +171,35 @@ try {
   assert.equal(await page.locator('[data-qty="1"]').inputValue(), "2");
   await click('[data-remove="2"]');
   await click("[data-checkout]");
+  await page.locator('[data-form=delivery-checkout]').waitFor();
+  await page.setViewportSize({width:390,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  await page.locator('[data-form=delivery-checkout] button[type=submit]').click();
+  assert.equal((await snap()).orders.length,0);
+  await fill('[name=name]','Synthetic recipient');
+  await fill('[name=phone]','01700000000');
+  await page.locator('[name=district]').selectOption('Dhaka');
+  await fill('[name=area]','Demo area');
+  await fill('[name=street]','Synthetic street 1');
+  await page.locator('[name=payment_method][value=online_preview]').check();
+  await page.locator('[name=preview_ack]').check();
+  await page.locator('[name=simulation_result]').selectOption('declined');
+  await click('[data-form=delivery-checkout] button[type=submit]');
+  assert.equal((await snap()).orders.length,0);
+  assert((await page.locator('#toast').innerText()).includes('declined'));
+  await page.locator('[name=simulation_result]').selectOption('cancelled');
+  await click('[data-form=delivery-checkout] button[type=submit]');
+  assert.equal((await snap()).orders.length,0);
+  await page.locator('[name=simulation_result]').selectOption('approved');
+  await click('[data-form=delivery-checkout] button[type=submit]');
   await page.getByText("My orders").waitFor();
+  await page.locator('.order-delivery summary').click();
+  assert(await page.getByText('Synthetic street 1, Demo area, Dhaka').isVisible());
+  await page.setViewportSize({width:1280,height:900});
   let s = await snap();
   assert.equal(s.orders.length, 1);
   const oid = s.orders[0].id;
-  assert.equal(s.orders[0].total, 1002);
+  assert.equal(s.orders[0].total, 1002);assert.equal(s.orders[0].delivery_address.phone,"01700000000");assert.equal(s.orders[0].payment_method,"online_preview");assert.equal(s.orders[0].paid,false);
   assert.equal(s.products.find((p) => p.id === 1).stock, 8);
   await signAs("admin@example.invalid");
   await click("[data-admin=orders]");
@@ -271,7 +296,7 @@ try {
   await page.getByText("Example banner", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  assert.equal(modulePaths.size, 16);
+  assert.equal(modulePaths.size, 17);
   console.log(
     "PASS: all 13 feature modules and main router, public browse/search/filter/sort/details, single verified login and role checks, cart/checkout, order confirmation/payment/cancellation, product CRUD/photo/hide/delete, Agent approve/cancel, maintenance, session reload and 390px mobile. No hosted traffic.",
   );

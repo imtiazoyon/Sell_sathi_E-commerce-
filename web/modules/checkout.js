@@ -1,0 +1,49 @@
+import {state,persist} from './state.js';
+import {product} from './products.js';
+import {esc,money,toast,requestRender,run} from './ui.js';
+import {mutate,refresh} from './api.js';
+import {cfg} from './settings.js';
+
+const districts='Bagerhat,Bandarban,Barguna,Barishal,Bhola,Bogura,Brahmanbaria,Chandpur,Chattogram,Chuadanga,Cox’s Bazar,Cumilla,Dhaka,Dinajpur,Faridpur,Feni,Gaibandha,Gazipur,Gopalganj,Habiganj,Jamalpur,Jashore,Jhalokati,Jhenaidah,Joypurhat,Khagrachhari,Khulna,Kishoreganj,Kurigram,Kushtia,Lakshmipur,Lalmonirhat,Madaripur,Magura,Manikganj,Meherpur,Moulvibazar,Munshiganj,Mymensingh,Naogaon,Narail,Narayanganj,Narsingdi,Natore,Netrokona,Nilphamari,Noakhali,Pabna,Panchagarh,Patuakhali,Pirojpur,Rajbari,Rajshahi,Rangamati,Rangpur,Satkhira,Shariatpur,Sherpur,Sirajganj,Sunamganj,Sylhet,Tangail,Thakurgaon,Chapainawabganj'.split(',').sort();
+const values=()=>state.checkoutDraft||{};
+const field=(name,label,opts='')=>'<label>'+label+'<input name="'+name+'" '+opts+' value="'+esc(values()[name]||'')+'"></label>';
+const items=()=>Object.entries(state.cart).map(([id,quantity])=>{
+ const p=product(id);if(!p||!p.active||quantity>p.stock||!Number.isInteger(quantity)||quantity<1)throw Error('Cart changed. Review your items.');
+ return {id:+id,quantity,price:p.price,title:p.title};
+});
+export function checkoutView(){
+ let lines;try{lines=items()}catch(e){return '<section class="panel"><h2>'+esc(e.message)+'</h2><button data-nav="cart">Back to cart</button></section>'}
+ if(!lines.length)return '<section class="panel"><h2>Your cart is empty</h2><button data-nav="store">Continue shopping</button></section>';
+ const total=lines.reduce((s,i)=>s+i.price*i.quantity,0);
+ return '<div class="checkout-heading"><button class="secondary" data-nav="cart">← Back to cart</button><h1>Checkout</h1><p class="muted">Preview only • No money charged or delivery arranged. Use sample details.</p></div><form class="checkout-layout" data-form="delivery-checkout"><section class="panel checkout-fields"><h2>1. Delivery address</h2><div class="checkout-grid">'+
+ field('name','Recipient name','autocomplete="name" required minlength="2" maxlength="100"')+
+ field('phone','Mobile number','type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="01XXXXXXXXX" required pattern="01[3-9][0-9]{8}" maxlength="11"')+
+ '<label>District<select name="district" required><option value="">Select district</option>'+districts.map(d=>'<option '+(values().district===d?'selected':'')+'>'+esc(d)+'</option>').join('')+'</select></label>'+
+ field('area','Upazila / Thana / Area','required minlength="2" maxlength="100"')+
+ '<label class="checkout-wide">House, road, village or full address<textarea name="street" required minlength="5" maxlength="250" rows="3">'+esc(values().street||'')+'</textarea></label>'+
+ field('postal','Postal code (optional)','inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')+
+ field('notes','Delivery instructions (optional)','maxlength="200"')+
+ '</div><h2>2. Payment method</h2><label class="checkout-radio"><input type="radio" name="payment_method" value="cod_preview" required '+(values().payment_method!=='online_preview'?'checked':'')+'> Cash on delivery <small>Preview only</small></label><label class="checkout-radio"><input type="radio" name="payment_method" value="online_preview" required '+(values().payment_method==='online_preview'?'checked':'')+'> Online payment simulation <small>No gateway connection</small></label><div class="checkout-simulation" id="checkoutSimulation" '+(values().payment_method==='online_preview'?'':'hidden')+'><label>Simulate payment result<select name="simulation_result"><option value="approved">Approved (simulation)</option><option value="declined">Declined (simulation)</option><option value="cancelled">Cancelled (simulation)</option></select></label><small>No payment credentials or money are used.</small></div></section>'+
+ '<aside class="panel checkout-summary"><h2>3. Order summary</h2>'+lines.map(i=>'<div class="checkout-line"><span>'+esc(i.title)+' × '+i.quantity+'</span><b>'+money(i.price*i.quantity)+'</b></div>').join('')+
+ '<div class="checkout-line"><span>Delivery fee</span><span>Not charged in preview</span></div><div class="checkout-line checkout-total"><b>Total</b><b>'+money(total)+'</b></div><label class="checkout-radio"><input name="preview_ack" type="checkbox" required> I understand this creates a preview order only. No payment or shipment.</label><button class="primary checkout-place" type="submit" '+(cfg().maintenance?'disabled':'')+'>Place preview order</button></aside></form>';
+}
+export function handleCheckoutSubmit(form,data){
+ if(form.dataset.form!=='delivery-checkout')return false;
+ if(!form.reportValidity())return true;
+ const f=Object.fromEntries(data),d={name:f.name.trim(),phone:f.phone.trim(),district:f.district,area:f.area.trim(),street:f.street.trim(),postal:f.postal.trim(),notes:f.notes.trim()};
+ state.checkoutDraft={...d,payment_method:f.payment_method};
+ if(f.payment_method==='online_preview'&&f.simulation_result!=='approved'){toast('Simulated payment '+(f.simulation_result==='declined'?'declined':'cancelled')+'. No order was created. Try again.');return true;}
+ run(async()=>{
+  if(state.role!=='buyer'||cfg().maintenance)throw Error('Checkout unavailable.');
+  const lines=items().map(({title,...line})=>line);
+  if(!lines.length)throw Error('Cart is empty.');
+  const res=await mutate('checkout',{items:lines,delivery_address:d,payment_method:f.payment_method,simulation_result:f.payment_method==='online_preview'?'approved':null,preview_ack:data.has('preview_ack')});
+  state.cart={};state.checkoutDraft=null;persist();state.page='account';
+  toast('Preview order #'+res.order_id+' created. No money charged.');
+  try{await refresh()}catch{toast('Order created. Refresh to view it.')}
+  requestRender();
+ });
+ return true;
+}
+
+export function handleCheckoutChange(e){if(e.target.name==='payment_method'&&e.target.form?.dataset.form==='delivery-checkout'){ const box=document.getElementById('checkoutSimulation');if(box)box.hidden=e.target.value!=='online_preview'; }}

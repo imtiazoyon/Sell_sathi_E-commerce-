@@ -1,6 +1,10 @@
 import { state } from './state.js';
 import { esc, money, pretty, run } from './ui.js';
 import { doAction } from './api.js';
+function deliveryDetails(o){
+ const a=o.delivery_address;if(!a)return '';
+ return '<details class="order-delivery"><summary>Delivery details · '+(o.payment_method==='online_preview'?'Online payment simulation':'Cash on delivery preview')+'</summary><p>'+esc(a.name)+' · '+esc(a.phone)+'</p><p>'+esc([a.street,a.area,a.district,a.postal].filter(Boolean).join(', '))+'</p>'+(a.notes?'<p>Notes: '+esc(a.notes)+'</p>':'')+'<small>No shipment or real payment.</small></details>';
+}
 export function orderList(admin = false) {
   return state.data.orders.length
     ? state.data.orders
@@ -18,7 +22,7 @@ export function orderList(admin = false) {
             money(o.total) +
             ' · ' +
             (o.paid ? 'Payment recorded (preview)' : 'Not paid') +
-            '</p></div>' +
+            '</p>'+deliveryDetails(o)+'</div>' +
             (admin
               ? '<div class="row">' +
                 (o.status === 'pending'

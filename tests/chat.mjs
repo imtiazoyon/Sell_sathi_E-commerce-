@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
 await db.exec("insert into commerce_lab.templates select n,'Product '||n,'lab',500,10,0,0,'','test',n,1 from generate_series(1,500)n");
-await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_chat.sql'));
+await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/account_chat.sql'));
 const ids={a:crypto.randomUUID(),b:crypto.randomUUID(),admin:crypto.randomUUID(),pending:crypto.randomUUID()};
 for(const [k,id] of Object.entries(ids))await db.query("insert into auth.users values($1,$2,case when $3 then now() else null end,$4::jsonb)",[id,k+'@example.invalid',k!=='pending',JSON.stringify({name:k==='a'||k==='b'?'নাফি':k,role:'admin'})]);
 await db.query('insert into commerce_lab.account_admins values($1)',[ids.admin]);

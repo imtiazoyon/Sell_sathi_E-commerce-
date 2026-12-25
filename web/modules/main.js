@@ -9,6 +9,7 @@ import {
   handleCatalogSubmit,
   handleCatalogChange,
 } from './catalog.js';
+import { checkoutView, handleCheckoutSubmit, handleCheckoutChange } from './checkout.js';
 import { cartView, handleCartClick, handleCartChange } from './cart.js';
 import { adminView, handleAdminClick, handleAdminSubmit } from './admin.js';
 import { rpc, refresh } from './api.js';
@@ -30,6 +31,7 @@ export function render() {
   }
   if (state.page === 'store') app.innerHTML = storeView();
   else if (state.page === 'account') app.innerHTML = accountView();
+  else if (state.page === 'checkout') app.innerHTML = state.role === 'buyer' ? checkoutView() : loginView();
   else if (state.page === 'cart') app.innerHTML = state.role === 'buyer' ? cartView() : loginView();
   else if (state.page === 'admin') app.innerHTML = adminView();
   else if (state.page === 'chat') {app.innerHTML=chatView();activateChat();}
@@ -98,6 +100,7 @@ document.addEventListener('submit', (e) => {
   if (state.busy) return;
   const f = e.target,
     d = new FormData(f);
+  handleCheckoutSubmit(f,d) ||
   handleChatSubmit(f,d) ||
   handleCatalogSubmit(f, d) ||
     handleAuthSubmit(f, d) ||
@@ -110,6 +113,7 @@ document.addEventListener('input',handleChatInput);
 document.addEventListener('change', (e) => {
   handleCatalogChange(e);
   handleCartChange(e);
+  handleCheckoutChange(e);
 });
 
 const redirectResult=handleRedirect();

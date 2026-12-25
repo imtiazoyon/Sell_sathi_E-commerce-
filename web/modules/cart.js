@@ -1,8 +1,7 @@
 import { state, persist } from './state.js';
 import { product, pic } from './products.js';
-import { esc, money, toast, $, closeModal, requestRender, run } from './ui.js';
+import { esc, money, toast, $, closeModal, requestRender } from './ui.js';
 import { cfg } from './settings.js';
-import { mutate, refresh } from './api.js';
 export function cartView() {
   const entries = Object.entries(state.cart).map(([id, qty]) => ({
     p: product(id),
@@ -37,7 +36,7 @@ export function cartView() {
         money(total) +
         '</h2><button class="primary" data-checkout ' +
         (cfg().maintenance ? 'disabled' : '') +
-        '>Create preview order</button></div>'
+        '>Proceed to checkout</button></div>'
       : '<p style="margin:15px 0">Your cart is empty.</p><button class="primary" data-nav="store">Continue shopping</button>') +
     '</div>'
   );
@@ -83,31 +82,9 @@ export function handleCartClick(e, d) {
     return true;
   }
   if (d.checkout !== undefined) {
-    run(async () => {
-      const items = Object.entries(state.cart).map(([id, quantity]) => {
-        const p = product(id);
-        if (!p) throw new Error('Product unavailable.');
-        return {
-          id: +id,
-          quantity,
-          price: p.price,
-        };
-      });
-      if (!items.length) return;
-      const result = await mutate('checkout', {
-        items,
-      });
-      state.cart = {};
-      persist();
-      state.page = 'account';
-      toast('Preview order #' + result.order_id + ' created. No money charged.');
-      try {
-        await refresh();
-      } catch {
-        toast('Preview order created. Refresh to see it.');
-      }
-      requestRender();
-    });
+    state.page = 'checkout';
+    requestRender();
+    window.scrollTo(0,0);
     return true;
   }
   return false;
