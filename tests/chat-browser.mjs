@@ -67,6 +67,9 @@ async function send(p,body){await p.locator('#chat-message').fill(body);await p.
 try{
  const buyer=await context({width:390,height:844});
  await login(buyer,'buyer','buyer@example.invalid');
+ assert.equal(await buyer.locator('[data-form=market-chat] button[type=submit]').count(),1);
+ assert.equal(await buyer.locator('.chat-ai-send').count(),0);
+ assert((await buyer.locator('.chat-safety').innerText()).includes('AI may answer automatically'));
  await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').innerText()).includes('দাম কত?'));
  const admin=await context({width:390,height:844});await login(admin,'admin','admin@example.invalid');
  await admin.locator('.chat-thread').first().waitFor();await admin.locator('.chat-thread').first().click();
@@ -74,6 +77,7 @@ try{
  await send(admin,'হ্যাঁ, পাওয়া যাবে।');
  await buyer.getByText('হ্যাঁ, পাওয়া যাবে।',{exact:true}).waitFor({timeout:15000});
  assert.equal(await buyer.locator('.chat-line.incoming').count(),1);
+ assert.equal(await buyer.locator('.chat-attribution').innerText(),'Human');
  await buyer.locator('[data-chat-emoji-toggle]').click();await buyer.locator("[data-chat-emoji='👍']").click();
  assert.equal(await buyer.locator('#chat-message').inputValue(),'👍');await buyer.locator('.chat-send').click();await idle(buyer);
  await admin.locator('#chat-stream').getByText('👍',{exact:true}).waitFor({timeout:15000});
