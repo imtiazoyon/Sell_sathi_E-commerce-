@@ -1,0 +1,61 @@
+import {PGlite} from '@electric-sql/pglite';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite(),read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+try{
+ await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
+ await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
+ await db.exec("insert into commerce_lab.templates select n,'Product '||n,'lab',500+n,10,0,0,'','fixture',n,1 from generate_series(1,500)n");
+ for(const f of ['account_auth','account_checkout','account_chat','customer_ai_chat','customer_ai_timer','phase1_fulfillment','phase2_variants','phase2_engagement','phase2_addresses','phase2_coupons','chat_order_drafts','controller_inbox'])await db.exec(read('backend/'+f+'.sql'));
+ await db.exec("update commerce_lab.customer_ai_config set enabled=true");
+ const users={buyer:crypto.randomUUID(),other:crypto.randomUUID(),empty:crypto.randomUUID(),admin:crypto.randomUUID(),admin2:crypto.randomUUID(),unverified:crypto.randomUUID()};
+ for(const [k,id] of Object.entries(users))await db.query("insert into auth.users values($1,$2,$3,$4)",[id,k+'@example.invalid',k==='unverified'?null:new Date().toISOString(),JSON.stringify({name:k==='buyer'||k==='other'?'Same name':k})]);
+ for(const k of ['admin','admin2','unverified'])await db.query('insert into commerce_lab.account_admins values($1)',[users[k]]);
+ const set=async k=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[k?users[k]:'']);await db.exec('set role '+(k?'authenticated':'anon'))};
+ const rpc=async(n,p=[]) => (await db.query('select public.'+n+'('+p.map((_,i)=>'$'+(i+1)).join(',')+') as v',p)).rows[0].v;
+ const send=(t,s)=>rpc('market_chat_send',[t,s,crypto.randomUUID()]);
+ const list=()=>rpc('market_chat_list');
+ const mark=(t,id)=>rpc('market_chat_mark_read',[t,id]);
+ const history=t=>rpc('market_chat_customer_history',[t]);
+ const checkout=(id,qty,street)=>rpc('account_action',['checkout',JSON.stringify({items:[{id,quantity:qty,price:500+id,variant_family:null,variant_size:null,variant_color:null}],payment_method:'cod_preview',fulfillment_version:1,delivery_fee_quote:60,preview_ack:true,delivery_address:{name:'Sample recipient',phone:'01700000000',district:'Dhaka',area:'Demo area',street,postal:'',notes:''}}),crypto.randomUUID()]);
+ await set('buyer');const a1=await send(null,'First inbound');const a2=await send(a1.thread_id,'Second inbound');
+ const buyerList=await list();assert.equal(buyerList.length,1);assert(!Object.hasOwn(buyerList[0],'unread_count'));assert(!Object.hasOwn(buyerList[0],'last_read_message_id'));
+ await assert.rejects(()=>mark(a1.thread_id,a1.id));await assert.rejects(()=>history(a1.thread_id));await assert.rejects(()=>db.query('select * from commerce_lab.chat_admin_reads'));
+ const aOrder=await checkout(1,2,'Private first address');
+ await set('other');const b=await send(null,'Other buyer inbound');const bOrder=await checkout(2,1,'Private second address');
+ await assert.rejects(()=>history(a1.thread_id));await assert.rejects(()=>mark(a1.thread_id,a1.id));assert.equal((await list()).length,1);
+ await set('empty');const empty=await send(null,'No orders yet');
+ await set('admin');let rows=await list(),a=rows.find(t=>t.id===a1.thread_id),other=rows.find(t=>t.id===b.thread_id);
+ assert.equal(a.unread_count,2);assert.equal(a.last_buyer_message_id,a2.id);assert.equal(other.unread_count,1);
+ for(const field of ['human_until','ai_wait_until','last_role','last_message_at','preview'])assert(Object.hasOwn(a,field));
+ await assert.rejects(()=>mark(a1.thread_id,b.id));await assert.rejects(()=>mark(a1.thread_id,a2.id+999999));await assert.rejects(()=>mark(null,a1.id));
+ let m=await mark(a1.thread_id,a1.id);assert.equal(m.unread_count,1);assert.equal(m.last_read_message_id,a1.id);assert.equal(m.last_buyer_message_id,a2.id);
+ m=await mark(a1.thread_id,a2.id);assert.equal(m.unread_count,0);assert.equal(m.last_read_message_id,a2.id);assert.equal((await mark(a1.thread_id,a1.id)).last_read_message_id,a2.id);
+ assert.equal((await list()).find(t=>t.id===a1.thread_id).unread_count,0);assert.equal((await list()).find(t=>t.id===b.thread_id).unread_count,1);
+ // Each verified admin has independent unread state.
+ await set('admin2');assert.equal((await list()).find(t=>t.id===a1.thread_id).unread_count,2);await mark(a1.thread_id,a2.id);
+ await set('admin');const human=await send(a1.thread_id,'Human reply');await assert.rejects(()=>mark(a1.thread_id,human.id));
+ const before=(await list()).find(t=>t.id===a1.thread_id);assert(before.human_until);assert.equal(before.last_role,'admin');
+ await set('buyer');const a3=await send(a1.thread_id,'New inbound after read');
+ await set('admin');const waiting=(await list()).find(t=>t.id===a1.thread_id);assert.equal(waiting.unread_count,1);assert(waiting.ai_wait_until);
+ await mark(a1.thread_id,a3.id);const marked=(await list()).find(t=>t.id===a1.thread_id);assert.equal(marked.unread_count,0);assert.equal(marked.ai_wait_until,waiting.ai_wait_until);assert.equal(marked.human_until,waiting.human_until);
+ const first=await history(a1.thread_id),second=await history(b.thread_id),none=await history(empty.thread_id);
+ assert.equal(first.total_orders,1);assert.equal(first.pending_orders,1);assert.equal(first.orders[0].id,aOrder.order_id);assert.equal(first.orders[0].amount_due_bdt,1062);assert.equal(first.orders[0].item_quantity,2);
+ assert.equal(second.total_orders,1);assert.equal(second.orders[0].id,bOrder.order_id);assert.equal(second.orders[0].amount_due_bdt,562);
+ assert.deepEqual(none,{total_orders:0,pending_orders:0,orders:[]});
+ assert(!JSON.stringify(first).includes('Private'));assert(!JSON.stringify(first).includes('01700000000'));assert(!JSON.stringify(first).includes(users.buyer));assert(!JSON.stringify(first).includes('@example.invalid'));
+ await assert.rejects(()=>history(crypto.randomUUID()));await assert.rejects(()=>db.query('select * from commerce_lab.chat_admin_reads'));await assert.rejects(()=>db.query('insert into commerce_lab.chat_admin_reads values($1,$2,1,now())',[a1.thread_id,users.admin]));
+ await set('unverified');await assert.rejects(list);await assert.rejects(()=>mark(a1.thread_id,a3.id));await assert.rejects(()=>history(a1.thread_id));
+ await set();await assert.rejects(list);await assert.rejects(()=>mark(a1.thread_id,a3.id));await assert.rejects(()=>history(a1.thread_id));
+ // A legacy workspace's thread can never be marked or viewed by an account admin.
+ await db.exec('reset role');
+ const ws=(await db.query("insert into commerce_lab.workspaces(admin_hash,buyer_hash)values('other-a','other-b') returning id")).rows[0].id;
+ const foreign=(await db.query("insert into commerce_lab.chat_threads(workspace,buyer_id,buyer_name)values($1,$2,'Foreign') returning id",[ws,users.buyer])).rows[0].id;
+ const foreignMessage=(await db.query("insert into commerce_lab.chat_messages(thread_id,sender_id,sender_role,client_key,body)values($1,$2,'buyer',gen_random_uuid(),'Foreign') returning id",[foreign,users.buyer])).rows[0].id;
+ // Populate only synthetic orders to verify history is bounded.
+ await db.query("insert into commerce_lab.orders(workspace,owner_id,buyer_name,total) select workspace,$1,'Same name',1 from commerce_lab.account_store cross join generate_series(1,11)",[users.buyer]);
+ await set('admin');
+ await assert.rejects(()=>history(foreign));await assert.rejects(()=>mark(foreign,foreignMessage));assert(!(await list()).some(t=>t.id===foreign));
+ const bounded=await history(a1.thread_id);assert.equal(bounded.total_orders,12);assert.equal(bounded.orders.length,10);
+ console.log('PASS Controller Inbox SQL: unread persistent per verified admin, monotonic and exact inbound-only watermark, buyer/anon/direct-table denial, same-name and cross-workspace isolation, scoped bounded order history with exact sample amounts and no PII, human timer unchanged.');
+}finally{await db.close()}

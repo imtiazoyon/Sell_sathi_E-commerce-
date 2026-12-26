@@ -174,3 +174,17 @@ output and immediate/scheduled completion paths, and tests/chat-order-browser.mj
 uses the actual Market and Controller interfaces against isolated local SQL.
 Actual authenticated hosted model/order smoke-test requires an authorized account
 and is distinct from these mock-inference tests.
+
+### SalesSathi Controller phase 1 extension
+
+After chat_order_drafts.sql, apply these Market-only migrations in this order:
+controller_agent_order_guard.sql, controller_ai_instructions.sql,
+controller_inbox.sql, controller_notifications.sql (all under backend/).
+They add a stale-order approval guard, owner-configured constrained AI response
+profiles, per-admin unread watermarks and private selected-buyer history,
+and a read-only scoped notification feed. No existing data is deleted, and
+the customer storefront continues its original behavior. Buyer order drafts
+also require explicitly grounded quantities in the Controller Worker.
+No payment gateway, real courier, push subscription or Meta authorization.
+The Controller repository docs/controller-phase1.md describes UI and isolated
+SQL/Worker/browser verification.
