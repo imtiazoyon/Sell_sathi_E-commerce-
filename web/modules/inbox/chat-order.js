@@ -14,7 +14,7 @@ export function startChatOrder(d){
  if(d.items.some(i=>!Number.isSafeInteger(Number(i.id))||Number(i.id)<1||!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>99||!Number.isInteger(i.price)||i.price<1)){
   toast('Invalid order draft. Ask AI for a new quote.');return;
  }
- clearChatOrder();state.chatOrderDraft={id:Number(d.id),expires_at:d.expires_at,items:d.items.map(i=>({...i}))};
+ clearChatOrder();state.quickBuy=null;state.chatOrderDraft={id:Number(d.id),expires_at:d.expires_at,items:d.items.map(i=>({...i}))};
  state.checkoutDraft=null;clearCheckoutCoupon();draftPending=null;
  state.page='checkout';requestRender();window.scrollTo(0,0);
 }

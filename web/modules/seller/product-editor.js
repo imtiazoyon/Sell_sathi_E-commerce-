@@ -1,26 +1,38 @@
-import {product,detail} from '../storefront/products.js';
-import {esc,showModal,run,closeModal,toast,requestRender} from '../core/ui.js';
+import {state} from '../core/state.js';
+import {product,detail,pic} from '../storefront/products.js';
+import {esc,showModal,run,closeModal,toast,requestRender,modal} from '../core/ui.js';
 import {doAction,mutate,refresh} from '../core/api.js';
 import {variantEditor,saveVariant} from '../storefront/variants.js';
 
 export function productForm(p) {
+  if(state.role!=='admin'){toast('Seller access required.');return;}
   showModal(
-    '<h2>' +
-      (p ? 'Edit product' : 'Upload product') +
-      '</h2><form class="form" data-form="product" data-id="' +
-      (p ? p.id : '') +
-      '"><label>Product name<input name="title" required maxlength="120" value="' +
-      esc(p?.title || '') +
-      '"></label><label>Category<input name="category" required maxlength="60" value="' +
-      esc(p?.category || '') +
-      '"></label><div class="row"><label>Price (৳)<input type="number" required name="price" min="1" max="100000000" value="' +
-      (p?.price || '') +
-      '"></label><label>Stock<input type="number" required name="stock" min="0" max="100000" value="' +
-      (p?.stock ?? 0) +
-      '"></label></div><label>Description<textarea name="description" maxlength="500">' +
-      esc(p?.description || '') +
-      '</textarea></label><label>Product image (optional)<input type="file" name="photo" accept="image/*"><small>Compressed to JPEG below 80 KB; Up to ten uploaded photos per store.</small></label><button class="primary">Save product</button></form>'+variantEditor(p),
+    '<div class="product-editor-page"><header class="product-editor-head"><span data-modal-close-slot></span><h2>'+(p?'Edit product':'Add product')+'</h2></header>'+
+    '<form class="form product-editor-form" data-form="product" data-id="'+(p?p.id:'')+'" data-revision="'+(p?esc(p.revision):'')+'">'+
+    '<section class="editor-section"><h3>1. Product photo</h3><div class="editor-photo">'+(p?pic(p):'<span class="placeholder">＋</span>')+'</div><label>Upload image (optional)<input type="file" name="photo" accept="image/*"></label><small>One photo per SKU. JPEG compression below 80 KB; up to ten uploaded photos per store.</small><p class="muted" data-photo-status role="status"></p></section>'+
+    '<section class="editor-section"><h3>2. Basic information</h3><label>Product name<input name="title" required maxlength="120" value="'+esc(p?.title||'')+'"></label><label>Category<input name="category" required maxlength="60" value="'+esc(p?.category||'')+'"></label></section>'+
+    '<section class="editor-section"><h3>3. Price &amp; stock</h3><div class="editor-fields"><label>Price (৳)<input type="number" required name="price" min="1" max="100000000" value="'+(p?.price||'')+'"></label><label>Stock<input type="number" required name="stock" min="0" max="100000" value="'+(p?.stock??0)+'"></label></div></section>'+
+    '<section class="editor-section"><h3>4. Product details</h3><label>Description<textarea name="description" maxlength="500" rows="6" placeholder="Write accurate product details, specifications and usage.">'+esc(p?.description||'')+'</textarea></label><small data-description-count>'+String(p?.description||'').length+' / 500</small></section>'+
+    (!p?'<section class="editor-section editor-variant-section"><h3>5. Variants</h3>'+variantEditor(p)+'</section>':'')+
+    '<footer class="editor-save"><p data-modal-status role="status" class="editor-feedback"></p><button class="secondary" type="button" data-detail-store>Cancel</button><button class="primary" type="submit">Save product</button></footer></form>'+
+    (p?'<section class="editor-section editor-variant-section"><h3>5. Variants</h3>'+variantEditor(p)+'</section>':'')+'</div>','editor'
   );
+  const form=modal.querySelector('[data-form="product"]');
+  const description=form.elements.description;
+  description.addEventListener('input',()=>{form.querySelector('[data-description-count]').textContent=description.value.length+' / 500';});
+  const preview=form.querySelector('.editor-photo'),status=form.querySelector('[data-photo-status]');
+  const initial=preview.innerHTML;
+  let previewGeneration=0;
+  form.elements.photo.addEventListener('change',()=>{
+    const generation=++previewGeneration,file=form.elements.photo.files?.[0];
+    preview.innerHTML=initial;status.textContent='';
+    if(!file)return;
+    if(file.size>10*1024*1024||!file.type.startsWith('image/')){status.textContent='Select an image under 10 MB.';form.elements.photo.value='';return;}
+    const reader=new FileReader();
+    reader.onload=()=>{if(!form.isConnected||generation!==previewGeneration)return;const img=new Image();img.alt='Selected product photo';img.onload=()=>{if(form.isConnected&&generation===previewGeneration)preview.replaceChildren(img);};img.onerror=()=>{if(form.isConnected&&generation===previewGeneration){status.textContent='This image could not be opened.';form.elements.photo.value='';}};img.src=reader.result;};
+    reader.onerror=()=>{if(form.isConnected&&generation===previewGeneration){status.textContent='Image could not be read.';form.elements.photo.value='';}};
+    reader.readAsDataURL(file);
+  });
 }
 
 export async function photo(file) {
@@ -104,7 +116,10 @@ export function handleProductsSubmit(f, d) {
   }
   if (f.dataset.form === 'product') {
     run(async () => {
-      const p = product(f.dataset.id),
+      if(state.role!=='admin')throw Error('Seller access required.');
+      const p = product(f.dataset.id);
+      if(f.dataset.id&&(!p||Number(p.revision)!==Number(f.dataset.revision)))throw Error('Product changed. Reopen and review before saving.');
+      const
         params = {
           title: String(d.get('title')).trim(),
           category: String(d.get('category')).trim(),
@@ -116,7 +131,7 @@ export function handleProductsSubmit(f, d) {
       if (img) params.image = img;
       if (p) {
         params.id = p.id;
-        params.revision = p.revision;
+        params.revision = Number(f.dataset.revision);
       }
       await mutate(p ? 'product_edit' : 'product_add', params);
       closeModal();

@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { esc, pretty, requestRender, $ } from '../core/ui.js';
+import { esc, pretty, requestRender, $, closeModal } from '../core/ui.js';
 import { pic, card, product, detail } from './products.js';
 import { cfg } from '../seller/settings.js';
 import { HERO_ART } from './hero-art.js';
@@ -161,7 +161,8 @@ export function handleCatalogClick(e, d) {
 }
 
 export function handleCatalogSubmit(f, d) {
-  if (f.id === 'searchForm') {
+  if (f.id === 'searchForm' || f.dataset.form==='detail-search') {
+    if(f.dataset.form==='detail-search'){ $('search').value=String(d.get('q')||'');closeModal(); }
     state.q = $('search').value.trim();
     state.cat = '';
     state.limit = 24;

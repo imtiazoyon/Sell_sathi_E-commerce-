@@ -187,6 +187,23 @@ try {
   await click('[data-admin=analytics]');assert((await page.locator('.analytics-card').filter({hasText:'Net merchandise sales'}).innerText()).includes('৳451'));
   assert((await page.locator('.analytics-card').filter({hasText:'Demo COD/payment total'}).innerText()).includes('৳511'));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // Buy Now must quote the selected SKU, not unrelated shopping cart lines.
+  await click('[data-admin=coupons]');if(await page.locator('[data-new-coupon]').isVisible())await click('[data-new-coupon]');
+  await fill('[data-form=coupon-save] [name=code]','QUICK10');
+  await fill('[data-form=coupon-save] [name=value]','10');
+  await fill('[data-form=coupon-save] [name=max_uses]','2');
+  await fill('[data-form=coupon-save] [name=per_buyer_limit]','1');
+  await click('[data-form=coupon-save] button[type=submit]');
+  await page.getByText('QUICK10 · 10%',{exact:true}).waitFor();
+  await click('[data-nav=account]');await click('[data-logout]');await login('buyer@example.invalid');
+  await click('[data-add="1"]');await click('[data-product="2"]');await fill('#detailQty','2');await click('[data-buy-detail="2"]');
+  await page.getByRole('heading',{name:'Buy Now · Checkout'}).waitFor();
+  await page.locator('[name=district]').selectOption('Dhaka');
+  await fill('#checkoutCouponCode','QUICK10');await click('[data-apply-coupon]');
+  assert.equal(await page.locator('#checkoutDiscount').innerText(),'−৳100');
+  assert.equal(await page.locator('#checkoutTotal').innerText(),'৳964');
+  assert.equal(await page.locator('#cartCount').innerText(),'1');
+  console.log('PASS Buy Now coupon applies to selected SKU only');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   console.log('PASS actual browser sample coupon admin create/edit, buyer quote, COD/online switch, stale code guard, 320px layout and stored discounted COD order');
 }finally{await browser.close();await db.close();}

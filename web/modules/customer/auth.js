@@ -17,7 +17,7 @@ const back='<button class="auth-text" data-auth-mode="login" type="button">Back 
 export function resetLocal(){
  clearChatOrder();
  resetEngagement();resetSavedAddresses();clearCouponState();resetAnalytics();
- state.role=null;state.data={products:[],orders:[],audit:[]};state.cart={};state.checkoutDraft=null;
+ state.role=null;state.data={products:[],orders:[],audit:[]};state.cart={};state.checkoutDraft=null;state.quickBuy=null;state.productQuestion=null;
  state.chat=[];state.draft=null;state.pendingReq=null;state.adminQ='';state.adminLimit=20;
  persist();
 }

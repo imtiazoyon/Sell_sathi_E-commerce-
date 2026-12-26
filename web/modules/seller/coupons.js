@@ -1,4 +1,5 @@
 // Sample coupons: only the server can quote or apply a discount. No payment gateway.
+import {currentCheckoutLines} from '../customer/checkout-lines.js';
 import {state} from '../core/state.js';
 import {rpc} from '../core/api.js';
 import {esc,money,run,toast,requestRender} from '../core/ui.js';
@@ -9,14 +10,7 @@ const day=(add=0)=>new Date(Date.now()+(6+24*add)*3600000).toISOString().slice(0
 const normalizeLine=i=>({id:Number(i.id),quantity:Number(i.quantity),price:Number(i.price),variant_family:i.variant_family??null,variant_size:i.variant_size??null,variant_color:i.variant_color??null});
 const fingerprint=lines=>JSON.stringify(lines.map(normalizeLine).sort((a,b)=>a.id-b.id));
 let applied=null;
-function currentLines(){
- if(state.chatOrderDraft)return state.chatOrderDraft.items.map(normalizeLine);
- return Object.entries(state.cart||{}).map(([id,quantity])=>{
-  const p=state.data?.products?.find(x=>Number(x.id)===Number(id));
-  if(!p||!p.active||!Number.isInteger(quantity)||quantity<1||quantity>p.stock)throw Error('Cart changed. Review your items.');
-  return normalizeLine({...p,quantity});
- });
-}
+const currentLines=()=>currentCheckoutLines().map(normalizeLine);
 function quoteFor(lines,rawCode=null){
  if(!applied||state.role!=='buyer'||!scope()||scope()!==applied.scope||fingerprint(lines)!==applied.fingerprint)return null;
  if(rawCode!==null&&codeOf(rawCode)!==applied.quote.coupon_code)return null;

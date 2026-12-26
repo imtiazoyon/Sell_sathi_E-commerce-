@@ -29,6 +29,8 @@ export const state = {
   draft: null,
   pendingReq: null,
   chatOrderDraft:null,
+  quickBuy:null,
+  productQuestion:null,
   toastTimer: undefined,
 };
 

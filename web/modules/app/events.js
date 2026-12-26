@@ -6,6 +6,7 @@ import {run, requestRender, closeModal, toast} from '../core/ui.js';
 import {state} from '../core/state.js';
 import {session} from '../core/account-session.js';
 import {handleAuthClick, handleAuthSubmit} from '../customer/auth.js';
+import {handleProductDetailClick,product} from '../storefront/products.js';
 import {handleCatalogClick, handleCatalogSubmit, handleCatalogChange} from '../storefront/catalog.js';
 import {handleCheckoutSubmit,handleCheckoutChange} from '../customer/checkout.js';
 import {handleCartClick,handleCartChange} from '../customer/cart.js';
@@ -22,18 +23,22 @@ export function registerEvents(){
     const button = e.target.closest('button,a[data-product]');
     if (!button) return;
     const d = button.dataset;
-    if (d.close !== undefined) {
+    if (d.close !== undefined || d.detailStore !== undefined) {
       closeModal();
       return;
     }
     if (state.busy) return;
     if(session?.recovery){if(d.logout!==undefined)handleAuthClick(e,d);return;}
     if (d.nav) {
+      if(d.nav==='chat'&&state.role==='buyer'&&d.productQuestion){
+        const p=product(d.productQuestion);
+        if(p?.active)state.productQuestion='I have a question about '+p.title+' (SKU #'+p.id+'): ';
+      }
       nav(d.nav);
       return;
     }
     if (
-      handleCouponClick(e,d) || handleEngagementClick(e,d) || handleSavedAddressClick(e,d) || handleChatClick(d) ||
+      handleProductDetailClick(d) || handleCouponClick(e,d) || handleEngagementClick(e,d) || handleSavedAddressClick(e,d) || handleChatClick(d) ||
       handleCatalogClick(e, d) ||
       handleCartClick(e, d) ||
       handleAuthClick(e, d) ||

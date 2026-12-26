@@ -6,7 +6,7 @@ import {session} from '../core/account-session.js';
 import {loginView, accountView} from '../customer/auth.js';
 import {storeView} from '../storefront/catalog.js';
 import {checkoutView} from '../customer/checkout.js';
-import {cartView} from '../customer/cart.js';
+import {cartView,clearQuickBuy} from '../customer/cart.js';
 import {adminView} from '../seller/admin.js';
 import {rpc} from '../core/api.js';
 import {product, detail} from '../storefront/products.js';
@@ -49,7 +49,8 @@ export function render() {
 }
 
 export function nav(p) {
-  if(p!=='checkout')clearChatOrder();
+  if(p!=='checkout'){clearChatOrder();clearQuickBuy();}
+  if(p!=='chat')state.productQuestion=null;
   if(session?.recovery){state.page='login';requestRender();return}
   if(p==='admin'&&state.role!=='admin'){p=state.role?'account':'login'}
   if(state.role==='admin'&&['cart','checkout','wishlist'].includes(p)){p='admin';}

@@ -31,6 +31,16 @@ try{
   const modal=page.locator('#modal');await modal.waitFor();
   await page.getByText('No verified demo ratings yet.').waitFor();
   assert.equal(await scrollY(),original,'opening preserves catalog scroll');
+  assert.equal(await page.locator('.product-tabs button').count(),4);
+  assert(await page.locator('.product-actions').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight+1),'sticky actions visible');
+  if(process.env.PRODUCT_UI_SCREENSHOTS&&width===390)await page.screenshot({path:process.env.PRODUCT_UI_SCREENSHOTS+'/product-overview.png'});
+  for(const tab of ['ratings','details','recommendations','overview']){
+   await page.locator('[data-detail-section="'+tab+'"]').click();
+   await page.waitForFunction(t=>document.querySelector('[data-detail-section="'+t+'"]').getAttribute('aria-current')==='true',tab,{timeout:4000});
+   await page.waitForTimeout(200);
+   assert.equal(await page.locator('[data-detail-section="'+tab+'"]').getAttribute('aria-current'),'true','active tab '+tab);
+   assert.equal(await scrollY(),original,'tab never moves catalog');
+  }
   const box=await modal.boundingBox();const x=box.x+box.width/2,y=box.y+box.height/2;
   await page.mouse.move(x,y);await page.mouse.wheel(0,300);
   await page.waitForTimeout(250);

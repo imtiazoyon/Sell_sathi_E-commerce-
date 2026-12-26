@@ -1,7 +1,7 @@
 import {confirmChatOrder,clearChatOrder} from '../inbox/chat-order.js';
 import {savedAddressPicker} from './saved-addresses.js';
 import {state,persist} from '../core/state.js';
-import {product} from '../storefront/products.js';
+import {currentCheckoutLines as items} from './checkout-lines.js';
 import {esc,money,toast,requestRender,run} from '../core/ui.js';
 import {mutate,refresh} from '../core/api.js';
 import {cfg} from '../seller/settings.js';
@@ -12,17 +12,13 @@ const values=()=>state.checkoutDraft||{};
 // Demo quote only. Server recomputes and rejects altered quotes.
 const deliveryFee=d=>d?d==='Dhaka'?60:120:null;
 const field=(name,label,opts='')=>'<label>'+label+'<input name="'+name+'" '+opts+' value="'+esc(values()[name]||'')+'"></label>';
-const items=()=>state.chatOrderDraft?state.chatOrderDraft.items.map(i=>({...i})):Object.entries(state.cart).map(([id,quantity])=>{
- const p=product(id);if(!p||!p.active||quantity>p.stock||!Number.isInteger(quantity)||quantity<1)throw Error('Cart changed. Review your items.');
- return {id:+id,quantity,price:p.price,title:p.title,variant_family:p.variant_family??null,variant_size:p.variant_size??null,variant_color:p.variant_color??null};
-});
 export function checkoutView(){
- const chatDraft=state.chatOrderDraft;
+ const chatDraft=state.chatOrderDraft,quick=state.quickBuy;
  if(chatDraft&&!(Date.parse(chatDraft.expires_at)>Date.now()))return '<section class="panel"><h2>Order draft expired</h2><p>Ask AI for a fresh quote. No order created.</p><button data-nav="chat">Back to Inbox</button></section>';
  let lines;try{lines=items()}catch(e){return '<section class="panel"><h2>'+esc(e.message)+'</h2><button data-nav="cart">Back to cart</button></section>'}
  if(!lines.length)return '<section class="panel"><h2>Your cart is empty</h2><button data-nav="store">Continue shopping</button></section>';
  const total=lines.reduce((s,i)=>s+i.price*i.quantity,0),online=!chatDraft&&values().payment_method==='online_preview',fee=online?0:deliveryFee(values().district),discount=checkoutCouponDiscount(lines,online);
- return '<div class="checkout-heading"><button class="secondary" data-nav="'+(chatDraft?'chat':'cart')+'">← Back to '+(chatDraft?'Inbox':'cart')+'</button><h1>'+(chatDraft?'Review AI order':'Checkout')+'</h1><p class="muted">'+(chatDraft?'AI drafted these items. Verify delivery and total; only your confirmation creates the order. Other cart items are not included. ':'')+'Preview only • No money charged or delivery arranged. Use sample details.</p></div><form class="checkout-layout" data-form="delivery-checkout"><section class="panel checkout-fields"><h2>1. Delivery address</h2>'+savedAddressPicker()+'<div class="checkout-grid">'+
+ return '<div class="checkout-heading"><button class="secondary" data-nav="'+(chatDraft?'chat':quick?'store':'cart')+'">← Back to '+(chatDraft?'Inbox':quick?'store':'cart')+'</button><h1>'+(chatDraft?'Review AI order':quick?'Buy Now · Checkout':'Checkout')+'</h1><p class="muted">'+(chatDraft?'AI drafted these items. Verify delivery and total; only your confirmation creates the order. Other cart items are not included. ':quick?'Only the selected product is included. Your cart is unchanged. ':'')+'Preview only • No money charged or delivery arranged. Use sample details.</p></div><form class="checkout-layout" data-form="delivery-checkout"><section class="panel checkout-fields"><h2>1. Delivery address</h2>'+savedAddressPicker()+'<div class="checkout-grid">'+
  field('name','Recipient name','autocomplete="name" required minlength="2" maxlength="100"')+
  field('phone','Mobile number','type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="01XXXXXXXXX" required pattern="01[3-9][0-9]{8}" maxlength="11"')+
  '<label>District<select name="district" required><option value="">Select district</option>'+districts.map(d=>'<option '+(values().district===d?'selected':'')+'>'+esc(d)+'</option>').join('')+'</select></label>'+
@@ -50,7 +46,7 @@ export function handleCheckoutSubmit(form,data){
     await mutate('checkout',{...coupon,items:lines,delivery_address:d,payment_method:f.payment_method,simulation_result:f.payment_method==='online_preview'?'approved':null,preview_ack:data.has('preview_ack'),...(f.payment_method==='cod_preview'?{fulfillment_version:1,delivery_fee_quote:deliveryFee(d.district)}:{})});
   clearCheckoutCoupon();
   if(chatDraft){clearChatOrder();state.page='chat';}
-  else{state.cart={};state.checkoutDraft=null;persist();state.page='account';}
+  else{if(state.quickBuy)state.quickBuy=null;else state.cart={};state.checkoutDraft=null;persist();state.page='account';}
   toast('Preview order #'+res.order_id+' created. No money charged.');
   try{await refresh()}catch{toast('Order created. Refresh to view it.')}
   requestRender();

@@ -30,6 +30,8 @@ export const pretty = (s) =>
 export const cleanError = (e) => e.message || 'Please try again.';
 
 export function toast(s) {
+  const modalStatus=modal.open&&modal.querySelector('[data-modal-status]');
+  if(modalStatus)modalStatus.textContent=s;
   $('toast').textContent = s;
   $('toast').hidden = false;
   clearTimeout(state.toastTimer);
@@ -49,9 +51,15 @@ export function run(fn) {
     });
 }
 
-export function showModal(content) {
+export function showModal(content, view = '') {
+  const close = modal.querySelector('.modal-close');
+  if (close && close.parentElement !== modal) modal.insertBefore(close, modalBody);
+  modal.dataset.view = view;
   modalBody.innerHTML = content;
+  const slot = modalBody.querySelector('[data-modal-close-slot]');
+  if (close && slot) slot.append(close);
   if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
 }
 
 export function closeModal() {

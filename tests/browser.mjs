@@ -254,6 +254,8 @@ try {
   await page.setViewportSize({width:1280,height:900});
   await click("[data-admin=products]");
   await click("[data-new-product]");
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.locator(".editor-section").count(),5);
   await fill("[name=title]", "Synthetic upload");
   await fill("[name=category]", "lab");
   await fill("[name=price]", "1200");
@@ -266,6 +268,9 @@ try {
   await page
     .locator("[name=photo]")
     .setInputFiles({ name: "tiny.png", mimeType: "image/png", buffer: png });
+  await page.locator(".editor-photo img").waitFor();
+  assert.equal(await page.locator("[data-description-count]").innerText(),"10 / 500");
+  if(process.env.PRODUCT_UI_SCREENSHOTS)await page.screenshot({path:process.env.PRODUCT_UI_SCREENSHOTS+"/add-product.png"});
   await click("[data-form=product] button.primary");
   s = await snap();
   const item = s.products.find((p) => p.title === "Synthetic upload");
@@ -280,6 +285,17 @@ try {
     (await snap()).products.find((p) => p.id === item.id).price,
     1300,
   );
+  // A concurrent stock change cannot be overwritten by an older open editor.
+  await click('[data-edit="'+item.id+'"]');
+  const latest=(await snap()).products.find(p=>p.id===item.id);
+  await rpc('account_action',{p_action:'product_edit',p_data:{id:latest.id,revision:latest.revision,title:latest.title,category:latest.category,description:latest.description,price:latest.price,stock:2},p_key:crypto.randomUUID()},admin);
+  await fill('[name=price]','1400');await click('[data-form=product] button.primary');
+  await page.locator('.editor-feedback').filter({hasText:'Product changed'}).waitFor();
+  assert.equal((await snap()).products.find(p=>p.id===item.id).stock,2);
+  assert.equal((await snap()).products.find(p=>p.id===item.id).price,1300);
+  await click('[data-close]');await page.reload();
+  await page.locator('[data-admin=products]').waitFor();await click('[data-admin=products]');
+  await fill('[data-form=adminsearch] input','Synthetic upload');await click('[data-form=adminsearch] button');
   await click('[data-visibility="' + item.id + '"]');
   assert.equal(
     (await snap()).products.find((p) => p.id === item.id).active,
@@ -336,6 +352,34 @@ try {
   await page.getByRole("heading",{name:"Customer login"}).waitFor();
   await login("buyer@example.invalid");
   await page.getByText("Example banner", { exact: true }).waitFor();
+  // Buy Now is a single-SKU checkout, not a shortcut that purchases the whole cart.
+  await click('[data-add="1"]');
+  await click('[data-product="2"]');
+  await page.locator('#modal[data-view="product"][open]').waitFor();
+  assert.equal(await page.locator('.product-tabs button').count(),4);
+  assert(await page.locator('.product-actions').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight+1));
+  await page.locator('#detailQty').fill('99');
+  await click('[data-buy-detail="2"]');
+  assert(await page.locator('#modal[open]').isVisible());
+  assert((await page.locator('[data-product-status]').innerText()).includes('quantity'));
+  await page.locator('#detailQty').fill('2');
+  const before=(await snap()).orders.length;
+  await click('[data-buy-detail="2"]');
+  await page.getByRole('heading',{name:'Buy Now · Checkout'}).waitFor();
+  assert.equal((await snap()).orders.length,before);
+  assert.equal(await page.locator('#cartCount').innerText(),'1');
+  assert((await page.locator('.checkout-summary').innerText()).includes('Synthetic product 2 × 2'));
+  assert(!(await page.locator('.checkout-summary').innerText()).includes('Synthetic product 1 ×'));
+  await fill('[name=name]','Quick buyer');await fill('[name=phone]','01700000000');
+  await page.locator('[name=district]').selectOption('Dhaka');await fill('[name=area]','Sample area');await fill('[name=street]','Sample street 12');
+  await page.locator('[name=preview_ack]').check();await click('[data-form=delivery-checkout] button[type=submit]');
+  const after=(await snap()).orders;
+  assert.equal(after.length,before+1);
+  const quickOrder=after.find(o=>o.items?.length===1&&Number(o.items[0].quantity)===2&&Number(o.items[0].product_id??o.items[0].id)===2);
+  assert(quickOrder,'only selected SKU ordered');
+  assert.equal(await page.locator('#cartCount').innerText(),'1');
+  await click('[data-nav=cart]');assert((await page.locator('.cartrow').innerText()).includes('Synthetic product 1'));
+  console.log('PASS direct Buy Now, invalid quantity, exact SKU and retained unrelated cart');
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   for(const file of ['seller/analytics','storefront/variants','seller/coupons','storefront/engagement','customer/saved-addresses'])assert(modulePaths.has('modules/'+file+'.js'));

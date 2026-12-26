@@ -85,5 +85,9 @@ try{
  await guest.locator('#modalBody [data-nav="login"]').click();await guest.locator('[data-form="account-login"]').waitFor();assert.equal(await guest.locator('#modal[open]').count(),0);
  const form=guest.locator('[data-form=account-login]');await form.locator('[name=email]').fill('buyer2@example.invalid');await form.locator('[name=password]').fill('synthetic-password');await form.locator('button').click();await idle(guest);await guest.locator('#modal[open] #modalBody h2').waitFor();assert.equal(await guest.locator('#modalBody h2').first().innerText(),'Synthetic product 42');assert.equal(await guest.locator('#modalBody [data-add-detail]').isEnabled(),true);
  assert.equal((await rpc('account_snapshot',{},accounts.get('buyer2@example.invalid'))).orders.length,0);
+ const priorMessages=(await db.query('select count(*)::int n from commerce_lab.chat_messages')).rows[0].n;
+ await guest.locator('.product-support').click();await guest.locator('#chat-message').waitFor();
+ assert((await guest.locator('#chat-message').inputValue()).includes('Synthetic product 42 (SKU #42)'));
+ assert.equal((await db.query('select count(*)::int n from commerce_lab.chat_messages')).rows[0].n,priorMessages,'draft is not automatically sent');
  assert.deepEqual(errors,[]);console.log('PASS: real isolated SQL + actual Market browser. AI message link, correct detail, session preserved, no automatic cart or order, manual add, missing SKU, mobile guest sign-in and reopen.');
 }finally{await browser.close();await db.close();}
