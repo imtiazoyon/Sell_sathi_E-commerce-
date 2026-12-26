@@ -1,12 +1,19 @@
 // Synthetic verified accounts and browser UI over real isolated SQL; never sends live messages.
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'node:fs';
+import http from 'node:http';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url),{chromium}=require('playwright');
 const bundled=process.env.COMMERCE_CHROMIUM?null:(await import('@sparticuz/chromium')).default;
 const origin='http://127.0.0.1:38749';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+// AudioWorklet fetch can bypass Playwright's frame request router.
+const workletServer=http.createServer((req,res)=>{
+ if(req.url==='/modules/voice/capture-worklet.js'){res.writeHead(200,{'Content-Type':'application/javascript'});res.end(read('web/modules/voice/capture-worklet.js'));}
+ else{res.writeHead(404);res.end();}
+});
+await new Promise((resolve,reject)=>{workletServer.once('error',reject);workletServer.listen(38749,'127.0.0.1',resolve);});
 const db=new PGlite();
 await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
@@ -21,8 +28,10 @@ async function add(email,name,admin=false){
 await add('buyer@example.invalid','নাফি');await add('buyer2@example.invalid','নাফি');await add('admin@example.invalid','Seller',true);
 const names={account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
-const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server'],headless:true});
-let queue=Promise.resolve(),errors=[];
+const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
+let queue=Promise.resolve(),errors=[],voiceRequests=0,voiceAudio=0,voiceClosed=0,voiceEnd=0,voiceMode='success';
+const voiceToken='auth_tokens/synthetic-fixture-only-1234';
+
 async function rpc(n,args,id){
  const task=queue.then(async()=>{
   await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
@@ -32,9 +41,30 @@ async function rpc(n,args,id){
  queue=task.catch(()=>{});return task;
 }
 async function context(viewport){
- const ctx=await browser.newContext({viewport});
+ const ctx=await browser.newContext({viewport,permissions:['microphone']});
+ await ctx.routeWebSocket('wss://generativelanguage.googleapis.com/**',ws=>{
+  ws.onMessage(msg=>{
+   const data=JSON.parse(String(msg));
+   if(data.setup){assert.equal(data.setup.model,'models/gemini-live-1');ws.send(JSON.stringify({setupComplete:{}}));}
+   else if(data.realtimeInput?.audio){
+    const a=data.realtimeInput.audio;assert.equal(a.mimeType,'audio/pcm;rate=16000');assert.equal(Buffer.from(a.data,'base64').length,1280);voiceAudio++;
+    if(voiceAudio===1)ws.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(960).toString('base64')}}]}}}));
+   }else if(data.realtimeInput?.audioStreamEnd)voiceEnd++;
+  });
+  ws.onClose(()=>{voiceClosed++;});
+ });
+
  await ctx.route('**/*',async route=>{
-  const req=route.request(),url=new URL(req.url());if(url.origin!==origin){await route.abort();return;}
+  const req=route.request(),url=new URL(req.url());
+  if(url.hostname==='sell-sathi.imtiazahmedoyon.workers.dev'&&url.pathname==='/api/agent/voice-demo'){
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type'}});
+   voiceRequests++;assert.deepEqual(req.postDataJSON(),{consent:'sample-audio-google-v1'});
+   assert.equal(issued.get((req.headers().authorization||'').replace('Bearer ','')),accounts.get('admin@example.invalid'));
+   const headers={'Access-Control-Allow-Origin':origin};
+   if(voiceMode==='limit')return route.fulfill({status:429,headers,json:{error:'quota'}});
+   return route.fulfill({headers,json:{token:voiceToken,setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}},expiresAt:Date.now()+(voiceMode==='expiry'?1300:300000),newSessionExpiresAt:Date.now()+30000}});
+  }
+  if(url.origin!==origin){await route.abort();return;}
   if(url.pathname.startsWith('/auth/v1/')){
    if(url.pathname.endsWith('/token')){
     const payload=req.postDataJSON(),id=accounts.get(payload.email);
@@ -68,10 +98,28 @@ try{
  const buyer=await context({width:390,height:844});
  await login(buyer,'buyer','buyer@example.invalid');
  assert.equal(await buyer.locator('[data-form=market-chat] button[type=submit]').count(),1);
- assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
+ assert.equal(await buyer.locator('[data-voice-demo-open]').count(),0);assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
  assert((await buyer.locator('.chat-safety').innerText()).includes('AI may answer automatically'));
  await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').innerText()).includes('দাম কত?'));
  const admin=await context({width:390,height:844});await login(admin,'admin','admin@example.invalid');
+ // Real Chromium microphone capture with a synthetic device and mocked Gemini socket.
+ await admin.setViewportSize({width:320,height:740});
+ await admin.locator('[data-voice-demo-open]:visible').first().click();
+ const dialog=admin.locator('.voice-demo-dialog');
+ await dialog.waitFor();assert(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth));assert.equal(await dialog.locator('[data-voice-start]').isDisabled(),true);assert.equal(voiceRequests,0);
+ await dialog.locator('[data-voice-consent]').check();await dialog.locator('[data-voice-start]').click();
+ await dialog.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
+ for(let i=0;i<35&&voiceAudio===0;i++)await admin.waitForTimeout(100);
+ assert(voiceAudio>0,'PCM streamed from fake microphone');
+ await dialog.locator('[data-voice-mute]').click();assert.equal(await dialog.locator('[data-voice-mute]').innerText(),'Unmute mic');await admin.waitForTimeout(150);assert(voiceEnd>0);
+ const mutedAt=voiceAudio;await admin.waitForTimeout(250);assert.equal(voiceAudio,mutedAt);
+ await dialog.locator('[data-voice-mute]').click();await admin.waitForTimeout(250);assert(voiceAudio>mutedAt);
+ await dialog.locator('[data-voice-end]').click();await dialog.getByText('Call ended.',{exact:true}).waitFor();await admin.waitForTimeout(150);assert(voiceClosed>0);
+ // Provider quota error should stop microphone/socket and allow a later explicit retry.
+ voiceMode='limit';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Free demo quota reached. Try later.').waitFor();
+ voiceMode='expiry';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Five-minute demo limit reached.').waitFor({timeout:12000});
+ await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});
+ voiceMode='success';await admin.setViewportSize({width:390,height:844});console.log('PASS consent, synthetic PCM capture/playback, mute/unmute, end, quota failure, expiry, no customer button');
  await admin.locator('.chat-thread').first().waitFor();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);await admin.locator('.chat-thread').first().click();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);
  await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();assert((await admin.locator('.chat-line.incoming').innerText()).includes('দাম কত?'));
  await send(admin,'হ্যাঁ, পাওয়া যাবে।');
@@ -101,4 +149,4 @@ try{
  await buyer.locator('[data-chat-back]').click();await buyer.locator('.account-head').click();await buyer.locator('[data-logout]').click();await idle(buyer);assert.equal(await buyer.locator('.chat-text').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS: two-way buyer/admin chat, automatic refresh, emoji, safe rendering, same-name privacy, mobile + desktop layout, account/logout isolation');
-}finally{await browser.close();await queue;await db.close();}
+}finally{await browser.close();await queue;await db.close();await new Promise(resolve=>workletServer.close(resolve));}

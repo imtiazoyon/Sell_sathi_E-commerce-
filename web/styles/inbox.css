@@ -67,3 +67,21 @@
  .chat-bubble{font-size:15px;max-width:86%}
  .chat-composer-wrap{padding:4px 8px max(11px,env(safe-area-inset-bottom))}
 }
+
+/* Verified-account, explicit-consent private voice pilot. */
+.chat-voice-demo{font-size:12px;background:#e0efe3;color:#214b32;min-height:38px;padding:6px 9px;white-space:nowrap;border-radius:9px}
+.voice-demo-dialog{border:0;border-radius:18px;width:min(440px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:0;background:white;color:#192638;box-shadow:0 16px 42px #14271f55}
+.voice-demo-dialog::backdrop{background:#14271f99}
+html:has(.voice-demo-dialog[open]){overflow:hidden;overscroll-behavior:none}
+.voice-demo-head{display:flex;align-items:center;gap:10px;background:#e5f3e8;padding:15px}
+.voice-demo-head>div{flex:1;min-width:0}.voice-demo-head h2{font-size:20px;margin:0}.voice-demo-head small{font-size:12px}
+.voice-demo-mark{background:#2d754a;color:white;border-radius:50%;width:42px;height:42px;display:grid;place-items:center;font-size:23px}
+.voice-demo-head button{height:42px;width:42px;padding:0;border-radius:50%;font-size:24px;background:white}
+.voice-demo-body{display:grid;gap:14px;padding:18px;text-align:center}.voice-demo-time{font-size:36px;font-variant-numeric:tabular-nums;color:#265b3c}
+.voice-demo-note{text-align:left;padding:11px;border:1px solid #ddece1;border-radius:9px;background:#f5faf6}
+.voice-demo-note p{margin:6px 0 0;line-height:1.45;font-size:13px}
+.voice-consent{display:flex;align-items:start;gap:9px;text-align:left;font-size:13px;line-height:1.45}
+.voice-consent input{width:20px;height:20px;flex:none;margin-top:2px}
+.voice-demo-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.voice-demo-actions button{min-height:44px;padding:7px;font-size:13px}
+.voice-demo-body>small{line-height:1.4}

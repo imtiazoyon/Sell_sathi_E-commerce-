@@ -1,3 +1,4 @@
+import {openVoiceDemo} from '../voice/voice-demo.js';
 import {handleCouponClick,handleCouponSubmit,handleCouponInput} from '../seller/coupons.js';
 import {handleEngagementClick,handleEngagementSubmit} from '../storefront/engagement.js';
 import {handleSavedAddressClick,handleSavedAddressSubmit} from '../customer/saved-addresses.js';
@@ -28,6 +29,7 @@ export function registerEvents(){
       return;
     }
     if (state.busy) return;
+    if (d.voiceDemoOpen!==undefined){openVoiceDemo();return;}
     if(session?.recovery){if(d.logout!==undefined)handleAuthClick(e,d);return;}
     if (d.nav) {
       if(d.nav==='chat'&&state.role==='buyer'&&d.productQuestion){
