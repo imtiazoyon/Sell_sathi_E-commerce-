@@ -91,7 +91,7 @@ export function detail(p) {
       p.id +
       '" ' +
       (p.stock === 0 || state.role !== 'buyer' ? 'disabled' : '') +
-      '>Add to cart</button></div><p class="muted">Catalog preview. Payment and delivery are not available.</p></div></div><h3>Related products</h3><div class="grid related">' +
+      '>Add to cart</button>' + (!state.role?'<button class="secondary" data-nav="login">Sign in to order</button>':'') + '</div><p class="muted">Catalog preview. Payment and delivery are not available.</p></div></div><h3>Related products</h3><div class="grid related">' +
       (rel.map(card).join('') || '<p>No related items.</p>') +
       '</div>',
   );

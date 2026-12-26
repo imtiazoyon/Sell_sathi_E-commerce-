@@ -24,6 +24,19 @@ function listMarkup(){
  if(!chat.threads.length)return '<div class="chat-empty-list"><span>✉</span><p>No conversations yet.</p><small>Customer messages will appear here.</small></div>';
  return chat.threads.map(t=>'<button class="chat-thread'+(chat.selected===t.id?' is-selected':'')+'" data-chat-thread="'+esc(t.id)+'"><span class="chat-avatar">'+esc(initials(t.buyer_name))+'</span><span class="chat-thread-text"><b>'+esc(t.buyer_name)+'</b><small>'+esc((t.last_role==='admin'?'Human: ':t.last_role==='ai'?'SalesSathi AI: ':'')+(t.preview||'Conversation'))+'</small><small class="chat-thread-ref">Chat '+esc(t.id.slice(0,6))+'</small></span><time>'+esc(safeTime(t.last_message_at,timeFmt))+'</time></button>').join('');
 }
+
+function chatBody(m){
+ const value=String(m.body??'');
+ if(m.sender_role!=='ai')return esc(value);
+ // Only exact, server-generated Market product URLs become anchors.
+ const pattern=/https:\/\/salessathi-commerce-lab\.imtiazahmedoyon\.workers\.dev\/\?product=([1-9]\d{0,15})(?![\w&=/?#%.:-])/g;
+ let i=0,out='';for(const hit of value.matchAll(pattern)){
+  const id=Number(hit[1]);if(!Number.isSafeInteger(id))continue;
+  out+=esc(value.slice(i,hit.index))+'<a class="chat-product-link" href="'+esc(hit[0])+'"' + '' + '>পণ্য #'+id+' দেখুন →</a>';
+  i=hit.index+hit[0].length;
+ }return out+esc(value.slice(i));
+}
+
 function messagesMarkup(){
  const chunks=[];let lastDate='';
  if(chat.hasMore)chunks.push('<div class="chat-load"><button data-chat-older>Load older messages</button></div>');
@@ -34,7 +47,7 @@ function messagesMarkup(){
   // AI replies belong to the seller side; attribution remains per-message.
   const outgoing=mine||(state.role==='admin'&&m.sender_role==='ai');
   const attribution=m.sender_role==='ai'?'SalesSathi AI':m.sender_role==='admin'?'Human':'';
-  chunks.push('<div class="chat-line '+(outgoing?'outgoing':'incoming')+'"><div class="chat-bubble"><span class="chat-text">'+esc(m.body)+'</span><span class="chat-time">'+esc(safeTime(m.sent_at,timeFmt))+(mine?' <span class="chat-check" aria-label="Sent">✓</span>':'')+'</span>'+(attribution?'<small class="chat-attribution">'+esc(attribution)+'</small>':'')+'</div></div>');
+  chunks.push('<div class="chat-line '+(outgoing?'outgoing':'incoming')+'"><div class="chat-bubble"><span class="chat-text">'+chatBody(m)+'</span><span class="chat-time">'+esc(safeTime(m.sent_at,timeFmt))+(mine?' <span class="chat-check" aria-label="Sent">✓</span>':'')+'</span>'+(attribution?'<small class="chat-attribution">'+esc(attribution)+'</small>':'')+'</div></div>');
  }
  if(!chat.messages.length)chunks.push('<div class="chat-welcome"><span>👋</span><b>'+ (state.role==='buyer'?'Need help?':'Start the conversation') +'</b><p>'+ (state.role==='buyer'?'Send a message to SalesSathi Support. AI and the seller can both reply.':'Send a reply to your customer.') +'</p></div>');
  return chunks.join('');
