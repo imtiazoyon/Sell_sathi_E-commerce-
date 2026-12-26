@@ -1,0 +1,53 @@
+import {PGlite} from '@electric-sql/pglite';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const db=new PGlite(),read=p=>fs.readFileSync(new URL('../backend/'+p+'.sql',import.meta.url),'utf8');
+try{
+ await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
+ for(const f of ['schema','public_catalog'])await db.exec(read(f));
+ await db.exec("insert into commerce_lab.templates select n,'Product '||n,'lab',500+n,10,0,0,'','fixture',n,1 from generate_series(1,500)n");
+ for(const f of ['account_auth','account_checkout','account_chat','customer_ai_chat','customer_ai_timer','phase1_fulfillment','phase2_variants','phase2_engagement','phase2_addresses','phase2_coupons','chat_order_drafts','controller_agent_order_guard','controller_ai_instructions','controller_inbox','controller_notifications','controller_staff'])await db.exec(read(f));
+ const users={owner:crypto.randomUUID(),buyer:crypto.randomUUID(),staff:crypto.randomUUID(),other:crypto.randomUUID(),unverified:crypto.randomUUID(),admin2:crypto.randomUUID()};
+ for(const [k,id] of Object.entries(users))await db.query("insert into auth.users values($1,$2,$3,$4)",[id,k+'@example.invalid',k==='unverified'?null:new Date().toISOString(),JSON.stringify({name:'Sample '+k,role:'admin'})]);
+ for(const k of ['owner','admin2'])await db.query('insert into commerce_lab.account_admins values($1)',[users[k]]);
+ const set=async k=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[k?users[k]:'']);await db.exec('set role '+(k?'authenticated':'anon'))};
+ const rpc=async(n,p=[]) => (await db.query('select public.'+n+'('+p.map((_,i)=>'$'+(i+1)).join(',')+') as v',p)).rows[0].v;
+ const list=()=>rpc('controller_staff_owner_list'),portal=()=>rpc('controller_staff_portal'),save=(k,i,o,r=null,id=null)=>rpc('controller_staff_save',[k+'@example.invalid',i,o,r,id]),revoke=(id,r)=>rpc('controller_staff_revoke',[id,r]);
+ const checkout=()=>rpc('account_action',['checkout',JSON.stringify({items:[{id:1,quantity:2,price:501,variant_family:null,variant_size:null,variant_color:null}],payment_method:'cod_preview',fulfillment_version:1,delivery_fee_quote:60,preview_ack:true,delivery_address:{name:'Fictional recipient',phone:'01700000000',district:'Dhaka',area:'Demo area',street:'Private address',postal:'',notes:''}}),crypto.randomUUID()]);
+ await set('buyer');const order=await checkout();assert(order.order_id);
+ await assert.rejects(list);await assert.rejects(portal);await assert.rejects(()=>save('buyer',true,true));await assert.rejects(()=>revoke(users.staff,1));
+ await set('owner');assert.deepEqual((await list()).members,[]);
+ await assert.rejects(()=>save('unverified',true,false));await assert.rejects(()=>save('owner',true,true));await assert.rejects(()=>save('admin2',true,true));await assert.rejects(()=>save('no-user',true,true));await assert.rejects(()=>save('staff',false,false));await assert.rejects(portal);
+ let result=await save('staff',true,false);assert.equal(result.revision,1);
+ await assert.rejects(()=>save('staff',false,true));await assert.rejects(()=>save('staff',false,true,1,users.other));assert.equal((await list()).members[0].email,'staff@example.invalid');
+ await set('staff');let scoped=await portal();assert.equal(scoped.products.length,500);assert.equal(scoped.orders.length,0);assert(!('price' in scoped.products[0]));assert(!('description' in scoped.products[0]));assert.equal((await rpc('account_snapshot')).role,'buyer');
+ await portal();await assert.rejects(list);await assert.rejects(()=>save('staff',true,true,1,users.staff));await assert.rejects(()=>revoke(users.staff,1));
+ await assert.rejects(()=>rpc('account_action',['product_hide',JSON.stringify({id:1,revision:1,active:false}),crypto.randomUUID()]));
+ await assert.rejects(()=>rpc('market_notification_feed'));
+ await assert.rejects(()=>db.query('select * from commerce_lab.controller_staff_members'));
+ await assert.rejects(()=>db.query('select * from commerce_lab.controller_staff_events'));
+ await set('owner');let state=await list();assert.equal(state.staff_events.length,2);assert.equal(state.staff_events[0].kind,'portal_read');assert.equal(state.commerce_actions[0].actor,'Customer / system');
+ assert(!JSON.stringify(state).includes('buyer@example.invalid'));assert(!JSON.stringify(state).includes('Private address'));
+ result=await save('staff',false,true,1,users.staff);assert.equal(result.revision,2);
+ await assert.rejects(()=>revoke(users.staff,1));await set('staff');scoped=await portal();assert.equal(scoped.products.length,0);assert.equal(scoped.orders.length,1);assert.equal(scoped.orders[0].id,order.order_id);assert.equal(scoped.orders[0].item_quantity,2);assert(!JSON.stringify(scoped).includes('Private'));assert(!JSON.stringify(scoped).includes('01700000000'));assert(!JSON.stringify(scoped).includes(users.buyer));assert(!JSON.stringify(scoped).includes('Fictional'));
+ await set('owner');assert.equal((await revoke(users.staff,2)).revision,3);await set('staff');await assert.rejects(portal);
+ await set('owner');assert.equal((await save('staff',true,true,3,users.staff)).revision,4);
+ await set('other');await assert.rejects(portal);
+ await set('unverified');await assert.rejects(portal);await assert.rejects(list);
+ await set();for(const f of [list,portal,()=>save('staff',true,true),()=>revoke(users.staff,4)])await assert.rejects(f);
+ // Different workspace data not reachable.
+ await db.exec('reset role');const foreign=(await db.query("insert into commerce_lab.workspaces(admin_hash,buyer_hash) values('foreign-a','foreign-b') returning id")).rows[0].id;
+ await db.query("insert into commerce_lab.products(workspace,id,title,category,price,stock)values($1,600,'Foreign secret','foreign',10,4)",[foreign]);
+ await db.query("insert into commerce_lab.orders(workspace,total)values($1,60)",[foreign]);
+ await set('staff');scoped=await portal();assert.equal(scoped.products.length,500);assert.equal(scoped.orders.length,1);assert(!JSON.stringify(scoped).includes('Foreign'));
+ // Changing verified email makes the old grant ineffective.
+ await db.exec('reset role');await db.query("update auth.users set email='new-staff@example.invalid' where id=$1",[users.staff]);
+ await set('staff');await assert.rejects(portal);
+ await set('owner');state=await list();assert.equal(state.members[0].account_eligible,false);
+ await assert.rejects(()=>save('new-staff',true,true,4,users.other));
+ assert.equal((await save('new-staff',true,true,4,users.staff)).revision,5);
+ await set('staff');assert.equal((await portal()).products.length,500);
+ await set('owner');assert.equal((await revoke(users.staff,5)).revision,6);
+ state=await list();assert.equal(state.members[0].active,false);assert(state.staff_events.some(e=>e.kind==='revoke'));
+ console.log('PASS staff account SQL: owner-only verified grants/revoke/update; revision and account-ID guards; separate read scopes, private data isolation, no old admin role elevation, email changes invalidate grant, staff activity and sanitized Market log.');
+}finally{await db.close();}
