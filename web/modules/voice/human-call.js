@@ -1,0 +1,212 @@
+// Shared browser-to-browser calling UI. Private RPC signaling; WebRTC carries audio directly.
+// No recording; when no TURN relay is configured some NAT/firewall pairs cannot connect.
+import {outputChoices,speakerCandidate,actualSink,routeAudio} from './audio-output.js';
+const ID=()=>crypto.randomUUID(), ms=v=>Date.parse(v);
+const label=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const PHONE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 9 7 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg>';
+export const callButton='<button class="ss-phone-button" type="button" data-human-call aria-label="Voice call" title="Voice call">'+PHONE+'</button>';
+export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{},iceServers=[{urls:'stun:stun.cloudflare.com:3478'}]}){
+ let device=ID(),account=null,view=null,enabled=null,active=null,incoming=null,ignored=new Set(),polling=false,timer=null,ctx=null,osc=[],ringTimer=null,ringType=null,phaseEpoch=0,selectedThread=null,failures=0,lastIdlePoll=0;
+ const ask=(name,args)=>rpc('market_human_call_'+name,args);
+ const action=(v,a,d=null)=>ask('action',{p_id:v.id,p_device:device,p_action:a,p_description:d});
+ const el=s=>view?.querySelector(s);
+ const status=s=>{if(el('[data-human-status]'))el('[data-human-status]').textContent=s;};
+ const same=v=>active===v&&account===identity();
+ function unlock(){
+  try{ctx??=new AudioContext();void ctx.resume().catch(()=>{});}catch{}
+ }
+ function silence(){
+  clearTimeout(ringTimer);ringTimer=null;ringType=null;
+  for(const x of osc){try{x.stop();x.disconnect();}catch{}}
+  osc=[];
+ }
+ function ring(type){
+  if(ringType===type)return;silence();ringType=type;
+  const cycle=()=>{
+   if(ringType!==type)return;
+   if(ctx?.state==='running'){
+    const now=ctx.currentTime;
+    for(const [offset,length] of [[0,.35],[.55,.35]]){
+     const gain=ctx.createGain();gain.gain.setValueAtTime(.0001,now+offset);gain.gain.exponentialRampToValueAtTime(.075,now+offset+.035);gain.gain.exponentialRampToValueAtTime(.0001,now+offset+length);gain.connect(ctx.destination);
+     for(const f of type==='outgoing'?[440,480]:[660,880]){
+      const x=ctx.createOscillator();x.frequency.value=f;x.connect(gain);x.start(now+offset);x.stop(now+offset+length+.01);osc.push(x);
+      x.onended=()=>{osc=osc.filter(o=>o!==x);try{x.disconnect();}catch{}};
+     }
+    }
+   }
+   ringTimer=setTimeout(cycle,2400);
+  };cycle();
+ }
+ function closeView(){if(view?.open)view.close();}
+ function show(title,subtitle){
+  if(!view){
+   view=document.createElement('dialog');view.className='ss-human-call';
+   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> If nobody answers in 10 seconds, I agree to a sample AI call using Google Gemini free tier. Audio may be used to improve services; do not share personal or payment details.</label></div><div class="ss-call-controls"><button data-human-accept hidden>Accept</button><button data-human-start hidden>Call</button><button data-human-mute hidden aria-pressed="false">Mute</button><button data-human-speaker hidden aria-pressed="false">Speaker</button><button class="ss-call-end" data-human-end>End call</button></div><p data-human-output role="status" hidden></p><small>Internet call · no recording</small></section>';
+   document.body.append(view);
+   el('[data-human-accept]').onclick=()=>void accept();
+   el('[data-human-start]').onclick=()=>void create();
+   el('[data-human-end]').onclick=()=>void cancel();
+   el('[data-human-mute]').onclick=()=>{const v=active;if(!v?.stream)return;v.muted=!v.muted;for(const t of v.stream.getAudioTracks())t.enabled=!v.muted;el('[data-human-mute]').setAttribute('aria-pressed',String(v.muted));el('[data-human-mute]').textContent=v.muted?'Unmute':'Mute';};
+   el('[data-human-speaker]').onclick=()=>void speaker();
+   view.addEventListener('cancel',e=>{e.preventDefault();void cancel();});
+  }
+  el('[data-human-title]').textContent=title;el('[data-human-subtitle]').textContent=subtitle;
+  el('[data-human-clock]').textContent='00:00';status('');
+  el('[data-human-output]').hidden=true;el('[data-human-speaker]').setAttribute('aria-pressed','false');el('[data-human-mute]').setAttribute('aria-pressed','false');el('[data-human-mute]').textContent='Mute';
+  if(!view.open)view.showModal();
+ }
+ function controls({start=false,accept=false,live=false,consent=false,end='End call'}={}){
+  el('[data-human-start]').hidden=!start;el('[data-human-accept]').hidden=!accept;el('[data-human-mute]').hidden=!live;el('[data-human-speaker]').hidden=!live;el('[data-human-consent]').hidden=!consent;el('[data-human-end]').textContent=end;
+ }
+ async function speaker(){
+  const v=active;if(!v?.remoteSource)return;
+  const output=el('[data-human-output]');output.hidden=false;
+  try{
+   const choices=outputChoices(await navigator.mediaDevices.enumerateDevices());const target=speakerCandidate(choices);
+   if(!target||!ctx?.setSinkId)throw Error();
+   const on=el('[data-human-speaker]').getAttribute('aria-pressed')==='true';
+   if(!on)v.oldSink=actualSink(ctx);
+   await routeAudio(ctx,on?v.oldSink||'':target.id);
+   if(!same(v))return;
+   el('[data-human-speaker]').setAttribute('aria-pressed',String(!on));output.textContent=on?'Using the original audio output.':'Loudspeaker selected.';
+  }catch{output.textContent='Your browser controls speaker and earpiece. Use system audio or Bluetooth settings to switch.';}
+ }
+ function cleanup(v,retain=false){
+  silence();
+  if(v){clearTimeout(v.connectTimeout);clearTimeout(v.disconnectTimeout);if(v.pc){v.pc.onconnectionstatechange=null;v.pc.ontrack=null;v.pc.close();}try{v.remoteSource?.disconnect();}catch{}
+   if(!retain){for(const t of v.stream?.getTracks()||[])t.stop();}
+  }
+ }
+ function reset(message='',v=active){
+  if(v!==active)return;
+  cleanup(v);active=null;incoming=null;phaseEpoch++;
+  if(view?.open){controls({end:'Close'});status(message||'Call ended.');}
+  onHistory();
+ }
+ async function end(v,kind='end',message='Call ended.'){
+  if(!same(v))return;
+  cleanup(v);active=null;incoming=null;phaseEpoch++;
+  try{if(v.id)await action(v,kind);}catch{}
+  if(!active&&account===identity()&&view?.open){controls({end:'Close'});status(message);}
+  onHistory();
+ }
+ async function mic(v){
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('This browser does not support voice calls.');
+  unlock();const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  if(!same(v)){for(const t of stream.getTracks())t.stop();throw Error('Call ended.');}
+  v.stream=stream;for(const t of stream.getAudioTracks())t.enabled=false;
+ }
+ const role=()=>account?.split(':')[0];
+ async function create(){
+  if(active||!account||account!==identity())return;
+  const v={id:ID(),direction:role(),caller:true,consent:!!el('[data-ai-consent]').checked,starting:true};
+  phaseEpoch++;active=v;unlock();controls();status('Requesting microphone permission…');
+  try{
+   await mic(v);const row=await ask('create',{p_id:v.id,p_thread:selectedThread,p_device:device});
+   if(!same(v)){try{await action(v,'end')}catch{};return;}
+   v.starting=false;v.row=row;ring('outgoing');status('Ringing…');void tick();
+  }catch(e){if(same(v))reset(e?.message||'Call could not start.',v);}
+ }
+ function dial(thread=null){
+  if(!account||account!==identity()||active||incoming)return;
+  unlock();selectedThread=thread;show(role()==='buyer'?'SalesSathi Support':'Customer','Internet voice call');controls({start:true,consent:role()==='buyer',end:'Cancel'});el('[data-ai-consent]').checked=false;
+  status(role()==='buyer'?'Human agent has 10 seconds to answer. AI fallback is optional.':'Call the selected customer.');
+ }
+ async function accept(){
+  const row=incoming;if(!row||active||!account)return;
+  unlock();silence();const v={id:row.id,direction:row.direction,caller:false,starting:true,row};phaseEpoch++;active=v;incoming=null;controls();status('Answering…');
+  try{
+   v.row=await action(v,'accept');if(!same(v)){try{await action(v,'end')}catch{};return;}
+   // Claim before prompting for microphone: no other human or AI can pick up now.
+   await mic(v);v.starting=false;await human(v);
+  }catch(e){if(same(v))void end(v,'disconnect',e?.message||'Could not answer.');}
+ }
+ async function cancel(){
+  if(active){await end(active);closeView();return;}
+  if(incoming){const row=incoming;ignored.add(row.id);incoming=null;silence();try{await action(row,'decline');}catch{}}
+  closeView();
+ }
+ function beginIncoming(row){
+  if(active||incoming?.id===row.id||ignored.has(row.id))return;
+  incoming=row;show(role()==='admin'?'Incoming customer call':'SalesSathi is calling','Incoming internet call');
+  controls({accept:true,end:'Decline'});status(ctx?.state==='running'?'Incoming call…':'Incoming call · sound may need enabling');ring('incoming');
+ }
+ async function gather(pc){
+  if(pc.iceGatheringState==='complete')return;
+  await new Promise(resolve=>{let t;const check=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);pc.removeEventListener('icegatheringstatechange',check);resolve();}};pc.addEventListener('icegatheringstatechange',check);t=setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',check);resolve();},4500);});
+ }
+ async function human(v){
+  if(!same(v)||v.pc)return;
+  silence();status('Connecting human agent…');controls();
+  const pc=new RTCPeerConnection({iceServers});v.pc=pc;
+  v.connectTimeout=setTimeout(()=>{if(same(v)&&!v.connected)void end(v,'disconnect','Could not connect across these networks. Try again or use chat.');},26000);
+  for(const t of v.stream.getAudioTracks()){t.enabled=true;pc.addTrack(t,v.stream);}
+  pc.ontrack=e=>{if(!same(v))return;try{v.remoteSource=ctx.createMediaStreamSource(e.streams[0]||new MediaStream([e.track]));v.remoteSource.connect(ctx.destination);}catch{void end(v,'disconnect','Audio playback unavailable.');}};
+  pc.onconnectionstatechange=()=>{
+   if(!same(v))return;
+   if(pc.connectionState==='connected')clearTimeout(v.disconnectTimeout);
+   if(pc.connectionState==='disconnected'){clearTimeout(v.disconnectTimeout);v.disconnectTimeout=setTimeout(()=>{if(same(v)&&pc.connectionState==='disconnected')void end(v,'disconnect','Connection lost.');},5000);}
+   if(pc.connectionState==='connected'&&!v.connected){v.connected=Date.now();clearTimeout(v.connectTimeout);controls({live:true});status('Connected · Human call');void action(v,'connected').catch(()=>{});}
+   if(pc.connectionState==='failed'||pc.connectionState==='closed')void end(v,'disconnect','Call disconnected.');
+  };
+  if(v.caller){await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(same(v))await action(v,'offer',pc.localDescription.toJSON());}
+ }
+ async function syncHuman(v,row){
+  if(!v.pc)await human(v);
+  if(!same(v)||!v.pc)return;
+  if(v.caller&&!v.pc.remoteDescription&&row.answer)await v.pc.setRemoteDescription(row.answer);
+  if(!v.caller&&!v.pc.remoteDescription&&row.offer){
+   await v.pc.setRemoteDescription(row.offer);await v.pc.setLocalDescription(await v.pc.createAnswer());await gather(v.pc);
+   if(same(v))await action(v,'answer',v.pc.localDescription.toJSON());
+  }
+ }
+ async function fallback(v){
+  if(v.fallback)return;v.fallback=true;silence();
+  status('No human answered · connecting SalesSathi AI…');
+  try{
+   const row=await action(v,'fallback');if(!same(v))return;
+   if(row.phase!=='ai')throw Error('AI unavailable.');
+   if(!v.consent||!aiFallback){await end(v,'ai_unavailable','No human answered. Use the text Inbox or try again.');return;}
+   // Give the already authorized stream/context to the existing AI voice screen only after atomic routing.
+   const transferred={id:v.id,device,stream:v.stream,context:ctx,done:(connected=false)=>{void action(v,connected?'end':'ai_unavailable').catch(()=>{});if(active===v){active=null;onHistory();}}};
+   cleanup(v,true);v.ai=true;v.stream=null;ctx=null;closeView();
+   await aiFallback(transferred);
+  }catch(e){if(same(v)){v.fallback=false;try{const latest=await ask('poll',{p_id:v.id,p_device:device});if(latest?.phase==='human'){v.row=latest;await syncHuman(v,latest);return;}}catch{}await end(v,'ai_unavailable','AI call unavailable. Please use text Inbox.');}}
+ }
+ async function tick(){
+  if(polling||!account||account!==identity())return;
+  if(!active&&!incoming){if(Date.now()-lastIdlePoll<1800)return;lastIdlePoll=Date.now();}
+  polling=true;const epoch=phaseEpoch;
+  try{
+   if(active?.starting||active?.ai)return;
+   const v=active;
+   const row=await ask('poll',{p_id:v?.id||incoming?.id||null,p_device:device});
+   if(epoch!==phaseEpoch||account!==identity()||active!==v)return;
+   failures=0;
+   if(v){
+    if(!row||row.phase==='ended'){reset(row?.outcome==='declined'?'Call declined.':row?.outcome==='missed'?'No answer.':'Call ended.',v);return;}
+    if(!row.mine){reset('Call is active in another browser.',v);return;}
+    v.row=row;const remaining=ms(row.ring_until)-ms(row.server_now);
+    if(row.phase==='ringing'){el('[data-human-clock]').textContent=label(Math.max(0,Math.ceil(remaining/1000)));if(remaining<=0&&v.direction==='buyer')await fallback(v);}
+    else if(row.phase==='human'){await syncHuman(v,row);if(v.connected)el('[data-human-clock]').textContent=label(Math.floor((Date.now()-v.connected)/1000));}
+    else if(row.phase==='ai'&&!v.ai)await fallback(v);
+   }else if(row?.incoming){beginIncoming(row);if(incoming?.id===row.id)el('[data-human-clock]').textContent=label(Math.max(0,Math.ceil((ms(row.ring_until)-ms(row.server_now))/1000)));}
+   else if(incoming){incoming=null;silence();controls({end:'Close'});status('Call is no longer ringing.');}
+  }catch(e){
+   if(active&&++failures>=3)void end(active,'disconnect','Network connection lost.'); 
+  }finally{polling=false;}
+ }
+ function listen(){
+  const next=identity();
+  if(next!==account){
+   phaseEpoch++;cleanup(active);active=null;incoming=null;ignored.clear();account=next;device=ID();closeView();
+  }
+  if(!account){clearInterval(timer);timer=null;enabled?.remove();enabled=null;return;}
+  if(!enabled){enabled=document.createElement('button');enabled.type='button';enabled.className='ss-ring-enable';enabled.textContent='Enable call ringtone';enabled.onclick=()=>{unlock();setTimeout(()=>{if(ctx?.state==='running'&&enabled)enabled.hidden=true;},100);};document.body.append(enabled);}
+  if(ctx?.state==='running')enabled.hidden=true;
+  if(!timer){timer=setInterval(()=>{if(account!==identity()){listen();return;}if(!document.hidden||active||incoming)void tick();},900);void tick();}
+ }
+ document.addEventListener('pointerdown',()=>{if(account&&(!ctx||ctx.state!=='running'))unlock();if(enabled&&ctx?.state==='running')enabled.hidden=true;},{passive:true});
+ window.addEventListener('pagehide',()=>{const v=active;if(v&&!v.ai)void action(v,'disconnect').catch(()=>{});cleanup(v);active=null;silence();});
+ return {listen,dial,stop:()=>{cleanup(active);active=null;incoming=null;account=null;clearInterval(timer);timer=null;closeView();enabled?.remove();enabled=null;},callButton};
+}

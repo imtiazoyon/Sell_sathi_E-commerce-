@@ -1,3 +1,4 @@
+import {calls} from '../voice/calling.js';
 import {clearChatOrder} from '../inbox/chat-order.js';
 import {cfg} from '../seller/settings.js';
 import {$, app, run, requestRender, closeModal, toast} from '../core/ui.js';
@@ -24,6 +25,7 @@ function showLinkedProduct(){
 }
 
 export function render() {
+  calls.listen();
   const chatting=state.page==='chat'&&session&&!session.recovery&&!!state.role;
   document.body.classList.toggle('chat-active',!!chatting);
   if(!chatting)stopChat();

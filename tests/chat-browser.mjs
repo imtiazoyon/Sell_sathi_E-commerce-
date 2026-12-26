@@ -18,7 +18,7 @@ const db=new PGlite();
 await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
 await db.exec("insert into commerce_lab.templates select n,'Synthetic product '||n,'lab',500+n,10,0,0,'','test',n,1 from generate_series(1,500)n");
-await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));await db.exec(read('backend/phase2_variants.sql'));await db.exec(read('backend/phase2_engagement.sql'));await db.exec(read('backend/phase2_addresses.sql'));await db.exec(read('backend/phase2_coupons.sql'));await db.exec(read('backend/account_chat.sql'));await db.exec(read('backend/customer_ai_chat.sql'));await db.exec(read('backend/voice_call_records.sql'));
+await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));await db.exec(read('backend/phase2_variants.sql'));await db.exec(read('backend/phase2_engagement.sql'));await db.exec(read('backend/phase2_addresses.sql'));await db.exec(read('backend/phase2_coupons.sql'));await db.exec(read('backend/account_chat.sql'));await db.exec(read('backend/customer_ai_chat.sql'));await db.exec(read('backend/voice_call_records.sql'));await db.exec(read('backend/controller_ai_instructions.sql'));await db.exec(read('backend/human_voice_calls.sql'));
 const recordSecret=(await db.query('select writer_secret from commerce_lab.customer_ai_config')).rows[0].writer_secret;
 const accounts=new Map(),issued=new Map();
 async function add(email,name,admin=false){
@@ -27,7 +27,7 @@ async function add(email,name,admin=false){
  if(admin)await db.query('insert into commerce_lab.account_admins values($1)',[id]);
 }
 await add('buyer@example.invalid','নাফি');await add('buyer2@example.invalid','নাফি');await add('admin@example.invalid','Seller',true);
-const names={account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key'],market_voice_call_issue:['p_call','p_secret'],market_voice_call_start:['p_call'],market_voice_call_end:['p_call','p_outcome'],market_voice_call_records:['p_thread']};
+const names={market_human_call_create:['p_id','p_thread','p_device'],market_human_call_poll:['p_id','p_device'],market_human_call_action:['p_id','p_device','p_action','p_description'],market_human_call_ai:['p_id','p_device','p_secret'],market_human_call_history:['p_thread'],account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key'],market_voice_call_issue:['p_call','p_secret'],market_voice_call_start:['p_call'],market_voice_call_end:['p_call','p_outcome'],market_voice_call_records:['p_thread']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
 const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
 let queue=Promise.resolve(),errors=[],voiceRequests=0,voiceAudio=0,voiceClosed=0,voiceEnd=0,voiceMode='success',toolAck=0,voiceAfterHangup=0,requestedHangup=false;
@@ -71,11 +71,12 @@ async function context(viewport){
   const req=route.request(),url=new URL(req.url());
   if(url.hostname==='sell-sathi.imtiazahmedoyon.workers.dev'&&url.pathname==='/api/agent/voice-demo'){
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type'}});
-   voiceRequests++;assert.deepEqual(req.postDataJSON(),{consent:'sample-audio-google-v1'});
+   voiceRequests++;const payload=req.postDataJSON();assert.equal(payload.consent,'sample-audio-google-v1');
    assert([accounts.get('buyer@example.invalid'),accounts.get('admin@example.invalid')].includes(issued.get((req.headers().authorization||'').replace('Bearer ',''))));
    const headers={'Access-Control-Allow-Origin':origin};
    if(voiceMode==='limit')return route.fulfill({status:429,headers,json:{error:'quota'}});
-   const callId=crypto.randomUUID(),actor=issued.get((req.headers().authorization||'').replace('Bearer ',''));
+   const callId=payload.routeId||crypto.randomUUID(),actor=issued.get((req.headers().authorization||'').replace('Bearer ',''));
+   if(payload.routeId){const claim=await rpc('market_human_call_ai',{p_id:payload.routeId,p_device:payload.deviceId,p_secret:recordSecret},actor);assert(claim.claimed);}
    await rpc('market_voice_call_issue',{p_call:callId,p_secret:recordSecret},actor);
    return route.fulfill({headers,json:{callId,token:voiceToken,setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}},expiresAt:Date.now()+(voiceMode==='expiry'?1300:300000),newSessionExpiresAt:Date.now()+30000}});
   }
@@ -95,7 +96,7 @@ async function context(viewport){
    catch(e){await route.fulfill({status:403,json:{message:e.message}});}return;
   }
   const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
-  if(!/^(?:index\.html|style\.css|styles\/[a-z-]+\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/(?:[a-z-]+\/)*[a-z-]+\.js|assets\/chat-pattern\.svg)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
+  if(!/^(?:index\.html|style\.css|styles\/[a-z-]+\.css|engagement\.css|saved-addresses\.css|human-call\.css|app\.js|modules\/(?:[a-z-]+\/)*[a-z-]+\.js|assets\/chat-pattern\.svg)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
   await route.fulfill({status:200,body:file==='modules/config.js'?config:read('web/'+file),
    contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'text/html'});
  });
@@ -113,12 +114,12 @@ try{
  const buyer=await context({width:390,height:844});
  await login(buyer,'buyer','buyer@example.invalid');
  assert.equal(await buyer.locator('[data-form=market-chat] button[type=submit]').count(),1);
- assert.equal(await buyer.locator('[data-voice-demo-open]').count(),1);assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
+ assert.equal(await buyer.locator('[data-human-call]').count(),1);assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
  assert((await buyer.locator('.chat-safety').innerText()).includes('AI may answer automatically'));
- await buyer.locator('[data-voice-demo-open]').click();
- const buyerDemo=buyer.locator('.voice-demo-dialog');await buyerDemo.waitFor();
- assert(await buyerDemo.locator('[data-voice-start]').isDisabled());
- await buyerDemo.locator('[data-voice-consent]').check();await buyerDemo.locator('[data-voice-start]').click();
+ await buyer.locator('[data-human-call]').click();
+ await buyer.locator('[data-ai-consent]').check();await buyer.locator('[data-human-start]').click();
+ const buyerDemo=buyer.locator('.voice-demo-dialog');await buyerDemo.waitFor({timeout:20000});
+ 
  await buyerDemo.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
  await buyerDemo.locator('[data-voice-speaker]').click();
  await buyerDemo.getByText(/Your phone\/browser controls its speaker/).waitFor();

@@ -111,6 +111,7 @@ function finish(message='Call ended.'){
   try{c.source?.disconnect();}catch{}
   for(const track of c.stream?.getTracks()||[])track.stop();
   if(c.context)void c.context.close().catch(()=>{});
+  c.routed?.done?.(!!c.ready);
   if(c.ready&&c.callId&&c.access&&c.logStart){
    const outcome=callOutcome(c,message);
    void c.logStart.then(async ok=>{
@@ -186,20 +187,21 @@ async function incoming(c,event){
   if(c.ending&&m.turnComplete){c.endTurnComplete=true;scheduleEndDrain(c);}
  }catch{finish('Voice connection returned an invalid message.');}
 }
-async function start(){
+async function start(routed=null){
  if(call||!dialog?.open||!$('[data-voice-consent]').checked||!['buyer','admin'].includes(state.role)||!session||session.recovery)return;
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext||!window.AudioWorkletNode||!window.WebSocket){status('এই browser-এ microphone call সমর্থিত নয়। Chrome ব্যবহার করো।');return;}
  const c={account:state.data.email,abort:new AbortController(),stream:null,context:null,socket:null,source:null,node:null,sources:new Set(),next:0,muted:false,ready:false,speakerOn:false,routing:false,outputs:[],previousSink:'',expiresAt:Date.now()+MAX_CALL_MS};
- call=c;dialog.dataset.ended='false';paint();status('Requesting microphone permission…');$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
+ call=c;c.routed=routed;dialog.dataset.ended='false';paint();status('Requesting microphone permission…');$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
  try{
-  c.context=new AudioContext();
+  c.context=routed?.context||new AudioContext();
   c.context.addEventListener('sinkchange',()=>{
    if(call!==c||c.routing)return;
    c.speakerOn=!!c.outputs.find(d=>d.id===actualSink(c.context))?.speaker;
    paint();
   });
   await c.context.resume();
-  const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  const stream=routed?.stream||await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  for(const t of stream.getAudioTracks())t.enabled=true;
   if(!validSession(c)){for(const track of stream.getTracks())track.stop();return;}
   c.stream=stream;
   await c.context.audioWorklet.addModule(new URL('./capture-worklet.js',import.meta.url));
@@ -212,7 +214,7 @@ async function start(){
   status('Connecting to Gemini demo…');
   const access=await currentAccess();if(!validSession(c))return;c.access=access;
   const timer=setTimeout(()=>c.abort.abort(),12_000);
-  let response;try{response=await fetch(MINT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({consent:'sample-audio-google-v1'}),signal:c.abort.signal});}finally{clearTimeout(timer);}
+  let response;try{response=await fetch(MINT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({consent:'sample-audio-google-v1',...(routed?{routeId:routed.id,deviceId:routed.device}:{})}),signal:c.abort.signal});}finally{clearTimeout(timer);}
   const data=await response.json().catch(()=>null);
   if(!validSession(c))return;
   if(!response.ok){finish(response.status===403?'Sign in with a verified account to use the demo.':response.status===429?'Free demo quota reached. Try later.':'Voice demo is not configured or unavailable.');return;}
@@ -236,7 +238,7 @@ function toggleMute(){
  else{for(const t of c.stream.getAudioTracks())t.enabled=true;status('Connected · speak in Bangla');}
  paint();
 }
-export function openVoiceDemo(){
+export function openVoiceDemo(routed=null){
  if(!['buyer','admin'].includes(state.role)||state.page!=='chat'||!session||session.recovery)return;
  if(dialog?.open)return;
  if(!dialog){
@@ -257,6 +259,7 @@ export function openVoiceDemo(){
  }
  $('[data-voice-consent]').checked=false;$('[data-output-panel]').hidden=true;dialog.dataset.ended='false';$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
  status('Ready for a demo call.');dialog.showModal();paint();
+ if(routed){$('[data-voice-consent]').checked=true;paint();return start(routed);}
 }
 window.addEventListener('pagehide',()=>{if(call)finish('Call ended safely.');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&call)finish('Call ended because the page was hidden.');});
