@@ -11,7 +11,7 @@ const db=new PGlite();
 await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
 await db.exec("insert into commerce_lab.templates select n,'Synthetic product '||n,'lab',500+n,10,0,0,'','test',n,1 from generate_series(1,500)n");
-await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/account_chat.sql'));
+await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));await db.exec(read('backend/account_chat.sql'));
 const accounts=new Map(),issued=new Map();
 async function add(email,name,admin=false){
  const id=crypto.randomUUID();accounts.set(email,id);
@@ -19,7 +19,7 @@ async function add(email,name,admin=false){
  if(admin)await db.query('insert into commerce_lab.account_admins values($1)',[id]);
 }
 await add('buyer@example.invalid','নাফি');await add('buyer2@example.invalid','নাফি');await add('admin@example.invalid','Seller',true);
-const names={account_snapshot:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key']};
+const names={account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
 const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server'],headless:true});
 let queue=Promise.resolve(),errors=[];
@@ -56,7 +56,7 @@ async function context(viewport){
  });
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));return page;
 }
-const idle=p=>p.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
+const idle=p=>p.locator('body[aria-busy=true]').waitFor({state:'hidden'});
 async function login(page,role,email){
  await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();
  await page.locator('.inbox-head').click();

@@ -61,3 +61,35 @@ A customer sends a message using a single send arrow in the signed-in Inbox. A p
 
 ### Human-priority timer
 New human seller messages automatically take priority for two minutes. A buyer follow-up within that window is queued for two minutes from the buyer message; a human reply cancels the pending question. The worker checks due questions every minute even if the buyer closes the browser (normally a 2–3 minute wait, plus model latency or queues). Only the latest unanswered question is queued, never historical messages. Existing AI claim and completion are serialized with seller message writes; a human reply while AI is generating suppresses that reply. AI quota or provider failures leave the message available to human support. Apply `backend/customer_ai_timer.sql` before activating the scheduled Worker; no new secret or paid service is required.
+
+### Phase 1: sample COD fulfillment (preview, not live courier/payment)
+The 500 sample products remain in place. Their numeric IDs serve as sample SKUs.
+After the existing account checkout and Inbox migrations, apply
+backend/phase1_fulfillment.sql to the **Market** project only. The coordinated
+Market and SalesSathi Controller frontend release uses the same authenticated
+Market orders; it never copies data into the main project. The migration keeps
+earlier preview orders and online simulation working without changing their
+historical totals or status. Apply DB migration before deploying the two frontends.
+
+COD checkout explicitly acknowledges the preview. Illustrative server-validated
+delivery fees are ৳60 for Dhaka district and ৳120 for all other districts; there
+is no real delivery quote or charge. The order records item subtotal separately
+from fee and total due. Admins confirm, pack, dispatch a generated DEMO tracking
+number, mark delivered, and record simulated COD collection. Buyers may cancel
+before packing or request a return after delivery; admin receives the return,
+explicitly chooses whether saleable stock is restocked, and records a simulated
+refund if money was previously marked collected. State transitions, ownership,
+price, stock, repeat requests and payment flags are enforced server-side.
+
+Order updates and timelines are shown in the authenticated buyer/seller views
+(the visible Market Orders view refreshes via a scoped orders-only RPC).
+Download a selected order's printable demo invoice/receipt; no private address
+is placed in the downloaded document. No push/email/SMS or real carrier
+integration is claimed. The new Bangla demo policies page does not constitute
+approved merchant terms. See [production readiness](docs/production-readiness.md)
+for external business, courier, security, backup and launch gates.
+
+Tests: npm test now includes the Phase 1 synthetic COD and isolated backup/restore
+suite. tests/browser.mjs exercises the new small-screen checkout, fee quote, lifecycle,
+tracking, invoice, return and refund with the real isolated SQL; the main repository's
+tests/market-control-local.mjs exercises the same order from both sites.

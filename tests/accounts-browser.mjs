@@ -11,7 +11,7 @@ const db=new PGlite();
 await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
 await db.exec("insert into commerce_lab.templates select n,'Synthetic product '||n,'test',500+n,10,0,0,'','test',n,1 from generate_series(1,500)n");
-await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));
+await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));
 const users=new Map();const issued=new Map();
 async function add(email,name,confirmed,admin=false){
  const id=crypto.randomUUID();
@@ -21,7 +21,7 @@ async function add(email,name,confirmed,admin=false){
 }
 await add('buyer@example.invalid','ক্রেতা পরীক্ষণ',true);
 await add('admin@example.invalid','Admin test',true,true);
-const names={account_snapshot:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],lab_snapshot:['p_token'],lab_open:['p_admin','p_buyer'],lab_action:['p_token','p_action','p_data','p_key']};
+const names={account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],lab_snapshot:['p_token'],lab_open:['p_admin','p_buyer'],lab_action:['p_token','p_action','p_data','p_key']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
 const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server'],headless:true});
 let signup,errors=[],legacyRPCs=0;
@@ -65,8 +65,8 @@ try{
  });
  await context.addInitScript(()=>{if(!sessionStorage.getItem('legacy-fixture-injected')){sessionStorage.setItem('legacy-fixture-injected','1');sessionStorage.setItem('ss-commerce-lab-v1',JSON.stringify({token:'a'.repeat(64),admin:'b'.repeat(64),buyer:'a'.repeat(64)}));sessionStorage.setItem('ss-commerce-lab-v1-cart',JSON.stringify({1:5}));}});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
- const idle=()=>page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
- const click=async(s)=>{await page.locator(s).filter({visible:true}).first().click();await idle();};
+ const idle=()=>page.locator('body[aria-busy=true]').waitFor({state:'hidden'});
+ const click=async(s)=>{await page.locator(s+':visible').first().click();await idle();};
  const fill=async(s,t)=>page.locator(s).fill(t);
  await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();assert.equal(await page.locator('#cartCount').innerText(),'0');assert.equal(await page.evaluate(()=>sessionStorage.getItem('ss-commerce-lab-v1')),null);
  await click('[data-nav=login]');assert.equal(await page.locator('[data-form=account-login]').count(),1);assert.equal(await page.locator('[data-account-role], [data-create], [data-role], details').count(),0);assert(!(await page.locator('[data-form=account-login]').innerText()).match(/demo|test|admin/i));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);if(process.env.LOGIN_PREVIEW){await page.screenshot({path:process.env.LOGIN_PREVIEW+'-mobile.png'});await page.setViewportSize({width:1280,height:900});await page.screenshot({path:process.env.LOGIN_PREVIEW+'-desktop.png'});await page.setViewportSize({width:390,height:844});}await click('[data-auth-mode=register]');

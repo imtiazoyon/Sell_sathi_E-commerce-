@@ -98,7 +98,9 @@ export function askAgent(raw) {
         কনফার্ম: 'confirm',
         বাতিল: 'cancel',
       }[o[1]] || o[1];
-    if (order)
+    const invalid=order?.fulfillment_version===1&&((action==='confirm'&&order.fulfillment_status!=='pending')||(action==='cancel'&&!['pending','confirmed','packed'].includes(order.fulfillment_status))||(action==='pay'&&(order.fulfillment_status!=='delivered'||order.paid)));
+    if(invalid)msg='Order status does not allow this action. Open Orders to review the fulfillment stage.';
+    else if (order)
       state.draft = {
         action,
         data: {

@@ -19,10 +19,11 @@ await db.exec(
 );
 await db.exec(read("backend/account_auth.sql"));
 await db.exec(read("backend/account_checkout.sql"));
+await db.exec(read("backend/phase1_fulfillment.sql"));
 const buyer=crypto.randomUUID(),admin=crypto.randomUUID(),emails={"buyer@example.invalid":buyer,"admin@example.invalid":admin},issued=new Map();
 for(const [email,id] of Object.entries(emails))await db.query("insert into auth.users values($1,$2,now(),'{}')",[id,email]);
 await db.query("insert into commerce_lab.account_admins values($1)",[admin]);
-const names={account_snapshot:[],account_action:["p_action","p_data","p_key"],lab_public_catalog:[]};
+const names={account_snapshot:[],account_orders:[],account_action:["p_action","p_data","p_key"],lab_public_catalog:[]};
 async function rpc(name, args, id=null) {
   await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
   assert(Object.hasOwn(names, name));
@@ -126,9 +127,9 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("dialog", (dialog) => dialog.accept());
   const idle = () =>
-    page.waitForFunction(() => !document.body.hasAttribute("aria-busy"));
+    page.locator("body[aria-busy=true]").waitFor({state:"hidden"});
   const click = async (selector) => {
-    await page.locator(selector).filter({ visible: true }).first().click();
+    await page.locator(selector+":visible").first().click();
     await idle();
   };
   const fill = async (selector, value) => page.locator(selector).fill(value);
@@ -210,6 +211,44 @@ try {
   s = await snap();
   assert.equal(s.orders[0].status, "cancelled");
   assert.equal(s.products.find((p) => p.id === 1).stock, 10);
+  // New demo COD workflow: actual mobile form -> SQL -> admin -> buyer return + invoice.
+  await signAs("buyer@example.invalid");
+  await page.setViewportSize({width:320,height:760});
+  await click('[data-add="1"]');await click('[data-nav=cart]');await click('[data-checkout]');
+  await fill('[name=name]','Demo recipient');await fill('[name=phone]','01700000000');
+  await page.locator('[name=district]').selectOption('Sylhet');
+  assert.equal(await page.locator('#checkoutFee').innerText(),'৳120');
+  assert.equal(await page.locator('#checkoutTotal').innerText(),'৳621');
+  await page.locator('[name=district]').selectOption('Dhaka');
+  assert.equal(await page.locator('#checkoutFee').innerText(),'৳60');
+  assert.equal(await page.locator('#checkoutTotal').innerText(),'৳561');
+  await fill('[name=area]','Demo area');await fill('[name=street]','Demo street 1');
+  await page.locator('[name=preview_ack]').check();
+  await click('[data-form=delivery-checkout] button[type=submit]');
+  let cod=(await snap()).orders.find(x=>x.fulfillment_version===1);assert(cod);assert.equal(cod.delivery_fee,60);
+  const c=cod.id,sel=a=>'[data-order="'+c+'"][data-action="'+a+'"]';
+  assert(await page.locator('.fulfillment-steps').isVisible());assert(await page.getByText('Order updates',{exact:true}).isVisible());
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // Simulate another seller's authorized action while the buyer is still on My Orders.
+  await rpc('account_action',{p_action:'confirm',p_data:{order_id:c},p_key:crypto.randomUUID()},admin);
+  await page.locator('.fulfillment-steps [aria-current=step]').filter({hasText:'Confirmed'}).waitFor({timeout:30000});
+  assert(await page.getByText('Order #'+c+' · Confirmed',{exact:true}).isVisible());
+  await signAs("admin@example.invalid");await click('[data-admin=orders]');
+  assert.equal(await page.locator(sel('pay')).count(),0);
+  for(const [a,status] of [['pack','packed'],['ship','shipped'],['deliver','delivered']]){
+   await click(sel(a));assert.equal((await snap()).orders.find(x=>x.id===c).fulfillment_status,status);
+  }
+  assert(await page.getByText('DEMO-'+c+' · SalesSathi demo courier',{exact:false}).isVisible());
+  await click(sel('pay'));assert.equal((await snap()).orders.find(x=>x.id===c).paid,true);
+  const downloaded=page.waitForEvent('download');await click(sel('invoice'));const file=await downloaded;assert(file.suggestedFilename().includes('demo-invoice-'+c));
+  const invoice=fs.readFileSync(await file.path(),'utf8');assert(invoice.includes('Demo total: ৳561')&&invoice.includes('Not a tax invoice')&&!invoice.includes('01700000000'));
+  await signAs("buyer@example.invalid");await click('[data-nav=account]');await click(sel('request_return'));
+  assert(await page.getByText('Return requested',{exact:true}).first().isVisible());
+  await signAs("admin@example.invalid");await click('[data-admin=orders]');await click(sel('receive_return'));
+  assert.equal((await snap()).products.find(p=>p.id===1).stock,10);
+  await click(sel('refund_preview'));assert.equal((await snap()).orders.find(x=>x.id===c).refund_status,'refunded_preview');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1280,height:900});
   await click("[data-admin=products]");
   await click("[data-new-product]");
   await fill("[name=title]", "Synthetic upload");

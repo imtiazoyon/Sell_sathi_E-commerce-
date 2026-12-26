@@ -84,7 +84,7 @@ export function detail(p) {
       ' • ' +
       p.stock +
       ' in stock</p><p>' +
-      esc(p.description) +
+      ('SKU #'+esc(p.id)+' · Sample catalog<br>')+esc(p.description) +
       '</p><div class="row"><input id="detailQty" type="number" min="1" max="' +
       Math.min(p.stock, 99) +
       '" value="1" aria-label="Quantity"><button class="primary" data-add-detail="' +

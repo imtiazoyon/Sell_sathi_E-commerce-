@@ -91,7 +91,7 @@ export function adminView() {
         (rows.length > state.adminLimit ? '<button data-adminmore>Load more</button>' : '') +
         '</div>'
       : state.adminTab === 'orders'
-        ? '<div class="panel"><h2>Orders</h2>' + orderList(true) + '</div>'
+        ? '<div class="panel"><div class="section-head"><h2>Orders</h2><button data-refresh>Refresh orders</button></div>' + orderList(true) + '</div>'
         : state.adminTab === 'agent'
           ? agentView()
           : maintenanceView())
