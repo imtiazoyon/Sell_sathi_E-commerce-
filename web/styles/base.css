@@ -119,7 +119,9 @@ td button{padding:6px 8px;font-size:12px}
 .detail-grid input{width:90px}
 .related{grid-template-columns:repeat(4,1fr);margin-top:15px}
 .related .title{height:38px;font-size:12px}
-#modal{border:0;border-radius:15px;max-width:min(850px,96vw);width:100%;max-height:90vh;padding:25px;box-shadow:0 12px 50px #0b203e44;color:var(--ink)}
+/* A modal owns scrolling until it closes; never chain boundary gestures into the catalog. */
+html:has(#modal[open]){overflow:hidden;overscroll-behavior:none}
+#modal{overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:15px;max-width:min(850px,96vw);width:100%;max-height:90vh;padding:25px;box-shadow:0 12px 50px #0b203e44;color:var(--ink)}
 #modal::backdrop{background:#11182791}
 .modal-close{position:absolute;right:10px;top:8px;font-size:21px;padding:3px 10px;background:#f1f2f3}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:30;background:#182638;color:white;padding:13px 16px;border-radius:9px;max-width:90%;box-shadow:0 3px 16px #0003}
