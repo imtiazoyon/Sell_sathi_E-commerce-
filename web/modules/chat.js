@@ -31,8 +31,10 @@ function messagesMarkup(){
   const day=safeTime(m.sent_at,dateFmt);
   if(day!==lastDate){chunks.push('<div class="chat-date"><span>'+esc(day)+'</span></div>');lastDate=day;}
   const mine=m.sender_role===state.role;
+  // AI replies belong to the seller side; attribution remains per-message.
+  const outgoing=mine||(state.role==='admin'&&m.sender_role==='ai');
   const attribution=m.sender_role==='ai'?'SalesSathi AI':m.sender_role==='admin'?'Human':'';
-  chunks.push('<div class="chat-line '+(mine?'outgoing':'incoming')+'"><div class="chat-bubble"><span class="chat-text">'+esc(m.body)+'</span><span class="chat-time">'+esc(safeTime(m.sent_at,timeFmt))+(mine?' <span class="chat-check" aria-label="Sent">✓</span>':'')+'</span>'+(attribution?'<small class="chat-attribution">'+esc(attribution)+'</small>':'')+'</div></div>');
+  chunks.push('<div class="chat-line '+(outgoing?'outgoing':'incoming')+'"><div class="chat-bubble"><span class="chat-text">'+esc(m.body)+'</span><span class="chat-time">'+esc(safeTime(m.sent_at,timeFmt))+(mine?' <span class="chat-check" aria-label="Sent">✓</span>':'')+'</span>'+(attribution?'<small class="chat-attribution">'+esc(attribution)+'</small>':'')+'</div></div>');
  }
  if(!chat.messages.length)chunks.push('<div class="chat-welcome"><span>👋</span><b>'+ (state.role==='buyer'?'Need help?':'Start the conversation') +'</b><p>'+ (state.role==='buyer'?'Send a message to SalesSathi Support. AI and the seller can both reply.':'Send a reply to your customer.') +'</p></div>');
  return chunks.join('');
