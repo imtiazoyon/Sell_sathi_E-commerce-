@@ -143,3 +143,34 @@ SEO/share metadata is prepared, but sample pages remain noindex; no fake sample
 listings are submitted to search engines. No custom domain or paid service was
 registered. See docs/domain-and-seo.md for the future owner-approved domain and
 real merchant SEO launch checklist. Real payments are intentionally deferred.
+
+### AI-assisted sample COD orders from the Inbox
+Apply backend/chat_order_drafts.sql to the Market project only after Phase 2.
+The central SalesSathi Worker still reads only the public active product catalog
+for customer AI. It may propose up to three distinct exact SKUs and quantities;
+each proposal must be grounded in the current catalog, and the server rechecks
+price, active status, variant metadata, stock and maintenance. The model is never
+allowed to create an order, collect money or enter delivery details. Already
+placed/pending order questions go to My Orders or human support.
+
+The writer-secret-guarded immediate and scheduled completion RPCs attach a private,
+30-minute proposal to a newly saved AI reply. Human priority, signed-in identity and
+the prior claim rules remain enforced. A new draft replaces an older pending draft;
+proposals neither reserve nor decrement stock. The buyer sees Review order in the
+same chat and opens a prefilled review checkout for the proposal, separately from
+the normal shopping cart. The buyer explicitly enters fictional delivery details
+(or chooses a private saved sample address), reviews fee and optional coupon,
+acknowledges preview-only terms and confirms COD. The authenticated server calls the
+existing atomic order checkout and updates the draft with a single order ID.
+Exact retries or a duplicate button click cannot create a second order; stale,
+expired, superseded, foreign-account or forged drafts are rejected. Resulting order
+history and both seller views identify an AI-assisted order. The normal seller
+confirmation/packing/shipping/refund lifecycle remains unchanged.
+
+No paid model, real money, courier booking or personal information in chat is
+required. Run npm test for SQL regression including chat-order-drafts.mjs;
+the main repository tests/chat-order-draft-worker.mjs verifies grounded mock model
+output and immediate/scheduled completion paths, and tests/chat-order-browser.mjs
+uses the actual Market and Controller interfaces against isolated local SQL.
+Actual authenticated hosted model/order smoke-test requires an authorized account
+and is distinct from these mock-inference tests.

@@ -126,3 +126,7 @@ body[aria-busy=true]::after{content:'Working…';position:fixed;top:8px;right:12
 .variant-choices button{white-space:normal;overflow-wrap:anywhere;text-align:left;min-height:40px;max-width:100%}
 .variant-choices button[aria-pressed=true]{outline:2px solid #245f3e;opacity:1}
 .variant-editor .row{flex-wrap:wrap}.variant-editor .row label{flex:1 1 130px}
+
+.chat-order-card{display:flex;flex-direction:column;gap:6px;margin-top:9px;padding:8px 10px;background:#f1f8f2;border:1px solid #c9dfcb;border-radius:10px;color:#214d2d;overflow-wrap:anywhere}
+.chat-order-card small{font-size:12px;line-height:1.35}
+.chat-order-card button{min-height:36px;width:100%;white-space:normal;line-height:1.25}

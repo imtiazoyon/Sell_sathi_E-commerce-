@@ -1,3 +1,4 @@
+import {clearChatOrder} from './chat-order.js';
 import { state, persist } from './state.js';
 import { product, pic,variantLabel } from './products.js';
 import { esc, money, toast, $, closeModal, requestRender } from './ui.js';
@@ -82,6 +83,7 @@ export function handleCartClick(e, d) {
     return true;
   }
   if (d.checkout !== undefined) {
+    clearChatOrder();
     state.page = 'checkout';
     requestRender();
     window.scrollTo(0,0);

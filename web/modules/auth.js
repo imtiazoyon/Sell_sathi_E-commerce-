@@ -1,3 +1,4 @@
+import {clearChatOrder} from './chat-order.js';
 import {clearCouponState} from './coupons.js';
 import {resetAnalytics} from './analytics.js';
 import {resetEngagement} from './engagement.js';
@@ -14,6 +15,7 @@ const pwInput=(name,label,autocomplete='new-password')=>'<label>'+label+'<input 
 const portal=(title,subtitle,content)=>'<section class="portal panel auth-portal"><div class="auth-brand"><span class="auth-mark">S</span><small>SALESSATHI MARKET</small></div><h1>'+title+'</h1><p class="muted">'+subtitle+'</p>'+content+'</section>';
 const back='<button class="auth-text" data-auth-mode="login" type="button">Back to sign in</button>';
 export function resetLocal(){
+ clearChatOrder();
  resetEngagement();resetSavedAddresses();clearCouponState();resetAnalytics();
  state.role=null;state.data={products:[],orders:[],audit:[]};state.cart={};state.checkoutDraft=null;
  state.chat=[];state.draft=null;state.pendingReq=null;state.adminQ='';state.adminLimit=20;

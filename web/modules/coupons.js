@@ -10,6 +10,7 @@ const normalizeLine=i=>({id:Number(i.id),quantity:Number(i.quantity),price:Numbe
 const fingerprint=lines=>JSON.stringify(lines.map(normalizeLine).sort((a,b)=>a.id-b.id));
 let applied=null;
 function currentLines(){
+ if(state.chatOrderDraft)return state.chatOrderDraft.items.map(normalizeLine);
  return Object.entries(state.cart||{}).map(([id,quantity])=>{
   const p=state.data?.products?.find(x=>Number(x.id)===Number(id));
   if(!p||!p.active||!Number.isInteger(quantity)||quantity<1||quantity>p.stock)throw Error('Cart changed. Review your items.');

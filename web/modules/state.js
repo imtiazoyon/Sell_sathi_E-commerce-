@@ -28,6 +28,7 @@ export const state = {
   chat: [],
   draft: null,
   pendingReq: null,
+  chatOrderDraft:null,
   toastTimer: undefined,
 };
 

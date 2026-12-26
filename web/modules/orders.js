@@ -58,7 +58,7 @@ export function orderList(admin=false){
   const s=current(o);
   const fee=phase(o)?'<p>Subtotal '+money(o.total)+(Number(o.discount_amount)>0?' · Coupon '+esc(o.coupon_code)+' −'+money(o.discount_amount):'')+' · Demo delivery '+money(o.delivery_fee)+'</p>':'';
   const refund=o.refund_status==='pending_preview'?' · Demo refund pending':o.refund_status==='refunded_preview'?' · Demo refund recorded':'';
-  return '<article class="order fulfillment-order"><div><b>Order #'+esc(o.id)+'</b> <span class="pill '+(['confirmed','delivered'].includes(s)?'success':'')+'">'+esc(phase(o)?label(s):s)+'</span>'+
+  return '<article class="order fulfillment-order"><div><b>Order #'+esc(o.id)+'</b> <span class="pill '+(['confirmed','delivered'].includes(s)?'success':'')+'">'+esc(phase(o)?label(s):s)+'</span>'+(o.source_channel==='chat_ai'?'<small class="pill">AI-assisted order</small>':'')+
   (admin&&o.buyer_name?'<p class="muted">Buyer: '+esc(o.buyer_name)+'</p>':'')+'<p class="muted">'+(o.items||[]).map(i=>itemTitle(i)+' × '+esc(i.quantity)).join(', ')+'</p>'+fee+
   '<p><strong>'+money(amount(o))+'</strong> · '+(o.paid?'Payment recorded (preview)':'Not paid')+esc(refund)+'</p>'+
   (o.tracking_number?'<p class="order-track"><strong>Demo tracking:</strong> '+esc(o.tracking_number)+' · '+esc(o.courier_name)+'</p>':'')+deliveryDetails(o)+timeline(o)+'</div><div class="row order-actions">'+actions(o,admin)+'</div></article>';

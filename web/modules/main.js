@@ -1,3 +1,4 @@
+import {clearChatOrder} from './chat-order.js';
 import {handleCouponClick,handleCouponSubmit,handleCouponInput} from './coupons.js';
 import {wishlistView,mountWishlist,handleEngagementClick,handleEngagementSubmit} from './engagement.js';
 import {mountSavedAddresses,handleSavedAddressClick,handleSavedAddressSubmit} from './saved-addresses.js';
@@ -54,6 +55,7 @@ export function render() {
 }
 
 export function nav(p) {
+  if(p!=='checkout')clearChatOrder();
   if(session?.recovery){state.page='login';requestRender();return}
   if(p==='admin'&&state.role!=='admin'){p=state.role?'account':'login'}
   if(state.role==='admin'&&['cart','checkout','wishlist'].includes(p)){p='admin';}
