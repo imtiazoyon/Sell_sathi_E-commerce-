@@ -41,53 +41,54 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  function show(title,subtitle){
   if(!view){
    view=document.createElement('dialog');view.className='ss-human-call';
-   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> If nobody answers in 10 seconds, I agree to a sample AI call using Google Gemini free tier. Audio may be used to improve services; do not share personal or payment details.</label></div><div class="ss-call-controls"><button data-human-accept hidden>Accept</button><button data-human-start hidden>Call</button><button data-human-mute hidden aria-pressed="false">Mute</button><button data-human-speaker hidden aria-pressed="false">Speaker</button><button class="ss-call-end" data-human-end>End call</button></div><p data-human-output role="status" hidden></p><small>Internet call · no recording</small></section>';
+   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> If nobody answers in 10 seconds, I agree to a sample AI call using Google Gemini free tier. Audio may be used to improve services; do not share personal or payment details.</label></div><div class="ss-call-controls"><button data-human-accept hidden>Accept</button><button data-human-start hidden>Call</button><button data-human-mute hidden aria-pressed="false">Mute</button><button data-human-speaker hidden aria-pressed="false">Speaker</button><button class="ss-call-end" data-human-end>End call</button></div><button type="button" data-human-audio-enable hidden>Enable call sound</button><p data-human-audio-check role="status" hidden></p><p data-human-output role="status" hidden></p><small>Internet call · no recording</small></section>';
    document.body.append(view);
    el('[data-human-accept]').onclick=()=>void accept();
    el('[data-human-start]').onclick=()=>void create();
    el('[data-human-end]').onclick=()=>void cancel();
    el('[data-human-mute]').onclick=()=>{const v=active;if(!v?.stream)return;v.muted=!v.muted;for(const t of v.stream.getAudioTracks())t.enabled=!v.muted;el('[data-human-mute]').setAttribute('aria-pressed',String(v.muted));el('[data-human-mute]').textContent=v.muted?'Unmute':'Mute';};
    el('[data-human-speaker]').onclick=()=>void speaker();
+   el('[data-human-audio-enable]').onclick=()=>{const v=active;if(v){unlock();void playRemote(v,true);}};
    view.addEventListener('cancel',e=>{e.preventDefault();void cancel();});
   }
   el('[data-human-title]').textContent=title;el('[data-human-subtitle]').textContent=subtitle;
   el('[data-human-clock]').textContent='00:00';status('');
-  el('[data-human-output]').hidden=true;el('[data-human-speaker]').setAttribute('aria-pressed','false');el('[data-human-mute]').setAttribute('aria-pressed','false');el('[data-human-mute]').textContent='Mute';
+  el('[data-human-output]').hidden=true;el('[data-human-audio-check]').hidden=true;el('[data-human-audio-enable]').hidden=true;el('[data-human-speaker]').setAttribute('aria-pressed','false');el('[data-human-mute]').setAttribute('aria-pressed','false');el('[data-human-mute]').textContent='Mute';
   if(!view.open)view.showModal();
  }
  function controls({start=false,accept=false,live=false,consent=false,end='End call'}={}){
   el('[data-human-start]').hidden=!start;el('[data-human-accept]').hidden=!accept;el('[data-human-mute]').hidden=!live;el('[data-human-speaker]').hidden=!live;el('[data-human-consent]').hidden=!consent;el('[data-human-end]').textContent=end;
  }
  async function speaker(){
-  const v=active;if(!v?.remoteSource)return;
+  const v=active;if(!v?.remoteAudio)return;
   const output=el('[data-human-output]');output.hidden=false;
   try{
    const choices=outputChoices(await navigator.mediaDevices.enumerateDevices());const target=speakerCandidate(choices);
-   if(!target||!ctx?.setSinkId)throw Error();
+   if(!target||!v.remoteAudio?.setSinkId)throw Error();
    const on=el('[data-human-speaker]').getAttribute('aria-pressed')==='true';
-   if(!on)v.oldSink=actualSink(ctx);
-   await routeAudio(ctx,on?v.oldSink||'':target.id);
+   if(!on)v.oldSink=actualSink(v.remoteAudio);
+   await routeAudio(v.remoteAudio,on?v.oldSink||'':target.id);
    if(!same(v))return;
    el('[data-human-speaker]').setAttribute('aria-pressed',String(!on));output.textContent=on?'Using the original audio output.':'Loudspeaker selected.';
   }catch{output.textContent='Your browser controls speaker and earpiece. Use system audio or Bluetooth settings to switch.';}
  }
  function cleanup(v,retain=false){
   silence();
-  if(v){clearTimeout(v.connectTimeout);clearTimeout(v.disconnectTimeout);if(v.pc){v.pc.onconnectionstatechange=null;v.pc.ontrack=null;v.pc.close();}try{v.remoteSource?.disconnect();}catch{}
+  if(v){clearTimeout(v.connectTimeout);clearTimeout(v.disconnectTimeout);if(v.pc){v.pc.onconnectionstatechange=null;v.pc.ontrack=null;v.pc.close();}clearInterval(v.audioStatsTimer);if(v.remoteAudio){try{v.remoteAudio.pause();v.remoteAudio.srcObject=null;v.remoteAudio.remove();}catch{}}
    if(!retain){for(const t of v.stream?.getTracks()||[])t.stop();}
   }
  }
  function reset(message='',v=active){
   if(v!==active)return;
   cleanup(v);active=null;incoming=null;phaseEpoch++;
-  if(view?.open){controls({end:'Close'});status(message||'Call ended.');}
+  if(view?.open){controls({end:'Close'});el('[data-human-audio-enable]').hidden=true;el('[data-human-audio-check]').hidden=true;status(message||'Call ended.');}
   onHistory();
  }
  async function end(v,kind='end',message='Call ended.'){
   if(!same(v))return;
   cleanup(v);active=null;incoming=null;phaseEpoch++;
   try{if(v.id)await action(v,kind);}catch{}
-  if(!active&&account===identity()&&view?.open){controls({end:'Close'});status(message);}
+  if(!active&&account===identity()&&view?.open){controls({end:'Close'});el('[data-human-audio-enable]').hidden=true;el('[data-human-audio-check]').hidden=true;status(message);}
   onHistory();
  }
  async function mic(v){
@@ -135,18 +136,51 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
   if(pc.iceGatheringState==='complete')return;
   await new Promise(resolve=>{let t;const check=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);pc.removeEventListener('icegatheringstatechange',check);resolve();}};pc.addEventListener('icegatheringstatechange',check);t=setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',check);resolve();},4500);});
  }
+ async function playRemote(v,manual=false){
+  if(!same(v)||!v.remoteAudio)return;
+  try{v.remoteAudio.muted=false;v.remoteAudio.volume=1;await v.remoteAudio.play();
+   if(!same(v))return;v.playBlocked=false;el('[data-human-audio-enable]').hidden=true;
+  }catch{if(same(v)){v.playBlocked=true;el('[data-human-audio-enable]').hidden=false;if(manual)status('Sound blocked. Check browser sound permissions.');}}
+ }
+ async function checkAudio(v){
+  if(!same(v)||!v.pc||!v.connected)return;
+  const node=el('[data-human-audio-check]');if(!node)return;
+  node.hidden=false;
+  try{
+   const stats=[...(await v.pc.getStats()).values()];if(!same(v))return;
+   const local=stats.find(x=>x.type==='media-source'&&x.kind==='audio');
+   const remote=stats.find(x=>x.type==='inbound-rtp'&&x.kind==='audio');
+   const track=v.stream?.getAudioTracks()[0];
+   const localEnergy=local?.totalAudioEnergy,remoteEnergy=remote?.totalAudioEnergy;
+   const micActive=(Number.isFinite(local?.audioLevel)&&local.audioLevel>.001)||(Number.isFinite(localEnergy)&&Number.isFinite(v.localEnergy)&&localEnergy>v.localEnergy+.000001);
+   const peerActive=(Number.isFinite(remote?.audioLevel)&&remote.audioLevel>.001)||(Number.isFinite(remoteEnergy)&&Number.isFinite(v.remoteEnergy)&&remoteEnergy>v.remoteEnergy+.000001);
+   v.localEnergy=localEnergy;v.remoteEnergy=remoteEnergy;
+   const hasPackets=Number(remote?.bytesReceived)>0;
+   const mic=v.muted?'Muted':track?.muted||track?.readyState==='ended'?'Unavailable':micActive?'Voice detected':Number.isFinite(local?.audioLevel)||Number.isFinite(localEnergy)?'No voice detected':'Ready';
+   const peer=peerActive?'Voice received':hasPackets?'Audio packets received':'Waiting for audio packets';
+   const output=v.playBlocked?' · tap Enable call sound':v.remoteAudio?.paused?' · Sound waiting':'';
+   node.textContent='Mic: '+mic+' · Incoming: '+peer+output;
+   if(v.remoteAudio?.paused&&!v.playBlocked)void playRemote(v);
+  }catch{if(same(v))node.textContent='Audio status unavailable on this browser.';}
+ }
  async function human(v){
   if(!same(v)||v.pc)return;
   silence();status('Connecting human agent…');controls();
   const pc=new RTCPeerConnection({iceServers});v.pc=pc;
   v.connectTimeout=setTimeout(()=>{if(same(v)&&!v.connected)void end(v,'disconnect','Could not connect across these networks. Try again or use chat.');},26000);
   for(const t of v.stream.getAudioTracks()){t.enabled=true;pc.addTrack(t,v.stream);}
-  pc.ontrack=e=>{if(!same(v))return;try{v.remoteSource=ctx.createMediaStreamSource(e.streams[0]||new MediaStream([e.track]));v.remoteSource.connect(ctx.destination);}catch{void end(v,'disconnect','Audio playback unavailable.');}};
+  pc.ontrack=e=>{
+   if(!same(v)||e.track.kind!=='audio')return;
+   if(!v.remoteAudio){const audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.muted=false;audio.volume=1;audio.setAttribute('playsinline','');audio.setAttribute('aria-hidden','true');audio.className='ss-remote-audio';document.body.append(audio);v.remoteAudio=audio;}
+   v.remoteAudio.srcObject=new MediaStream([e.track]);
+   e.track.addEventListener('unmute',()=>{if(same(v)&&v.remoteAudio?.paused)void playRemote(v);});
+   void playRemote(v);
+  };
   pc.onconnectionstatechange=()=>{
    if(!same(v))return;
    if(pc.connectionState==='connected')clearTimeout(v.disconnectTimeout);
    if(pc.connectionState==='disconnected'){clearTimeout(v.disconnectTimeout);v.disconnectTimeout=setTimeout(()=>{if(same(v)&&pc.connectionState==='disconnected')void end(v,'disconnect','Connection lost.');},5000);}
-   if(pc.connectionState==='connected'&&!v.connected){v.connected=Date.now();clearTimeout(v.connectTimeout);controls({live:true});status('Connected · Human call');void action(v,'connected').catch(()=>{});}
+   if(pc.connectionState==='connected'&&!v.connected){v.connected=Date.now();clearTimeout(v.connectTimeout);controls({live:true});status('Connected · Human call');void action(v,'connected').catch(()=>{});if(v.remoteAudio?.paused)void playRemote(v);v.audioStatsTimer=setInterval(()=>void checkAudio(v),1000);void checkAudio(v);}
    if(pc.connectionState==='failed'||pc.connectionState==='closed')void end(v,'disconnect','Call disconnected.');
   };
   if(v.caller){await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(same(v))await action(v,'offer',pc.localDescription.toJSON());}

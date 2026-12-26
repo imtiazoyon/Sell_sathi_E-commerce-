@@ -51,8 +51,13 @@ try{
  await a.locator('[data-human-accept]').click({timeout:10000});
  try{await a.getByText('Connected · Human call',{exact:true}).waitFor({timeout:30000});await b.getByText('Connected · Human call',{exact:true}).waitFor({timeout:30000});}catch(e){console.log('STATUS',await a.locator('[data-human-status]').textContent(),await b.locator('[data-human-status]').textContent());console.log(await db.query('select phase, direction, offer is not null as has_offer,answer is not null as has_answer,outcome from commerce_lab.human_voice_calls'));throw e;}
  for(const page of [a,b])await page.waitForFunction(async()=>{const stats=await window.testPeers.at(-1).getStats();return [...stats.values()].some(x=>x.type==='inbound-rtp'&&x.kind==='audio'&&x.bytesReceived>0);},{},{timeout:10000});
+ for(const page of [a,b]){
+  await page.waitForFunction(()=>{const a=document.querySelector('.ss-remote-audio');return a&&!a.paused&&!a.muted&&a.srcObject?.getAudioTracks().length===1;},{},{timeout:10000});
+  await page.locator('[data-human-audio-check]').getByText(/Mic:/).waitFor({timeout:5000});
+ }
+
  await b.locator('[data-human-mute]').click();assert.equal(await b.locator('[data-human-mute]').getAttribute('aria-pressed'),'true');
- await b.locator('[data-human-end]').click();await a.getByText('Call ended.',{exact:true}).waitFor({timeout:5000});await a.locator('[data-human-end]').click();
+ await b.locator('[data-human-end]').click();assert.equal(await b.locator('.ss-remote-audio').count(),0);await a.getByText('Call ended.',{exact:true}).waitFor({timeout:5000});await a.locator('[data-human-end]').click();
  const thread=(await db.query('select thread_id from commerce_lab.human_voice_calls limit 1')).rows[0].thread_id;
  await a.evaluate(v=>window.thread=v,thread);
  await a.locator('#dial').click();await a.locator('[data-human-start]').click();
@@ -61,5 +66,5 @@ try{
  await a.locator('[data-human-end]').click();await b.getByText('Call ended.',{exact:true}).waitFor({timeout:5000});await b.locator('[data-human-end]').click();
  await b.locator('#dial').click();await b.locator('[data-ai-consent]').check();await b.locator('[data-human-start]').click();
  await b.waitForFunction(()=>window.aiStarted===true,{timeout:18000});
- assert.deepEqual(errors,[]);console.log('PASS two real Chromium WebRTC paths with fake microphone RTP packets, ringtone + ringback oscillator initiation, mute, remote end, reverse call, and timed AI callback without network provider.');
+ assert.deepEqual(errors,[]);console.log('PASS two real Chromium WebRTC paths with fake microphone RTP packets, direct HTML audio playback and local signal diagnostics, ringtone + ringback oscillator initiation, mute, remote end, reverse call, and timed AI callback without network provider.');
 }finally{await instance.close();server.close();await db.close();}
