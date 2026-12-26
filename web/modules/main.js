@@ -32,6 +32,9 @@ export function render() {
   document.querySelector('.testbar').textContent =
     'SALESSATHI MARKET • ' + cfg().announcement;
   document.querySelectorAll('[data-seller-only]').forEach(el=>el.hidden=state.role!=='admin'||!session||!!session.recovery);
+  document.querySelectorAll('[data-customer-only]').forEach(el=>el.hidden=state.role==='admin');
+  // Seller Center has its own explicit Inbox shortcut; keep only that shortcut there.
+  document.querySelector('.inbox-head').hidden=state.role==='admin'&&state.page==='admin';
   $('cartCount').textContent = Object.values(state.cart).reduce((a, b) => a + b, 0);
   if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {
     app.innerHTML = loginView();
@@ -49,6 +52,7 @@ export function render() {
 export function nav(p) {
   if(session?.recovery){state.page='login';requestRender();return}
   if(p==='admin'&&state.role!=='admin'){p=state.role?'account':'login'}
+  if(state.role==='admin'&&['cart','checkout'].includes(p)){p='admin';}
   if(p==='chat'&&!state.role)state.nextPage='chat';else if(p!=='chat'&&p!=='login')state.nextPage=null;
   closeModal();
   state.page = p;

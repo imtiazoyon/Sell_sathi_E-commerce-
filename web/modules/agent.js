@@ -5,7 +5,7 @@ import { cfg } from './settings.js';
 import { mutate, refresh } from './api.js';
 export function agentView() {
   return (
-    '<div class="panel"><h2>Business Agent <span class="pill">Rule-based assistant</span></h2><p class="muted">Ask about sales or stock, or give a command. The agent proposes changes; you review and approve. No paid AI or external messaging.</p><div class="row" style="margin-top:12px">' +
+    '<div class="panel"><h2>Quick actions <span class="pill">Rules only · not AI</span></h2><p class="muted">Use fixed sales/stock commands or shortcuts. Review and approve proposed changes. For natural conversation, use the Owner Agent in SalesSathi.</p><div class="row" style="margin-top:12px">' +
     ['sales', 'low stock', 'pending orders', 'restock']
       .map((x) => '<button data-ask="' + x + '">' + pretty(x) + '</button>')
       .join('') +
@@ -24,7 +24,7 @@ export function agentView() {
         esc(state.draft.description) +
         '<div class="row" style="margin-top:8px"><button class="primary" data-approve>Approve change</button><button data-reject>Cancel</button></div></div>'
       : '') +
-    '<form data-form="agent" class="agent-form"><input required maxlength="500" name="question" placeholder="Ask Agent…"><button class="primary">Send</button></form><small>Commands: price #1 1500 · stock #1 12 · hide #1 · show #1 · confirm #1 · cancel #1 · pay #1 · add: Name | category | price | stock · banner: Title | Subtitle · maintenance on/off. IDs are shown in Products / Orders.</small></div>'
+    '<form data-form="agent" class="agent-form"><input required maxlength="500" name="question" placeholder="Enter a command…"><button class="primary">Send</button></form><small>Commands: price #1 1500 · stock #1 12 · hide #1 · show #1 · confirm #1 · cancel #1 · pay #1 · add: Name | category | price | stock · banner: Title | Subtitle · maintenance on/off. IDs are shown in Products / Orders.</small></div>'
   );
 }
 

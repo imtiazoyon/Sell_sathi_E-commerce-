@@ -135,7 +135,7 @@ try {
   const fill = async (selector, value) => page.locator(selector).fill(value);
   await page.goto(origin + "/");
   await page.locator("[data-product]").first().waitFor();
-  assert.equal(await page.locator("[data-add]").first().isDisabled(), true);
+  assert.equal(await page.locator("[data-add]").first().isDisabled(), true);assert.equal(await page.locator("[data-nav=account]:visible").count(),1);
   await fill("#search", "Synthetic product 42");
   await click("#searchForm button");
   assert((await page.locator("#products").innerText()).includes("42"));
@@ -193,7 +193,7 @@ try {
   assert.equal((await snap()).orders.length,0);
   await page.locator('[name=simulation_result]').selectOption('approved');
   await click('[data-form=delivery-checkout] button[type=submit]');
-  await page.getByText("My orders").waitFor();
+  await page.getByText("My orders").waitFor();assert.equal(await page.locator("[data-nav=chat]:visible").count(),1);
   await page.locator('.order-delivery summary').click();
   assert(await page.getByText('Synthetic street 1, Demo area, Dhaka').isVisible());
   await page.setViewportSize({width:1280,height:900});
@@ -203,6 +203,7 @@ try {
   assert.equal(s.orders[0].total, 1002);assert.equal(s.orders[0].delivery_address.phone,"01700000000");assert.equal(s.orders[0].payment_method,"online_preview");assert.equal(s.orders[0].paid,false);
   assert.equal(s.products.find((p) => p.id === 1).stock, 8);
   await signAs("admin@example.invalid");
+  assert.equal(await page.locator(".cart-head").isVisible(),false);assert.equal(await page.locator("[data-nav=chat]:visible").count(),1);
   await click("[data-admin=orders]");
   await click('[data-order="' + oid + '"][data-action=confirm]');
   await click('[data-order="' + oid + '"][data-action=pay]');
@@ -289,7 +290,7 @@ try {
   );
   await click('[data-delete="' + item.id + '"]');
   assert(!(await snap()).products.some((p) => p.id === item.id));
-  await click("[data-admin=agent]");
+  await click("[data-admin=agent]");await page.getByRole("heading",{name:"Quick actions Rules only · not AI"}).waitFor();
   await click("[data-ask=sales]");
   await page.getByText("Recorded order value (preview):", { exact: false }).last().waitFor();
   await fill("[data-form=agent] input", "price #1 1500");

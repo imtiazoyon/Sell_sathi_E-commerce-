@@ -68,11 +68,11 @@ try{
  const buyer=await context({width:390,height:844});
  await login(buyer,'buyer','buyer@example.invalid');
  assert.equal(await buyer.locator('[data-form=market-chat] button[type=submit]').count(),1);
- assert.equal(await buyer.locator('.chat-ai-send').count(),0);
+ assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
  assert((await buyer.locator('.chat-safety').innerText()).includes('AI may answer automatically'));
  await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').innerText()).includes('দাম কত?'));
  const admin=await context({width:390,height:844});await login(admin,'admin','admin@example.invalid');
- await admin.locator('.chat-thread').first().waitFor();await admin.locator('.chat-thread').first().click();
+ await admin.locator('.chat-thread').first().waitFor();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);await admin.locator('.chat-thread').first().click();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);
  await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();assert((await admin.locator('.chat-line.incoming').innerText()).includes('দাম কত?'));
  await send(admin,'হ্যাঁ, পাওয়া যাবে।');
  await buyer.getByText('হ্যাঁ, পাওয়া যাবে।',{exact:true}).waitFor({timeout:15000});
@@ -93,7 +93,7 @@ try{
  await admin.locator('.chat-thread').filter({hasText:'You:'}).count().catch(()=>0);
  await admin.setViewportSize({width:1280,height:900});await admin.locator('.chat-thread').filter({hasText:'👍'}).click();
  await admin.locator('#chat-stream').getByText('হ্যাঁ, পাওয়া যাবে।',{exact:true}).waitFor();
- assert.equal(await admin.locator('.chat-sidebar').isVisible(),true);
+ assert.equal(await admin.locator('.chat-sidebar').isVisible(),true);assert.equal(await admin.locator('[data-chat-refresh]:visible').count(),1);
  assert.equal(await buyer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  if(process.env.CHAT_PREVIEW)await buyer.screenshot({path:process.env.CHAT_PREVIEW});

@@ -49,7 +49,7 @@ export function adminView() {
           '" data-admin="' +
           t +
           '">' +
-          pretty(t) +
+          (t==='agent'?'Quick actions':pretty(t)) +
           '</button>',
       )
       .join('') +
