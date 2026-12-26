@@ -1,0 +1,18 @@
+/* Preview COD lifecycle and order updates */
+.fulfillment-order{align-items:flex-start;flex-wrap:wrap;overflow-wrap:anywhere}
+.fulfillment-order>div:first-child{min-width:0;flex:1 1 245px}
+.fulfillment-order .order-actions{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.order-updates{margin:0 0 1rem;padding:1rem;border:1px solid #dce7df;border-radius:10px;background:#f5faf6;color:#16372b}
+.order-updates-head{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;justify-content:space-between}
+.order-updates h3{margin:0}
+.order-updates ul{padding:0;margin:.5rem 0;list-style:none}
+.order-updates li{padding:.4rem 0;border-top:1px solid #dce7df;display:flex;gap:.5rem;flex-wrap:wrap;justify-content:space-between;overflow-wrap:anywhere}
+.order-updates time,.order-history time{font-size:.78rem;color:#64756a}
+.fulfillment-steps{display:flex;gap:.35rem;flex-wrap:wrap;list-style:none;padding:0;margin:.6rem 0}
+.fulfillment-steps li{font-size:.75rem;padding:.3rem .5rem;border-radius:12px;border:1px solid #c9d7cf;color:#64756a;background:#fff}
+.fulfillment-steps li.done{background:#daefe1;border-color:#86b69a;color:#164128}
+.fulfillment-steps [aria-current=step]{font-weight:700}
+.order-history ol{margin:.6rem 0;padding-left:1.25rem}
+.order-history li{padding:.3rem 0}
+.order-track{font-size:.85rem}
+@media(max-width:520px){.fulfillment-order>div:first-child{flex-basis:100%}.fulfillment-order .order-actions{justify-content:flex-start;width:100%}.fulfillment-order .order-actions button{min-height:40px}.order-updates li{display:block}.order-updates time{display:block}}

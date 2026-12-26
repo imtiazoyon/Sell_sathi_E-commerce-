@@ -58,7 +58,7 @@ try{
   }
   const f=url.pathname.slice(1);if(!f){await route.fulfill({status:200,body:html,contentType:'text/html'});return;}
   if(f==='fixture.mjs'){await route.fulfill({status:200,body:fixture,contentType:'application/javascript'});return;}
-  if(!/^(?:style\.css|engagement\.css|modules\/[a-z-]+\.js)$/.test(f)){await route.fulfill({status:404,body:'not found'});return;}
+  if(!/^(?:style\.css|styles\/[a-z-]+\.css|engagement\.css|modules\/(?:[a-z-]+\/)*[a-z-]+\.js)$/.test(f)){await route.fulfill({status:404,body:'not found'});return;}
   await route.fulfill({status:200,body:f==='modules/config.js'?config:read('web/'+f),contentType:f.endsWith('.css')?'text/css':'application/javascript'});
  });
  const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));

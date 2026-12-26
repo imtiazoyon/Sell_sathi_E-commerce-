@@ -1,0 +1,75 @@
+import {clearChatOrder} from '../inbox/chat-order.js';
+import {cfg} from '../seller/settings.js';
+import {$, app, run, requestRender, closeModal, toast} from '../core/ui.js';
+import {state} from '../core/state.js';
+import {session} from '../core/account-session.js';
+import {loginView, accountView} from '../customer/auth.js';
+import {storeView} from '../storefront/catalog.js';
+import {checkoutView} from '../customer/checkout.js';
+import {cartView} from '../customer/cart.js';
+import {adminView} from '../seller/admin.js';
+import {rpc} from '../core/api.js';
+import {product, detail} from '../storefront/products.js';
+import {chatView, activateChat, stopChat} from '../inbox/chat.js';
+import {wishlistView,mountWishlist} from '../storefront/engagement.js';
+import {mountSavedAddresses} from '../customer/saved-addresses.js';
+
+const productParams=new URLSearchParams(location.search).getAll('product');
+export const linkedProduct=productParams.length===1&&/^[1-9]\d{0,15}$/.test(productParams[0])&&Number.isSafeInteger(Number(productParams[0]))?Number(productParams[0]):null;
+let openedLinkedRole=null;
+function showLinkedProduct(){
+ if(!linkedProduct||openedLinkedRole===(state.role||'guest'))return;
+ openedLinkedRole=state.role||'guest';const p=product(linkedProduct);
+ if(p?.active===true)detail(p);else toast('This product is no longer available.');
+}
+
+export function render() {
+  const chatting=state.page==='chat'&&session&&!session.recovery&&!!state.role;
+  document.body.classList.toggle('chat-active',!!chatting);
+  if(!chatting)stopChat();
+  document.querySelector('.testbar').textContent =
+    'SALESSATHI MARKET • ' + cfg().announcement;
+  document.querySelectorAll('[data-seller-only]').forEach(el=>el.hidden=state.role!=='admin'||!session||!!session.recovery);
+  document.querySelectorAll('[data-customer-only]').forEach(el=>el.hidden=state.role==='admin');
+  // Seller Center has its own explicit Inbox shortcut; keep only that shortcut there.
+  document.querySelector('.inbox-head').hidden=state.role==='admin'&&state.page==='admin';
+  $('cartCount').textContent = Object.values(state.cart).reduce((a, b) => a + b, 0);
+  if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {
+    app.innerHTML = loginView();
+    return;
+  }
+  if (state.page === 'store') {app.innerHTML = storeView();showLinkedProduct();}
+  else if (state.page === 'account') {app.innerHTML = accountView();void mountSavedAddresses();}
+  else if(state.page==='wishlist'){app.innerHTML=wishlistView();void mountWishlist();}
+  else if (state.page === 'checkout') {app.innerHTML = state.role === 'buyer' ? checkoutView() : loginView();void mountSavedAddresses();}
+  else if (state.page === 'cart') app.innerHTML = state.role === 'buyer' ? cartView() : loginView();
+  else if (state.page === 'admin') app.innerHTML = adminView();
+  else if (state.page === 'chat') {app.innerHTML=chatView();activateChat();}
+  else app.innerHTML = storeView();
+}
+
+export function nav(p) {
+  if(p!=='checkout')clearChatOrder();
+  if(session?.recovery){state.page='login';requestRender();return}
+  if(p==='admin'&&state.role!=='admin'){p=state.role?'account':'login'}
+  if(state.role==='admin'&&['cart','checkout','wishlist'].includes(p)){p='admin';}
+  if(p==='chat'&&!state.role)state.nextPage='chat';else if(p!=='chat'&&p!=='login')state.nextPage=null;
+  closeModal();
+  state.page = p;
+  state.q = '';
+  state.cat = '';
+  state.limit = 24;
+  if (p === 'store' && !state.role && !state.data.products.length) {
+    run(async () => {
+      state.data.products = await rpc('lab_public_catalog', {});
+      requestRender();
+    });
+    return;
+  }
+  requestRender();
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth',
+  });
+}
+

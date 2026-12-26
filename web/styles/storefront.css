@@ -1,0 +1,22 @@
+.detail-grid>div:first-child img{width:100%;max-height:300px;object-fit:contain}
+.cartrow .placeholder{width:64px;height:64px;flex:none;font-size:27px}
+td .placeholder{width:42px;height:42px;display:inline-grid;vertical-align:middle;font-size:20px}
+ .category-grid .placeholder{width:58px;height:58px;font-size:22px}
+ .adminhead button{background:#ffffff22;color:white}
+ .hero .placeholder{position:absolute;right:4%;width:36%;height:70%;border-radius:36px;background:#ffeed599}
+
+.hero{min-height:300px}
+.category-list{gap:2px}
+.category-list button{padding:7px 3px}
+.hero-copy{max-width:51%}
+.hero-visual{position:absolute;right:1.5%;top:9%;width:45%;height:82%;pointer-events:none}
+.hero-disc{position:absolute;width:74%;aspect-ratio:1;background:#fff1bf;opacity:.72;border-radius:50%;right:8%;top:4%;max-height:100%}
+.hero-visual img{position:static;width:100%;height:100%;object-fit:contain;padding:0;transform:none;filter:drop-shadow(0 8px 9px #9c4d2d20)}
+.hero-laptop,.hero-phone,.hero-watch{position:absolute;display:grid;place-items:center;background:#fff6eb;border-radius:18px;box-shadow:0 9px 20px #aa4c172a;padding:9px;overflow:hidden}
+.hero-laptop{width:66%;height:74%;right:8%;top:4%;transform:rotate(4deg)}
+.hero-phone{width:36%;height:57%;left:0;bottom:3%;transform:rotate(-9deg)}
+.hero-watch{width:33%;height:51%;bottom:0;right:0;transform:rotate(8deg)}
+.hero-label{position:absolute;top:4%;left:0;color:#8f3608;font-weight:800;font-size:10px;letter-spacing:.11em}
+@media(max-width:680px){.hero{min-height:218px}.hero-copy{max-width:62%}.hero-visual{right:1%;width:37%;top:20%;height:65%}.hero-laptop{width:85%;height:65%;right:0}.hero-phone{width:48%;height:55%}.hero-watch{width:46%;height:45%}.hero-label{display:none}.hero-visual img{height:100%;width:100%}.hero-visual>div{padding:2px;border-radius:10px}.hero-disc{padding:0!important;border-radius:50%!important}}
+body[aria-busy=true]::after{content:'Working…';position:fixed;top:8px;right:12px;background:#172437;color:white;font-size:12px;border-radius:30px;padding:7px 13px;z-index:60;box-shadow:0 3px 10px #0002}
+body[aria-busy=true]{cursor:progress}

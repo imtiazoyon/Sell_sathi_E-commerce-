@@ -1,0 +1,8 @@
+.auth-portal{max-width:960px;margin:24px auto}
+.auth-portal .auth-links{margin:16px 0;flex-wrap:wrap}
+.auth-portal details{margin-top:20px}
+.auth-portal summary{cursor:pointer;color:var(--muted,#59606b);font-weight:600}
+.auth-portal details .portal{margin:12px auto}
+.auth-portal input{min-width:0;width:100%;box-sizing:border-box}
+.auth-portal .form{margin:0 0 12px}
+.auth-portal .login-grid{align-items:start}

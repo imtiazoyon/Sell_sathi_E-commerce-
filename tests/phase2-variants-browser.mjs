@@ -104,7 +104,7 @@ try {
     }
     const file = pathname === "/" ? "index.html" : pathname.slice(1);
     if (
-      !/^(?:index\.html|style\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)
+      !/^(?:index\.html|style\.css|styles\/[a-z-]+\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/(?:[a-z-]+\/)*[a-z-]+\.js)$/.test(file)
     ) {
       await route.fulfill({ status: 404, body: "not found" });
       return;

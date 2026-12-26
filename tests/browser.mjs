@@ -103,7 +103,7 @@ try {
     }
     const file = pathname === "/" ? "index.html" : pathname.slice(1);
     if (
-      !/^(?:index\.html|style\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)
+      !/^(?:index\.html|style\.css|styles\/[a-z-]+\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/(?:[a-z-]+\/)*[a-z-]+\.js)$/.test(file)
     ) {
       await route.fulfill({ status: 404, body: "not found" });
       return;
@@ -338,7 +338,7 @@ try {
   await page.getByText("Example banner", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  for(const file of ['analytics','variants','coupons','engagement','saved-addresses'])assert(modulePaths.has('modules/'+file+'.js'));
+  for(const file of ['seller/analytics','storefront/variants','seller/coupons','storefront/engagement','customer/saved-addresses'])assert(modulePaths.has('modules/'+file+'.js'));
   console.log(
     "PASS: all 13 feature modules and main router, public browse/search/filter/sort/details, single verified login and role checks, cart/checkout, order confirmation/payment/cancellation, product CRUD/photo/hide/delete, Agent approve/cancel, maintenance, session reload and 390px mobile. No hosted traffic.",
   );

@@ -51,7 +51,7 @@ async function context(viewport){
    catch(e){await route.fulfill({status:403,json:{message:e.message}});}return;
   }
   const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
-  if(!/^(?:index\.html|style\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/[a-z-]+\.js|assets\/chat-pattern\.svg)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
+  if(!/^(?:index\.html|style\.css|styles\/[a-z-]+\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/(?:[a-z-]+\/)*[a-z-]+\.js|assets\/chat-pattern\.svg)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
   await route.fulfill({status:200,body:file==='modules/config.js'?config:read('web/'+file),
    contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'text/html'});
  });

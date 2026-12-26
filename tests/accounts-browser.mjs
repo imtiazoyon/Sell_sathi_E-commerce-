@@ -60,7 +60,7 @@ try{
    return;
   }
   const file=path==='/'?'index.html':path.slice(1);
-  if(!/^(?:index\.html|style\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
+  if(!/^(?:index\.html|style\.css|styles\/[a-z-]+\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/(?:[a-z-]+\/)*[a-z-]+\.js)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
   await route.fulfill({status:200,body:file==='modules/config.js'?config:read('web/'+file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
  });
  await context.addInitScript(()=>{if(!sessionStorage.getItem('legacy-fixture-injected')){sessionStorage.setItem('legacy-fixture-injected','1');sessionStorage.setItem('ss-commerce-lab-v1',JSON.stringify({token:'a'.repeat(64),admin:'b'.repeat(64),buyer:'a'.repeat(64)}));sessionStorage.setItem('ss-commerce-lab-v1-cart',JSON.stringify({1:5}));}});
