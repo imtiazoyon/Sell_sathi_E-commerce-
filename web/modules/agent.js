@@ -1,3 +1,4 @@
+import {itemNet} from './analytics.js';
 import { pretty, esc, money, requestRender, run, toast } from './ui.js';
 import { state } from './state.js';
 import { product } from './products.js';
@@ -172,7 +173,7 @@ export function askAgent(raw) {
     const paid = state.data.orders.filter((o) => o.paid && o.status === 'confirmed');
     msg =
       'Recorded order value (preview): ' +
-      money(paid.reduce((n, o) => n + o.total, 0)) +
+      money(paid.reduce((n, o) => n + itemNet(o), 0)) +
       ' · ' +
       paid.length +
       ' orders with preview payments recorded.';

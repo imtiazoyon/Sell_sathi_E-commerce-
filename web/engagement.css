@@ -1,0 +1,17 @@
+/* Sample-order ratings and account wishlist. Scoped to the new sections. */
+.engagement{margin-top:16px;min-width:0}
+.engagement h3,.engagement h4,.engagement h2{margin-top:0}
+.engagement-rating{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.engagement-rating strong{font-size:1.25rem;color:#b64c18}
+.engagement-tags{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none}
+.engagement-tags li{padding:4px 8px;border-radius:8px;background:#f2f4f3;border:1px solid #d5d9d6;font-size:.8rem}
+.engagement-wishlist{margin:12px 0}
+.engagement-review{border-top:1px solid #d5d9d6;padding-top:12px;margin-top:12px}
+.engagement-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.engagement-heading h2{margin:0}
+.engagement-list{display:grid;gap:10px}
+.engagement-item{border:1px solid #d5d9d6;border-radius:10px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.engagement-item div:first-child{min-width:0;overflow-wrap:anywhere}
+.engagement-item p{margin:4px 0}
+.engagement-item-actions{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:460px){.engagement-item{align-items:flex-start;flex-direction:column}.engagement-item-actions{width:100%}}

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const home=read('web/index.html'),policy=read('web/policies.html'),headers=read('web/_headers'),robots=read('web/robots.txt');
+assert.match(home,/<meta name="robots" content="noindex, nofollow">/);
+assert.match(policy,/<meta name="robots" content="noindex, nofollow">/);
+assert.match(headers,/X-Robots-Tag: noindex, nofollow/);
+assert.match(robots,/Allow: \//);assert(!robots.includes('Disallow: /'));
+assert.match(home,/rel="canonical" href="https:\/\/salessathi-commerce-lab\.imtiazahmedoyon\.workers\.dev\/"/);
+assert.match(home,/property="og:title"/);assert(!home.includes('"@type":"Product"'));assert(!fs.existsSync(new URL('../web/sitemap.xml',import.meta.url)));
+console.log('PASS: preview SEO metadata and noindex protection, no fake structured offers or sitemap.');

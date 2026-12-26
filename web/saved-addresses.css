@@ -1,0 +1,10 @@
+/* Scoped sample address book; ordinary store styles and forms remain unchanged. */
+.saved-address-list{display:grid;gap:9px;margin:.75rem 0}
+.saved-address-card{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line,#d9e0e7);border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.saved-address-card p{margin:3px 0}
+.saved-address-picker{margin:0 0 14px;padding:10px;border:1px solid var(--line,#d9e0e7);border-radius:8px;overflow-wrap:anywhere}
+.saved-address-picker p{margin:4px 0}
+.saved-address-option{width:100%;text-align:left;white-space:normal}
+.saved-address-editor{margin-top:14px}
+.saved-address-editor textarea{width:100%;box-sizing:border-box}
+@media(max-width:420px){.saved-address-editor .checkout-grid{grid-template-columns:1fr}.saved-address-card .row{flex-wrap:wrap}}

@@ -27,7 +27,7 @@ export function storeView() {
     (p) =>
       (!state.cat || p.category === state.cat) &&
       (!state.q ||
-        [p.title, p.category, p.description].some((t) =>
+        [p.title, p.category, p.description,p.variant_family,p.variant_size,p.variant_color,String(p.id)].some((t) =>
           String(t).toLowerCase().includes(state.q.toLowerCase()),
         )),
   );

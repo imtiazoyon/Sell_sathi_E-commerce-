@@ -1,0 +1,3 @@
+# Allow crawlers to read the X-Robots-Tag / meta noindex on sample pages.
+User-agent: *
+Allow: /

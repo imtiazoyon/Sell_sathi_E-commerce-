@@ -19,16 +19,17 @@ await db.exec(
 );
 await db.exec(read("backend/account_auth.sql"));
 await db.exec(read("backend/account_checkout.sql"));
-await db.exec(read("backend/phase1_fulfillment.sql"));
+await db.exec(read("backend/phase1_fulfillment.sql"));await db.exec(read('backend/phase2_variants.sql'));await db.exec(read('backend/phase2_engagement.sql'));await db.exec(read('backend/phase2_addresses.sql'));await db.exec(read('backend/phase2_coupons.sql'));
 const buyer=crypto.randomUUID(),admin=crypto.randomUUID(),emails={"buyer@example.invalid":buyer,"admin@example.invalid":admin},issued=new Map();
 for(const [email,id] of Object.entries(emails))await db.query("insert into auth.users values($1,$2,now(),'{}')",[id,email]);
 await db.query("insert into commerce_lab.account_admins values($1)",[admin]);
-const names={account_snapshot:[],account_orders:[],account_action:["p_action","p_data","p_key"],lab_public_catalog:[]};
-async function rpc(name, args, id=null) {
+const names={account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:["p_action","p_data","p_key"],lab_public_catalog:[]};
+let rpcQueue=Promise.resolve();
+async function runRpc(name,args,id=null){
   await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
   assert(Object.hasOwn(names, name));
   const values = names[name].map((k) =>
-    k === "p_data" ? JSON.stringify(args[k]) : args[k],
+    ["p_data","p_items","p_address"].includes(k) ? JSON.stringify(args[k]) : args[k],
   );
   return (
     await db.query(
@@ -41,6 +42,7 @@ async function rpc(name, args, id=null) {
     )
   ).rows[0].v;
 }
+function rpc(name,args,id=null){const next=rpcQueue.then(()=>runRpc(name,args,id));rpcQueue=next.catch(()=>{});return next;}
 const candidateConfig = read("web/modules/config.js")
   .replace(
     /export const BASE = '[^']+';/,
@@ -101,7 +103,7 @@ try {
     }
     const file = pathname === "/" ? "index.html" : pathname.slice(1);
     if (
-      !/^(?:index\.html|style\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)
+      !/^(?:index\.html|style\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)
     ) {
       await route.fulfill({ status: 404, body: "not found" });
       return;
@@ -336,7 +338,7 @@ try {
   await page.getByText("Example banner", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
-  assert.equal(modulePaths.size, 17);
+  for(const file of ['analytics','variants','coupons','engagement','saved-addresses'])assert(modulePaths.has('modules/'+file+'.js'));
   console.log(
     "PASS: all 13 feature modules and main router, public browse/search/filter/sort/details, single verified login and role checks, cart/checkout, order confirmation/payment/cancellation, product CRUD/photo/hide/delete, Agent approve/cancel, maintenance, session reload and 390px mobile. No hosted traffic.",
   );

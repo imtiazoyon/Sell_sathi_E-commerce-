@@ -11,7 +11,7 @@ const db=new PGlite();
 await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
 await db.exec("insert into commerce_lab.templates select n,'Synthetic product '||n,'test',500+n,10,0,0,'','test',n,1 from generate_series(1,500)n");
-await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));
+await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));await db.exec(read('backend/phase2_variants.sql'));await db.exec(read('backend/phase2_engagement.sql'));await db.exec(read('backend/phase2_addresses.sql'));await db.exec(read('backend/phase2_coupons.sql'));
 const users=new Map();const issued=new Map();
 async function add(email,name,confirmed,admin=false){
  const id=crypto.randomUUID();
@@ -21,7 +21,7 @@ async function add(email,name,confirmed,admin=false){
 }
 await add('buyer@example.invalid','ক্রেতা পরীক্ষণ',true);
 await add('admin@example.invalid','Admin test',true,true);
-const names={account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],lab_snapshot:['p_token'],lab_open:['p_admin','p_buyer'],lab_action:['p_token','p_action','p_data','p_key']};
+const names={account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],lab_snapshot:['p_token'],lab_open:['p_admin','p_buyer'],lab_action:['p_token','p_action','p_data','p_key']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
 const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server'],headless:true});
 let signup,errors=[],legacyRPCs=0;
@@ -52,7 +52,7 @@ try{
    const id=issued.get((req.headers().authorization||'').replace('Bearer ',''));
    try{
     await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'));
-    const values=names[n].map(k=>k==='p_data'?JSON.stringify(args[k]):args[k]);
+    const values=names[n].map(k=>['p_data','p_items','p_address'].includes(k)?JSON.stringify(args[k]):args[k]);
     const result=(await db.query('select public.'+n+'('+values.map((_,i)=>'$'+(i+1)).join(',')+') as v',values)).rows[0].v;
     await route.fulfill({status:200,json:result});
    }catch(e){await route.fulfill({status:403,json:{message:e.message}});}
@@ -60,7 +60,7 @@ try{
    return;
   }
   const file=path==='/'?'index.html':path.slice(1);
-  if(!/^(?:index\.html|style\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
+  if(!/^(?:index\.html|style\.css|engagement\.css|saved-addresses\.css|app\.js|modules\/[a-z-]+\.js)$/.test(file)){await route.fulfill({status:404,body:'not found'});return;}
   await route.fulfill({status:200,body:file==='modules/config.js'?config:read('web/'+file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
  });
  await context.addInitScript(()=>{if(!sessionStorage.getItem('legacy-fixture-injected')){sessionStorage.setItem('legacy-fixture-injected','1');sessionStorage.setItem('ss-commerce-lab-v1',JSON.stringify({token:'a'.repeat(64),admin:'b'.repeat(64),buyer:'a'.repeat(64)}));sessionStorage.setItem('ss-commerce-lab-v1-cart',JSON.stringify({1:5}));}});

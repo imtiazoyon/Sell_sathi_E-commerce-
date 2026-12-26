@@ -1,3 +1,7 @@
+import {clearCouponState} from './coupons.js';
+import {resetAnalytics} from './analytics.js';
+import {resetEngagement} from './engagement.js';
+import {savedAddressPanel,resetSavedAddresses} from './saved-addresses.js';
 import { state, persist } from './state.js';
 import { refresh } from './api.js';
 import { requestRender, esc, run } from './ui.js';
@@ -10,6 +14,7 @@ const pwInput=(name,label,autocomplete='new-password')=>'<label>'+label+'<input 
 const portal=(title,subtitle,content)=>'<section class="portal panel auth-portal"><div class="auth-brand"><span class="auth-mark">S</span><small>SALESSATHI MARKET</small></div><h1>'+title+'</h1><p class="muted">'+subtitle+'</p>'+content+'</section>';
 const back='<button class="auth-text" data-auth-mode="login" type="button">Back to sign in</button>';
 export function resetLocal(){
+ resetEngagement();resetSavedAddresses();clearCouponState();resetAnalytics();
  state.role=null;state.data={products:[],orders:[],audit:[]};state.cart={};state.checkoutDraft=null;
  state.chat=[];state.draft=null;state.pendingReq=null;state.adminQ='';state.adminLimit=20;
  persist();
@@ -35,7 +40,7 @@ export function loginView(){
 }
 export function accountView(){
  if(!session||session.recovery||!state.role)return loginView();
- return '<div class="panel"><h1>My account</h1><h2>'+esc(state.data.name)+'</h2><p class="muted">'+esc(state.data.email)+' · Verified email</p><div class="row">'+(state.role==='admin'?'<button class="secondary" data-nav="admin">Seller Center</button>':'')+'<button class="danger" data-logout>Logout</button></div></div><div class="panel"><div class="section-head"><h2>My orders</h2><button data-refresh>Refresh orders</button></div><p class="muted">Preview orders only. No payment or delivery is processed.</p>'+orderList(state.role==='admin')+'</div>';
+ return '<div class="panel"><h1>My account</h1><h2>'+esc(state.data.name)+'</h2><p class="muted">'+esc(state.data.email)+' · Verified email</p><div class="row">'+(state.role==='admin'?'<button class="secondary" data-nav="admin">Seller Center</button>':'<button class="secondary" data-nav="wishlist">Wishlist</button>')+'<button class="danger" data-logout>Logout</button></div></div>'+(state.role==='buyer'?savedAddressPanel():'')+'<div class="panel"><div class="section-head"><h2>My orders</h2><button data-refresh>Refresh orders</button></div><p class="muted">Preview orders only. No payment or delivery is processed.</p>'+orderList(state.role==='admin')+'</div>';
 }
 export function handleAuthClick(e,d){
  if(d.authMode&&!session?.recovery&&['login','register','forgot','resend'].includes(d.authMode)){mode=d.authMode;notice='';state.page='login';requestRender();return true}

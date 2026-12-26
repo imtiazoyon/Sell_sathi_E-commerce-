@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {buildAnalytics,analyticsView,itemNet,amountDue} from '../web/modules/analytics.js';
+const now='2026-12-26T01:00:00Z';
+const base={id:1,status:'confirmed',fulfillment_version:1,fulfillment_status:'delivered',created_at:'2026-12-22T12:00:00Z',paid:true,total:500,delivery_fee:120,discount_amount:50,items:[{product_id:3,title:'<SKU>',price:250,quantity:2}],fulfillment_events:[{event:'cod_recorded_preview',at:'2026-12-25T19:00:00Z'}]};
+const refunded={...base,id:2,status:'cancelled',fulfillment_status:'returned',paid:false,refund_status:'refunded_preview',fulfillment_events:[{event:'refund_recorded_preview',at:'2026-12-25T19:00:00Z'}]};
+const snapshot={orders:[base,refunded,{...refunded,id:3,refund_status:'pending_preview'}, {...base,id:4,fulfillment_version:0,fulfillment_events:[],created_at:'2026-12-26T00:00:00Z',discount_amount:0,delivery_fee:0}, {...base,id:5,created_at:'2026-12-25T17:59:00Z',paid:false,status:'pending',fulfillment_status:'pending',fulfillment_events:[]},{...base,id:6,paid:true,fulfillment_events:[{event:'cod_recorded_preview',at:'2026-11-23T00:00:00Z'}]}],products:[{id:3,title:'<SKU>',stock:2,active:true},{id:4,title:'Hidden',stock:1,active:false}],audit:[]};
+const a=buildAnalytics(snapshot,7,now);
+assert.equal(a.from,'2026-12-20');assert.equal(a.to,'2026-12-26');assert.equal(a.orderCount,6);assert.equal(a.datedPaid,1);assert.equal(a.undatedPaid,1);assert.equal(a.undatedNet,500);
+assert.equal(a.net,450);assert.equal(a.gross,500);assert.equal(a.discounts,50);assert.equal(a.delivery,120);assert.equal(a.collected,570);assert.equal(a.refunds,570);assert.equal(a.refundPending,570);assert.equal(a.returned,2);assert.equal(a.top[0].units,2);assert.equal(a.top[0].gross,500);assert.equal(a.low.length,1);assert.equal(a.low[0].sold,2);assert.equal(a.series[6].merchandise,450);assert.equal(a.series[6].refund,570);
+assert.equal(itemNet(base),450);assert.equal(amountDue(base),570);assert.equal(buildAnalytics(snapshot,90,now).datedPaid,2);
+assert.equal(buildAnalytics({orders:[],products:[]},30,now).orderCount,0);
+const html=analyticsView(snapshot);assert(!html.includes('<SKU>'));assert(html.includes('&lt;SKU&gt;')||html.includes('No dated, paid product sales'));assert(html.includes('Not a demand forecast'));
+console.log('PASS analytics: Dhaka date boundary, payment date (not creation), net coupon/fee separation, refund and legacy undated, active stock, top paid SKUs, empty and safe rendering.');

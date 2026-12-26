@@ -1,6 +1,8 @@
+import {couponAdminView} from './coupons.js';
+import {analyticsView,itemNet,handleAnalyticsClick} from './analytics.js';
 import { state } from './state.js';
 import { money, pretty, esc, requestRender } from './ui.js';
-import { pic } from './products.js';
+import { pic,variantLabel } from './products.js';
 import { orderList } from './orders.js';
 import { agentView } from './agent.js';
 import { maintenanceView } from './settings.js';
@@ -15,7 +17,7 @@ export function metrics() {
       money(
         state.data.orders
           .filter((o) => o.paid && o.status === 'confirmed')
-          .reduce((a, o) => a + o.total, 0),
+          .reduce((a, o) => a + itemNet(o), 0),
       ),
     ],
   ];
@@ -29,7 +31,7 @@ export function adminView() {
   const rows = state.data.products.filter(
     (p) =>
       !state.adminQ ||
-      [p.title, p.category, String(p.id)].some((t) =>
+      [p.title, p.category, String(p.id),variantLabel(p)].some((t) =>
         String(t).toLowerCase().includes(state.adminQ.toLowerCase()),
       ),
   );
@@ -41,7 +43,7 @@ export function adminView() {
       )
       .join('') +
     '</div><nav class="tabs">' +
-    ['products', 'orders', 'agent', 'maintenance']
+    ['products', 'orders', 'analytics', 'coupons', 'agent', 'maintenance']
       .map(
         (t) =>
           '<button class="' +
@@ -69,7 +71,7 @@ export function adminView() {
               '</td><td>' +
               pic(p) +
               ' ' +
-              esc(p.title) +
+              esc(p.title) + (variantLabel(p)?'<small class="muted">'+esc(variantLabel(p))+'</small>':'') +
               '</td><td>' +
               money(p.price) +
               '</td><td>' +
@@ -92,13 +94,14 @@ export function adminView() {
         '</div>'
       : state.adminTab === 'orders'
         ? '<div class="panel"><div class="section-head"><h2>Orders</h2><button data-refresh>Refresh orders</button></div>' + orderList(true) + '</div>'
-        : state.adminTab === 'agent'
+        : state.adminTab === 'analytics' ? analyticsView(state.data) : state.adminTab === 'coupons' ? couponAdminView() : state.adminTab === 'agent'
           ? agentView()
           : maintenanceView())
   );
 }
 
 export function handleAdminClick(e, d) {
+  if(state.role==='admin'&&handleAnalyticsClick(d,requestRender))return true;
   if (d.admin) {
     state.adminTab = d.admin;
     requestRender();

@@ -1,5 +1,5 @@
 import { state, persist } from './state.js';
-import { product, pic } from './products.js';
+import { product, pic,variantLabel } from './products.js';
 import { esc, money, toast, $, closeModal, requestRender } from './ui.js';
 import { cfg } from './settings.js';
 export function cartView() {
@@ -17,7 +17,7 @@ export function cartView() {
             pic(p) +
             '<div class="info"><b>' +
             esc(p.title) +
-            '</b><p class="muted">' +
+            '</b>'+(variantLabel(p)?'<small class="muted">'+esc(variantLabel(p))+' · SKU #'+esc(p.id)+'</small>':'')+'<p class="muted">' +
             money(p.price) +
             ' each · Stock ' +
             p.stock +

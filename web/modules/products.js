@@ -1,6 +1,9 @@
+import {engagementPanel,mountEngagement} from './engagement.js';
 import { state } from './state.js';
 import { esc, money, showModal, pretty, run, closeModal, toast, requestRender } from './ui.js';
 import { doAction, mutate, refresh } from './api.js';
+import {variantLabel,variantOptions,variantEditor,saveVariant} from './variants.js';
+export {variantLabel,variantEditor,saveVariant} from './variants.js';
 export function product(id) {
   return state.data.products.find((p) => Number(p.id) === Number(id));
 }
@@ -51,7 +54,7 @@ export function card(p) {
     p.id +
     '">' +
     esc(p.title) +
-    '</a><div class="price">' +
+    '</a>' + (variantLabel(p)?'<small class="muted">'+esc(variantLabel(p))+'</small>':'') + '<div class="price">' +
     money(p.price) +
     '</div><div class="rate">★ ' +
     Number(p.rating).toFixed(1) +
@@ -81,20 +84,21 @@ export function detail(p) {
       money(p.price) +
       '</p><p>★ ' +
       Number(p.rating).toFixed(1) +
-      ' • ' +
+      ' (illustrative) • ' +
       p.stock +
       ' in stock</p><p>' +
       ('SKU #'+esc(p.id)+' · Sample catalog<br>')+esc(p.description) +
-      '</p><div class="row"><input id="detailQty" type="number" min="1" max="' +
+      '</p>'+variantOptions(p)+'<div class="row"><input id="detailQty" type="number" min="1" max="' +
       Math.min(p.stock, 99) +
       '" value="1" aria-label="Quantity"><button class="primary" data-add-detail="' +
       p.id +
       '" ' +
       (p.stock === 0 || state.role !== 'buyer' ? 'disabled' : '') +
-      '>Add to cart</button>' + (!state.role?'<button class="secondary" data-nav="login">Sign in to order</button>':'') + '</div><p class="muted">Catalog preview. Payment and delivery are not available.</p></div></div><h3>Related products</h3><div class="grid related">' +
+      '>Add to cart</button>' + (!state.role?'<button class="secondary" data-nav="login">Sign in to order</button>':'') + '</div><p class="muted">Catalog preview. Payment and delivery are not available.</p></div></div>' + engagementPanel(p) + '<h3>Related products</h3><div class="grid related">' +
       (rel.map(card).join('') || '<p>No related items.</p>') +
       '</div>',
   );
+  void mountEngagement(p.id);
 }
 
 export function productForm(p) {
@@ -113,7 +117,7 @@ export function productForm(p) {
       (p?.stock ?? 0) +
       '"></label></div><label>Description<textarea name="description" maxlength="500">' +
       esc(p?.description || '') +
-      '</textarea></label><label>Product image (optional)<input type="file" name="photo" accept="image/*"><small>Compressed to JPEG below 80 KB; Up to ten uploaded photos per store.</small></label><button class="primary">Save product</button></form>',
+      '</textarea></label><label>Product image (optional)<input type="file" name="photo" accept="image/*"><small>Compressed to JPEG below 80 KB; Up to ten uploaded photos per store.</small></label><button class="primary">Save product</button></form>'+variantEditor(p),
   );
 }
 
@@ -144,6 +148,7 @@ export async function photo(file) {
 }
 
 export function handleProductsClick(e, d) {
+  if (d.variantSku) {const p=product(d.variantSku);if(p?.active===true && p.variant_family)detail(p);return true;}
   if (d.newProduct !== undefined) {
     productForm();
     return true;
@@ -186,6 +191,15 @@ export function handleProductsClick(e, d) {
 }
 
 export function handleProductsSubmit(f, d) {
+  if(f.dataset.form==='product-variant'){
+    run(async()=>{
+      await saveVariant({id:Number(f.dataset.id),revision:Number(f.dataset.revision)},d);
+      closeModal();toast('Variant details saved.');
+      try{await refresh();}catch{toast('Variant saved. Refresh to view it.');}
+      requestRender();
+    });
+    return true;
+  }
   if (f.dataset.form === 'product') {
     run(async () => {
       const p = product(f.dataset.id),

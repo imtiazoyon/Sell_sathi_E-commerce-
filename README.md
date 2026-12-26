@@ -93,3 +93,53 @@ Tests: npm test now includes the Phase 1 synthetic COD and isolated backup/resto
 suite. tests/browser.mjs exercises the new small-screen checkout, fee quote, lifecycle,
 tracking, invoice, return and refund with the real isolated SQL; the main repository's
 tests/market-control-local.mjs exercises the same order from both sites.
+
+### Phase 2: variants, engagement, coupons, saved addresses and analytics (sample only)
+The existing catalog and order records are not reseeded. Every SKU has independent
+stock and price. Admins may link existing or newly saved SKUs with optional
+family/size/color labels; checkout checks the selected variant against current
+server metadata as well as price and stock, and order lines retain the option
+snapshot. A stale grouped SKU requires review. No size/color values are invented.
+
+Verified buyers can save active SKUs to a private wishlist and rate a product
+from their own delivered sample order using 1–5 and a fixed feedback topic.
+Public reviews display only aggregated **demo** feedback, never buyer names or
+order numbers, and are separate from the catalog's illustrative ratings.
+The private buyer-only address book supports opt-in save, edit, delete, and
+explicit selection at checkout (up to five sample addresses). Saved addresses
+are not shared with sellers or AI; the chosen address becomes the historical
+order address only at checkout.
+
+Seller-issued coupons are sample COD only: one code per checkout, fixed or
+percentage discount on item subtotal, minimum subtotal, optional cap, Bangladesh
+date range, per-buyer and overall use limits. The server quotes and revalidates
+the exact SKU/cart and coupon revision inside the atomic checkout. The original
+item subtotal, captured coupon discount, delivery fee and total due are distinct.
+An order consumes one redemption even if cancelled or returned, with captured
+discount retained for invoice/refund preview. No coupons are seeded or activated
+automatically. No payment gateway, real collection or shipment is implied.
+
+Both Market Seller Center and the connected SalesSathi owner Controller have
+variant/coupon management and date-range analytics, from the same Market data.
+Analytics gives dated, recorded net merchandise value, coupon discount, shipping
+fee, demo recorded totals, refunds, dated SKU units and current low stock.
+Known payment date is necessary for dated sales; older paid orders without a
+known payment timestamp are listed separately. Stock observations are not a demand
+forecast. Main Owner Agent receives these non-private amounts and variant facts
+through the existing scoped tool boundary.
+
+Apply after Phase 1, to the separate Market Supabase database only, in this order:
+backend/phase2_variants.sql, backend/phase2_engagement.sql,
+backend/phase2_addresses.sql, backend/phase2_coupons.sql.
+The coupon migration wraps the Phase 1 account action so variant and coupon
+checks apply before checkout, while old successful requests remain replayable.
+Upgrade the schema before the two coordinated web releases; do not use a
+production database to run tests. npm test includes the Phase 2 isolated SQL and
+analytics tests. Additional phase2-*-browser.mjs scripts exercise the integrated
+features in local Chromium, and the main repository market-control-local test
+exercises both websites with independent synthetic auth/database fixtures.
+
+SEO/share metadata is prepared, but sample pages remain noindex; no fake sample
+listings are submitted to search engines. No custom domain or paid service was
+registered. See docs/domain-and-seo.md for the future owner-approved domain and
+real merchant SEO launch checklist. Real payments are intentionally deferred.
