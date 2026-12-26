@@ -18,7 +18,8 @@ const db=new PGlite();
 await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;");
 await db.exec(read('backend/schema.sql'));await db.exec(read('backend/public_catalog.sql'));
 await db.exec("insert into commerce_lab.templates select n,'Synthetic product '||n,'lab',500+n,10,0,0,'','test',n,1 from generate_series(1,500)n");
-await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));await db.exec(read('backend/phase2_variants.sql'));await db.exec(read('backend/phase2_engagement.sql'));await db.exec(read('backend/phase2_addresses.sql'));await db.exec(read('backend/phase2_coupons.sql'));await db.exec(read('backend/account_chat.sql'));
+await db.exec(read('backend/account_auth.sql'));await db.exec(read('backend/account_checkout.sql'));await db.exec(read('backend/phase1_fulfillment.sql'));await db.exec(read('backend/phase2_variants.sql'));await db.exec(read('backend/phase2_engagement.sql'));await db.exec(read('backend/phase2_addresses.sql'));await db.exec(read('backend/phase2_coupons.sql'));await db.exec(read('backend/account_chat.sql'));await db.exec(read('backend/customer_ai_chat.sql'));await db.exec(read('backend/voice_call_records.sql'));
+const recordSecret=(await db.query('select writer_secret from commerce_lab.customer_ai_config')).rows[0].writer_secret;
 const accounts=new Map(),issued=new Map();
 async function add(email,name,admin=false){
  const id=crypto.randomUUID();accounts.set(email,id);
@@ -26,7 +27,7 @@ async function add(email,name,admin=false){
  if(admin)await db.query('insert into commerce_lab.account_admins values($1)',[id]);
 }
 await add('buyer@example.invalid','নাফি');await add('buyer2@example.invalid','নাফি');await add('admin@example.invalid','Seller',true);
-const names={account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key']};
+const names={account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key'],market_voice_call_issue:['p_call','p_secret'],market_voice_call_start:['p_call'],market_voice_call_end:['p_call','p_outcome'],market_voice_call_records:['p_thread']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
 const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
 let queue=Promise.resolve(),errors=[],voiceRequests=0,voiceAudio=0,voiceClosed=0,voiceEnd=0,voiceMode='success',toolAck=0,voiceAfterHangup=0,requestedHangup=false;
@@ -42,6 +43,14 @@ async function rpc(n,args,id){
 }
 async function context(viewport){
  const ctx=await browser.newContext({viewport,permissions:['microphone']});
+ await ctx.addInitScript(()=>{
+  const original=navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+  const sink=new WeakMap();
+  Object.defineProperty(AudioContext.prototype,'sinkId',{configurable:true,get(){return sink.get(this)||'';}});
+  AudioContext.prototype.setSinkId=async function(id){sink.set(this,id);(window.testAudioSinks??=[]).push(id);};
+  navigator.mediaDevices.enumerateDevices=async()=>window.testSpeakerRoutes?[{kind:'audiooutput',deviceId:'default',label:'Default'},{kind:'audiooutput',deviceId:'real-speaker',label:'Built-in speaker'},{kind:'audiooutput',deviceId:'headset',label:'Bluetooth headset'}]:[{kind:'audiooutput',deviceId:'default',label:'Default - speaker'}];
+ });
+
  await ctx.routeWebSocket('wss://generativelanguage.googleapis.com/**',ws=>{
   ws.onMessage(msg=>{
    const data=JSON.parse(String(msg));
@@ -66,7 +75,9 @@ async function context(viewport){
    assert([accounts.get('buyer@example.invalid'),accounts.get('admin@example.invalid')].includes(issued.get((req.headers().authorization||'').replace('Bearer ',''))));
    const headers={'Access-Control-Allow-Origin':origin};
    if(voiceMode==='limit')return route.fulfill({status:429,headers,json:{error:'quota'}});
-   return route.fulfill({headers,json:{token:voiceToken,setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}},expiresAt:Date.now()+(voiceMode==='expiry'?1300:300000),newSessionExpiresAt:Date.now()+30000}});
+   const callId=crypto.randomUUID(),actor=issued.get((req.headers().authorization||'').replace('Bearer ',''));
+   await rpc('market_voice_call_issue',{p_call:callId,p_secret:recordSecret},actor);
+   return route.fulfill({headers,json:{callId,token:voiceToken,setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}},expiresAt:Date.now()+(voiceMode==='expiry'?1300:300000),newSessionExpiresAt:Date.now()+30000}});
   }
   if(url.origin!==origin){await route.abort();return;}
   if(url.pathname.startsWith('/auth/v1/')){
@@ -109,12 +120,24 @@ try{
  assert(await buyerDemo.locator('[data-voice-start]').isDisabled());
  await buyerDemo.locator('[data-voice-consent]').check();await buyerDemo.locator('[data-voice-start]').click();
  await buyerDemo.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
+ await buyerDemo.locator('[data-voice-speaker]').click();
+ await buyerDemo.getByText(/Your phone\/browser controls its speaker/).waitFor();
+ assert.equal(await buyerDemo.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'false');
+ await buyerDemo.locator('[data-output-dismiss]').click();
+
  await buyerDemo.locator('[data-voice-end]').click();
  await buyerDemo.locator('[data-voice-close]').click();await buyerDemo.waitFor({state:'hidden'});
+ await buyer.locator('.chat-call-record').filter({hasText:'SalesSathi AI Call'}).waitFor({timeout:15000});
+ const recorded=await rpc('market_voice_call_records',{p_thread:null},accounts.get('buyer@example.invalid'));
+ assert.equal(recorded.length,1);assert.equal(recorded[0].outcome,'user_ended');assert(Number.isInteger(recorded[0].duration_seconds));
+ assert.equal((await db.query('select count(*)::int n from commerce_lab.chat_messages')).rows[0].n,0);
+ if(process.env.VOICE_UI_PREVIEW)await buyer.screenshot({path:process.env.VOICE_UI_PREVIEW+'/call-summary.png'});
+ console.log('PASS buyer call summary survives DB round trip and does not create AI/text messages');
+
  // Reset mock counters for the administrator test below.
  voiceRequests=voiceAudio=voiceClosed=voiceEnd=0;
  await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').innerText()).includes('দাম কত?'));
- const admin=await context({width:390,height:844});await login(admin,'admin','admin@example.invalid');
+ const admin=await context({width:390,height:844});await admin.addInitScript(()=>{window.testSpeakerRoutes=true});await login(admin,'admin','admin@example.invalid');
  // Real Chromium microphone capture with a synthetic device and mocked Gemini socket.
  await admin.setViewportSize({width:320,height:740});
  await admin.locator('[data-voice-demo-open]:visible').first().click();
@@ -124,26 +147,35 @@ try{
  await dialog.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
  for(let i=0;i<35&&voiceAudio===0;i++)await admin.waitForTimeout(100);
  assert(voiceAudio>0,'PCM streamed from fake microphone');
+ await dialog.locator('[data-voice-speaker]').click();await dialog.getByText('Loudspeaker selected.',{exact:true}).waitFor();
+ assert.equal(await dialog.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'true');
+ assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'real-speaker');
+ await dialog.locator('[data-voice-speaker]').click();await dialog.getByText('Using the system default output.',{exact:true}).waitFor();
+ assert.equal(await dialog.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'false');
+ assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'');
+ await dialog.locator('[data-output-dismiss]').click();
+ console.log('PASS browser speaker route and return to default, plus unsupported mobile fallback');
+
  if(process.env.VOICE_UI_PREVIEW)await admin.screenshot({path:process.env.VOICE_UI_PREVIEW+'/voice-active.png'});
  await dialog.locator('[data-voice-mute]').click();assert.equal(await dialog.locator('[data-mute-label]').innerText(),'Unmute mic');await admin.waitForTimeout(150);assert(voiceEnd>0);
  const mutedAt=voiceAudio;await admin.waitForTimeout(250);assert.equal(voiceAudio,mutedAt);
  await dialog.locator('[data-voice-mute]').click();await admin.waitForTimeout(250);assert(voiceAudio>mutedAt);
- await dialog.locator('[data-voice-end]').click();await dialog.getByText('Call ended.',{exact:true}).waitFor();await admin.waitForTimeout(150);assert(voiceClosed>0);
+ await dialog.locator('[data-voice-end]').click();await dialog.getByText(/Call ended\./).waitFor();await admin.waitForTimeout(150);assert(voiceClosed>0);
  // Provider quota error should stop microphone/socket and allow a later explicit retry.
  // Explicit model hang-up function: mute immediately, play farewell and close.
  voiceMode='farewell';toolAck=voiceAfterHangup=0;requestedHangup=false;
  const priorClosed=voiceClosed;
- await dialog.locator('[data-voice-start]').click();await dialog.getByText('AI ended the call.',{exact:true}).waitFor({timeout:16000});
+ await dialog.locator('[data-voice-start]').click();await dialog.getByText(/AI ended the call\./).waitFor({timeout:16000});
  assert.equal(toolAck,1);assert.equal(voiceAfterHangup,0);
  await admin.waitForTimeout(200);assert(voiceClosed>priorClosed);
  assert(await dialog.locator('[data-voice-live-controls]').isHidden());
  if(process.env.VOICE_UI_PREVIEW)await admin.screenshot({path:process.env.VOICE_UI_PREVIEW+'/voice-ended.png'});
  voiceMode='limit';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Free demo quota reached. Try later.').waitFor();
- voiceMode='expiry';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Five-minute demo limit reached.').waitFor({timeout:12000});
+ voiceMode='expiry';await dialog.locator('[data-voice-start]').click();await dialog.getByText(/Five-minute demo limit reached\./).waitFor({timeout:12000});
  await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});
  voiceMode='success';await admin.setViewportSize({width:390,height:844});console.log('PASS consent, synthetic PCM capture/playback, mute/unmute, end, quota failure, expiry, verified customer and admin consent');
  await admin.locator('.chat-thread').first().waitFor();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);await admin.locator('.chat-thread').first().click();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);
- await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();assert((await admin.locator('.chat-line.incoming').innerText()).includes('দাম কত?'));
+ await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();await admin.locator('.chat-call-record').waitFor();assert((await admin.locator('.chat-line.incoming').innerText()).includes('দাম কত?'));
  await send(admin,'হ্যাঁ, পাওয়া যাবে।');
  await buyer.getByText('হ্যাঁ, পাওয়া যাবে।',{exact:true}).waitFor({timeout:15000});
  assert.equal(await buyer.locator('.chat-line.incoming').count(),1);
@@ -153,7 +185,7 @@ try{
  await admin.locator('#chat-stream').getByText('👍',{exact:true}).waitFor({timeout:15000});
  const other=await context({width:390,height:844});await login(other,'buyer','buyer2@example.invalid');
  await other.getByText('Need help?',{exact:true}).waitFor();
- assert.equal(await other.locator('.chat-text').count(),0);
+ assert.equal(await other.locator('.chat-text').count(),0);assert.equal(await other.locator('.chat-call-record').count(),0);
  await send(other,'<img src=x onerror=alert(1)>');assert.equal(await other.locator('.chat-text img').count(),0);
  await admin.locator('[data-chat-back]').click();await admin.locator('.chat-thread').nth(1).waitFor({timeout:15000});
  assert.equal(await admin.locator('.chat-thread').count(),2);

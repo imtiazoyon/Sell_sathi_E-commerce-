@@ -1,3 +1,4 @@
+import {callDuration,validCallId} from '../voice/call-records.js';
 import {closeVoiceDemo} from '../voice/voice-demo.js';
 import {startChatOrder} from './chat-order.js';
 import {orderDraftCard} from './chat-order-card.js';
@@ -6,7 +7,7 @@ import {session,currentAccess} from '../core/account-session.js';
 import {rpc} from '../core/api.js';
 import {esc,requestRender,run,toast} from '../core/ui.js';
 
-const fresh=()=>({owner:null,threads:[],selected:null,messages:[],hasMore:false,loadedOlder:false,loading:false,busy:false,pending:new Map(),drafts:new Map(),timer:null,version:0,lastPaint:''});
+const fresh=()=>({owner:null,threads:[],selected:null,messages:[],calls:[],hasMore:false,loadedOlder:false,loading:false,busy:false,pending:new Map(),drafts:new Map(),timer:null,version:0,lastPaint:''});
 let chat=fresh(), nextVersion=0;
 const owner=()=>session&&!session.recovery&&state.role&&state.data.email?state.role+':'+state.data.email:null;
 const active=()=>state.page==='chat'&&owner()===chat.owner&&!!chat.owner;
@@ -40,19 +41,25 @@ function chatBody(m){
  }return out+esc(value.slice(i));
 }
 
+const outcomes=Object.freeze({ai_ended:'Ended by SalesSathi AI',user_ended:'Ended by caller',timeout:'Demo time ended',disconnected:'Disconnected',connection_lost:'Connection lost'});
+function voiceRecordMarkup(m){
+ return '<div class="chat-call-record" role="note"><div class="chat-call-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg></div><div><b>SalesSathi AI Call</b><small>'+esc(callDuration(m.duration_seconds))+' · '+esc(outcomes[m.outcome]||'Call ended')+'</small><time>'+esc(safeTime(m.sent_at,timeFmt))+'</time></div></div>';
+}
 function messagesMarkup(){
  const chunks=[];let lastDate='';
  if(chat.hasMore)chunks.push('<div class="chat-load"><button data-chat-older>Load older messages</button></div>');
- for(const m of chat.messages){
+ const timeline=[...chat.messages,...chat.calls.map(c=>({...c,voiceCall:true}))].sort((a,b)=>Date.parse(a.sent_at)-Date.parse(b.sent_at)||((a.voiceCall===b.voiceCall)?String(a.id).localeCompare(String(b.id),undefined,{numeric:true}):a.voiceCall?1:-1));
+ for(const m of timeline){
   const day=safeTime(m.sent_at,dateFmt);
   if(day!==lastDate){chunks.push('<div class="chat-date"><span>'+esc(day)+'</span></div>');lastDate=day;}
+  if(m.voiceCall){chunks.push(voiceRecordMarkup(m));continue;}
   const mine=m.sender_role===state.role;
   // AI replies belong to the seller side; attribution remains per-message.
   const outgoing=mine||(state.role==='admin'&&m.sender_role==='ai');
   const attribution=m.sender_role==='ai'?'SalesSathi AI':m.sender_role==='admin'?'Human':'';
   chunks.push('<div class="chat-line '+(outgoing?'outgoing':'incoming')+'"><div class="chat-bubble"><span class="chat-text">'+chatBody(m)+'</span>'+orderDraftCard(m,state.role)+'<span class="chat-time">'+esc(safeTime(m.sent_at,timeFmt))+(mine?' <span class="chat-check" aria-label="Sent">✓</span>':'')+'</span>'+(attribution?'<small class="chat-attribution">'+esc(attribution)+'</small>':'')+'</div></div>');
  }
- if(!chat.messages.length)chunks.push('<div class="chat-welcome"><span>👋</span><b>'+ (state.role==='buyer'?'Need help?':'Start the conversation') +'</b><p>'+ (state.role==='buyer'?'Send a message to SalesSathi Support. AI and the seller can both reply.':'Send a reply to your customer.') +'</p></div>');
+ if(!chat.messages.length&&!chat.calls.length)chunks.push('<div class="chat-welcome"><span>👋</span><b>'+ (state.role==='buyer'?'Need help?':'Start the conversation') +'</b><p>'+ (state.role==='buyer'?'Send a message to SalesSathi Support. AI and the seller can both reply.':'Send a reply to your customer.') +'</p></div>');
  return chunks.join('');
 }
 function paint({older=false,forceBottom=false}={}){
@@ -93,6 +100,12 @@ async function refreshChat(force=false){
    if(!active()||chat.version!==version||requested!==chat.selected)return;
    if(!chat.selected&&result.thread_id)chat.selected=result.thread_id;
    merge(result.messages);if(!chat.loadedOlder)chat.hasMore=!!result.has_more;
+   // Separate call metadata is not text, never enters AI history or human-priority logic.
+   try{
+    const thread=chat.selected??null,records=await rpc('market_voice_call_records',{p_thread:thread},true);
+    if(!active()||chat.version!==version||thread!==chat.selected)return;
+    chat.calls=(Array.isArray(records)?records:[]).filter(x=>validCallId(x.id)&&Number.isFinite(Date.parse(x.sent_at))&&Object.hasOwn(outcomes,x.outcome));
+   }catch{}
   }
   const threadMode=selectedThread();
   const until=Date.parse(threadMode?.ai_wait_until||'');
@@ -117,13 +130,13 @@ export function chatView(){
   state.productQuestion=null;
  }
  const admin=state.role==='admin', selected=!!chat.selected, thread=selectedThread(),name=admin?(thread?.buyer_name||'Customer'):'SalesSathi Support';
- const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div>'+'<button class="chat-voice-demo" data-voice-demo-open aria-label="AI call demo">☎ Demo</button>'+'<button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="'+(admin?2000:1200)+'" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send message" type="submit">➤</button></form><small class="chat-safety">'+(admin?'Your replies are labelled Human.':'SalesSathi AI may answer automatically. If a human is helping, AI waits 2 minutes for their reply. Don’t share private information, addresses, passwords or payment details.')+'</small></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
- return '<div class="chat-shell '+(admin?'chat-admin':'chat-buyer')+(admin&&selected?' chat-selected':'')+'">'+(admin?'<aside class="chat-sidebar"><div class="chat-sidebar-head"><button class="chat-round" data-chat-exit aria-label="Back to dashboard">←</button><div><h1>Inbox</h1><p>Customer conversations</p><button class="chat-voice-demo" data-voice-demo-open>☎ AI Call Demo</button></div>'+(selected?'':'<button class="chat-round" data-chat-refresh aria-label="Refresh Inbox">↻</button>')+'</div><div class="chat-thread-list" id="chat-threads">'+listMarkup()+'</div></aside>':'')+conversation+'</div>';
+ const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div>'+'<button class="chat-voice-demo" data-voice-demo-open aria-label="AI call demo" title="AI Call Demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg></button>'+'<button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="'+(admin?2000:1200)+'" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send message" type="submit">➤</button></form><small class="chat-safety">'+(admin?'Your replies are labelled Human.':'SalesSathi AI may answer automatically. If a human is helping, AI waits 2 minutes for their reply. Don’t share private information, addresses, passwords or payment details.')+'</small></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
+ return '<div class="chat-shell '+(admin?'chat-admin':'chat-buyer')+(admin&&selected?' chat-selected':'')+'">'+(admin?'<aside class="chat-sidebar"><div class="chat-sidebar-head"><button class="chat-round" data-chat-exit aria-label="Back to dashboard">←</button><div><h1>Inbox</h1><p>Customer conversations</p><button class="chat-voice-demo" data-voice-demo-open aria-label="AI call demo" title="AI Call Demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg></button></div>'+(selected?'':'<button class="chat-round" data-chat-refresh aria-label="Refresh Inbox">↻</button>')+'</div><div class="chat-thread-list" id="chat-threads">'+listMarkup()+'</div></aside>':'')+conversation+'</div>';
 }
 function saveDraft(){const el=byId('chat-message');if(el)chat.drafts.set(draftKey(),el.value);}
 function openThread(id){
  saveDraft();if(!chat.threads.some(t=>t.id===id))return;
- chat.selected=id;chat.messages=[];chat.hasMore=false;chat.loadedOlder=false;chat.loading=false;chat.version=++nextVersion;requestRender();
+ chat.selected=id;chat.messages=[];chat.calls=[];chat.hasMore=false;chat.loadedOlder=false;chat.loading=false;chat.version=++nextVersion;requestRender();
 }
 async function older(){
  if(!chat.hasMore||!chat.messages.length||!active())return;
@@ -137,7 +150,7 @@ export function handleChatClick(d){
  if(d.chatThread){openThread(d.chatThread);return true;}
  if(d.chatBack!==undefined){
   saveDraft();
-  if(state.role==='admin'){chat.selected=null;chat.messages=[];chat.hasMore=false;chat.loadedOlder=false;chat.loading=false;chat.version=++nextVersion;requestRender();}
+  if(state.role==='admin'){chat.selected=null;chat.messages=[];chat.calls=[];chat.hasMore=false;chat.loadedOlder=false;chat.loading=false;chat.version=++nextVersion;requestRender();}
   else{state.page='store';requestRender();}return true;
  }
  if(d.chatExit!==undefined){state.page='admin';requestRender();return true;}
@@ -184,3 +197,5 @@ export function handleChatSubmit(f,d){
  });
  return true;
 }
+
+window.addEventListener('salessathi-voice-recorded',()=>{if(active())void refreshChat(true);});

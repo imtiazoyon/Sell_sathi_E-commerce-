@@ -21,3 +21,23 @@ integration or actual customer phone service. No real model call has been
 validated until the owner supplies a valid free-tier Gemini key and performs a
 sample call. Browser verification uses a fake mic and mock provider socket.
 Run `node tests/voice-demo-protocol.mjs` and `node tests/chat-browser.mjs`.
+
+## Speaker and call record
+The Inbox call icon is a phone glyph. In the active phone call, Speaker uses the
+browser's audio output API only when supported. An unambiguous, explicitly
+named speaker can be selected and toggled back to the original/default output.
+Other available routes can be selected in the output panel. When the browser
+does not expose separate hardware outputs, the panel explicitly advises using
+the phone's system output/volume controls; it does not pretend to switch the
+physical speaker. Device labels/IDs never leave the browser.
+
+The additive `backend/voice_call_records.sql` migration stores only server-issued
+call IDs, linked buyer conversation, server-reported start/end times and an
+outcome. A caller reports when the provider becomes ready and when the call
+ends, so this is operational metadata, not proof of billing or a recording.
+Buyer and authorized administrator can see the completed call card in that
+buyer's Inbox; an administrator's own demonstration call is not assigned to
+a customer. Missing end reports display unknown duration after expiry. Calls
+are separate from text-message rows and do not create new AI jobs or human
+priority events. No audio or transcript is stored. New call records need the
+matching Controller release and database migration.

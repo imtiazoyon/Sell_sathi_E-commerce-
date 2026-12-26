@@ -1,3 +1,5 @@
+import {validCallId,recordCallStart,recordCallEnd,callOutcome} from './call-records.js';
+import {outputChoices, actualSink, speakerCandidate, routeAudio} from './audio-output.js';
 import {state} from '../core/state.js';
 import {currentAccess,session} from '../core/account-session.js';
 import {MODEL,MAX_CALL_MS,voiceSocketURL,audioFrame,readProviderMessage} from './protocol.js';
@@ -8,6 +10,7 @@ const status=text=>{const e=$('[data-voice-status]');if(e)e.textContent=text;};
 const timeLabel=ms=>{const s=Math.max(0,Math.floor(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 const elapsed=c=>c?.connectedAt?Math.min(MAX_CALL_MS,Date.now()-c.connectedAt):0;
 const icon={
+ speaker:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>',
  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/></svg>',
  mute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 9V6a3 3 0 0 1 6 0v6M5 11v1a7 7 0 0 0 12 5M12 19v3M9 22h6M3 3l18 18"/></svg>',
  end:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9c5-4 13-4 18 0 1 .8 1 2.2.3 3.1l-1.7 1.8c-.6.6-1.5.8-2.2.4l-2.5-1.3c-.7-.4-1-.9-1.1-1.7l-.1-1.1a14 14 0 0 0-3.4 0l-.1 1.1c-.1.8-.4 1.3-1.1 1.7l-2.5 1.3c-.7.4-1.6.2-2.2-.4l-1.7-1.8C2 11.2 2 9.8 3 9z"/></svg>',
@@ -26,6 +29,73 @@ function paint(){
  $('[data-mute-icon]').innerHTML=call?.muted?icon.mute:icon.mic;
  $('[data-mute-label]').textContent=call?.muted?'Unmute mic':'Mute mic';
  $('[data-voice-end]').disabled=!running;
+ $('[data-voice-speaker]').disabled=!ready||!!call?.ending||!!call?.routing;
+ $('[data-voice-speaker]').setAttribute('aria-pressed',String(!!call?.speakerOn));
+ $('[data-speaker-label]').textContent=call?.speakerOn?'Speaker on':'Speaker';
+ if(!running)$('[data-output-panel]').hidden=true;
+}
+const outputMessage=text=>{if($('[data-output-status]'))$('[data-output-status]').textContent=text;};
+function outputPanel(c,choices,message='Choose audio output.'){
+ if(call!==c)return;
+ c.outputs=choices;
+ const select=$('[data-output-select]');select.replaceChildren(...choices.map(d=>new Option(d.label,d.id)));
+ select.value=choices.some(d=>d.id===actualSink(c.context))?actualSink(c.context):'';
+ $('[data-output-panel]').hidden=false;
+ $('[data-output-choices]').hidden=typeof c.context?.setSinkId!=='function'||choices.length<2;
+ $('[data-output-native]').hidden=typeof navigator.mediaDevices?.selectAudioOutput!=='function'||typeof c.context?.setSinkId!=='function';
+ outputMessage(message);
+}
+const systemHelp='Your phone/browser controls its speaker and earpiece. Use the phone’s media output or audio/Bluetooth settings to switch.';
+async function changeOutput(c,id,choices){
+ if(call!==c||c.ending)return;
+ if(!choices.some(d=>d.id===id))return;
+ c.routing=true;paint();
+ try{
+  await routeAudio(c.context,id);
+  if(call!==c||c.ending)return;
+  const device=choices.find(d=>d.id===id);
+  c.speakerOn=!!device?.speaker;
+  outputMessage(device?.speaker?'Loudspeaker selected.':id?'Audio output selected.':'Using the system default output.');
+  if($('[data-output-select]'))$('[data-output-select]').value=id;
+ }catch{
+  if(call===c)outputPanel(c,choices,'Audio output could not be changed. '+systemHelp);
+ }finally{if(call===c){c.routing=false;paint();}}
+}
+async function toggleSpeaker(){
+ const c=call;if(!c?.ready||c.ending||c.routing)return;
+ if(typeof c.context?.setSinkId!=='function'||typeof navigator.mediaDevices?.enumerateDevices!=='function'){
+  outputPanel(c,outputChoices([]),systemHelp);return;
+ }
+ c.routing=true;paint();
+ try{
+  const choices=outputChoices(await navigator.mediaDevices.enumerateDevices());
+  if(call!==c||c.ending)return;
+  c.routing=false;paint();
+  if(c.speakerOn){
+   const restore=choices.some(d=>d.id===c.previousSink)?c.previousSink:'';
+   await changeOutput(c,restore,choices);
+   if(call===c)$('[data-output-panel]').hidden=false;return;
+  }
+  const speaker=speakerCandidate(choices);
+  c.previousSink=actualSink(c.context);
+  if(speaker){outputPanel(c,choices,'Switching audio output…');await changeOutput(c,speaker.id,choices);}
+  else outputPanel(c,choices,choices.length>1?'Choose the speaker or other audio output.':systemHelp);
+ }catch{
+  if(call===c){c.routing=false;paint();outputPanel(c,outputChoices([]),systemHelp);}
+ }
+}
+async function nativeOutput(){
+ const c=call;if(!c?.ready||c.ending||c.routing||typeof navigator.mediaDevices?.selectAudioOutput!=='function')return;
+ c.routing=true;paint();
+ try{
+  const picked=await navigator.mediaDevices.selectAudioOutput();
+  if(call!==c||c.ending)return;
+  const choices=outputChoices([...(await navigator.mediaDevices.enumerateDevices()),picked]);
+  c.routing=false;
+  if(call===c){outputPanel(c,choices);await changeOutput(c,picked.deviceId==='default'?'':picked.deviceId,choices);}
+ }catch{
+  if(call===c)outputMessage('No output was selected. '+systemHelp);
+ }finally{if(call===c){c.routing=false;paint();}}
 }
 function stopPlayback(c){
  for(const x of c.sources){try{x.stop();}catch{}}
@@ -41,6 +111,25 @@ function finish(message='Call ended.'){
   try{c.source?.disconnect();}catch{}
   for(const track of c.stream?.getTracks()||[])track.stop();
   if(c.context)void c.context.close().catch(()=>{});
+  if(c.ready&&c.callId&&c.access&&c.logStart){
+   const outcome=callOutcome(c,message);
+   void c.logStart.then(async ok=>{
+    if(!ok)throw Error('Start not recorded.');
+    try{return await recordCallEnd(c.callId,c.access,outcome);}
+    catch(e){
+     // A long call may span access-token expiry. Retry this idempotent end only
+     // while the original verified account is still signed in.
+     if(!session||session.recovery||state.data.email!==c.account)throw e;
+     const fresh=await currentAccess();
+     if(state.data.email!==c.account)throw e;
+     return recordCallEnd(c.callId,fresh,outcome);
+    }
+   }).then(()=>{
+    if(dialog?.open&&!call&&state.data.email===c.account)status(message+' Call record saved.');
+    window.dispatchEvent(new CustomEvent('salessathi-voice-recorded'));
+   }).catch(()=>{if(dialog?.open&&!call&&state.data.email===c.account)status(message+' Call record could not be saved.');});
+  }else if(c.ready&&dialog?.open&&!call){message+=' Call record unavailable.';}
+
  }
  status(message);paint();
 }
@@ -87,7 +176,8 @@ async function incoming(c,event){
   const raw=typeof event.data==='string'?event.data:new TextDecoder().decode(event.data);
   const m=readProviderMessage(JSON.parse(raw));if(!validSession(c))return;
   if(m.error||m.goAway){finish('Voice provider ended the demo. Please try later.');return;}
-  if(m.ready&&!c.ready){c.ready=true;c.connectedAt=Date.now();clearTimeout(c.connectTimer);status('Connected · speak in Bangla');paint();}
+  if(m.ready&&!c.ready){c.ready=true;c.connectedAt=Date.now();
+   if(c.callId&&c.access)c.logStart=recordCallStart(c.callId,c.access).then(()=>true,()=>false);clearTimeout(c.connectTimer);status('Connected · speak in Bangla');paint();}
   if(m.interrupted)stopPlayback(c);
   for(const chunk of m.audio){if(!validSession(c))break;playback(c,chunk);}
   if(!validSession(c))return;
@@ -99,10 +189,15 @@ async function incoming(c,event){
 async function start(){
  if(call||!dialog?.open||!$('[data-voice-consent]').checked||!['buyer','admin'].includes(state.role)||!session||session.recovery)return;
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext||!window.AudioWorkletNode||!window.WebSocket){status('এই browser-এ microphone call সমর্থিত নয়। Chrome ব্যবহার করো।');return;}
- const c={account:state.data.email,abort:new AbortController(),stream:null,context:null,socket:null,source:null,node:null,sources:new Set(),next:0,muted:false,ready:false,expiresAt:Date.now()+MAX_CALL_MS};
+ const c={account:state.data.email,abort:new AbortController(),stream:null,context:null,socket:null,source:null,node:null,sources:new Set(),next:0,muted:false,ready:false,speakerOn:false,routing:false,outputs:[],previousSink:'',expiresAt:Date.now()+MAX_CALL_MS};
  call=c;dialog.dataset.ended='false';paint();status('Requesting microphone permission…');$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
  try{
   c.context=new AudioContext();
+  c.context.addEventListener('sinkchange',()=>{
+   if(call!==c||c.routing)return;
+   c.speakerOn=!!c.outputs.find(d=>d.id===actualSink(c.context))?.speaker;
+   paint();
+  });
   await c.context.resume();
   const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
   if(!validSession(c)){for(const track of stream.getTracks())track.stop();return;}
@@ -115,14 +210,14 @@ async function start(){
   c.node.port.onmessage=e=>{if(validSession(c)&&c.ready&&!c.muted&&!c.ending){try{send(c,audioFrame(e.data,16000));}catch{finish('Microphone format unavailable.');}}};
   for(const track of stream.getAudioTracks())track.addEventListener('ended',()=>{if(call===c&&!c.ending)finish('Microphone stopped.');},{once:true});
   status('Connecting to Gemini demo…');
-  const access=await currentAccess();if(!validSession(c))return;
+  const access=await currentAccess();if(!validSession(c))return;c.access=access;
   const timer=setTimeout(()=>c.abort.abort(),12_000);
   let response;try{response=await fetch(MINT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({consent:'sample-audio-google-v1'}),signal:c.abort.signal});}finally{clearTimeout(timer);}
   const data=await response.json().catch(()=>null);
   if(!validSession(c))return;
   if(!response.ok){finish(response.status===403?'Sign in with a verified account to use the demo.':response.status===429?'Free demo quota reached. Try later.':'Voice demo is not configured or unavailable.');return;}
   if(data?.setup?.model!==MODEL||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now()||data.expiresAt>Date.now()+MAX_CALL_MS+1000||!Number.isFinite(data.newSessionExpiresAt)||data.newSessionExpiresAt<=Date.now()){finish('Voice session expired or invalid.');return;}
-  c.expiresAt=data.expiresAt;
+  c.expiresAt=data.expiresAt;c.callId=validCallId(data.callId)?data.callId:null;
   c.socket=new WebSocket(voiceSocketURL(data.token));c.socket.binaryType='arraybuffer';
   c.socket.onopen=()=>{if(validSession(c)){try{send(c,{setup:data.setup});}catch{finish('Could not configure voice session.');}}};
   c.socket.onmessage=e=>void incoming(c,e);
@@ -146,17 +241,21 @@ export function openVoiceDemo(){
  if(dialog?.open)return;
  if(!dialog){
   dialog=document.createElement('dialog');dialog.className='voice-demo-dialog';dialog.setAttribute('aria-labelledby','voice-demo-title');
-  dialog.innerHTML='<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">AI VOICE DEMO</span><button type="button" data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">Verified call · বাংলা</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-remaining" data-voice-remaining>05:00 remaining</p><p class="voice-phone-status" data-voice-status role="status">Ready for a demo call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> I agree to send my microphone audio to Google Gemini’s free tier, where it may be used to improve services. I will not share personal, order, or payment information.</label><button class="voice-start-call" data-voice-start disabled>'+icon.start+'<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>'+icon.mic+'</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>'+icon.end+'<span class="voice-control-label">End call</span></button></div></section><div class="voice-phone-footer">Sample call • No audio or transcript saved by SalesSathi</div></div>';
+  dialog.innerHTML='<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">AI VOICE DEMO</span><button type="button" data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">Verified call · বাংলা</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-remaining" data-voice-remaining>05:00 remaining</p><p class="voice-phone-status" data-voice-status role="status">Ready for a demo call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> I agree to send my microphone audio to Google Gemini’s free tier, where it may be used to improve services. I will not share personal, order, or payment information.</label><button class="voice-start-call" data-voice-start disabled>'+icon.start+'<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>'+icon.mic+'</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round speaker" data-voice-speaker aria-pressed="false" disabled>'+icon.speaker+'<span class="voice-control-label" data-speaker-label>Speaker</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>'+icon.end+'<span class="voice-control-label">End call</span></button></div></section><section class="voice-output-panel" data-output-panel hidden><p data-output-status role="status"></p><div class="voice-output-choices" data-output-choices hidden><label for="voice-output-select">Audio output</label><select id="voice-output-select" data-output-select></select><button type="button" data-output-apply>Apply</button></div><button type="button" data-output-native hidden>Choose audio device</button><button type="button" class="voice-output-dismiss" data-output-dismiss>Done</button></section><div class="voice-phone-footer">Sample call • No audio or transcript saved by SalesSathi</div></div>';
   document.body.append(dialog);
   dialog.querySelector('[data-voice-close]').addEventListener('click',closeVoiceDemo);
   dialog.querySelector('[data-voice-consent]').addEventListener('change',paint);
   dialog.querySelector('[data-voice-start]').addEventListener('click',()=>void start());
   dialog.querySelector('[data-voice-mute]').addEventListener('click',toggleMute);
+  dialog.querySelector('[data-voice-speaker]').addEventListener('click',()=>void toggleSpeaker());
+  dialog.querySelector('[data-output-apply]').addEventListener('click',()=>{const c=call;if(c)void changeOutput(c,$('[data-output-select]').value,c.outputs);});
+  dialog.querySelector('[data-output-native]').addEventListener('click',()=>void nativeOutput());
+  dialog.querySelector('[data-output-dismiss]').addEventListener('click',()=>{$('[data-output-panel]').hidden=true;});
   dialog.querySelector('[data-voice-end]').addEventListener('click',()=>finish());
   dialog.addEventListener('cancel',e=>{e.preventDefault();closeVoiceDemo();});
   dialog.addEventListener('close',()=>{if(call)finish();});
  }
- $('[data-voice-consent]').checked=false;dialog.dataset.ended='false';$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
+ $('[data-voice-consent]').checked=false;$('[data-output-panel]').hidden=true;dialog.dataset.ended='false';$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
  status('Ready for a demo call.');dialog.showModal();paint();
 }
 window.addEventListener('pagehide',()=>{if(call)finish('Call ended safely.');});
