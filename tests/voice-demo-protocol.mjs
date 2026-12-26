@@ -29,3 +29,10 @@ for(const rate of [48000,44100,16000]){
  assert.equal(frames.length,25);assert(frames.every(frame=>frame.length===640&&frame.every(x=>Math.abs(x-.25)<1e-6)));
 }
 console.log('PASS capture worklet 48k/44.1k/16k to 16 kHz 40 ms packets.');
+
+const tool=readProviderMessage({toolCall:{functionCalls:[{id:'end-42',name:'end_demo_call',args:{}}]}});assert.deepEqual(tool.endRequest,{id:'end-42',name:'end_demo_call'});
+assert(!readProviderMessage({serverContent:{turnComplete:true}}).endRequest);
+assert(readProviderMessage({toolCall:{functionCalls:[{id:'x',name:'delete_order',args:{}}]}}).unsupportedTool);
+assert(readProviderMessage({toolCall:{functionCalls:[{id:'x',name:'end_demo_call',args:{other:'anything'}}]}}).unsupportedTool);
+assert(readProviderMessage({toolCall:{functionCalls:[{id:'x',name:'end_demo_call'},{id:'y',name:'end_demo_call'}]}}).unsupportedTool);
+console.log('PASS only the exact current-call hangup function is accepted.');

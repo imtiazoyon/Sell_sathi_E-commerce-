@@ -29,7 +29,7 @@ await add('buyer@example.invalid','নাফি');await add('buyer2@example.inva
 const names={account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
 const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
-let queue=Promise.resolve(),errors=[],voiceRequests=0,voiceAudio=0,voiceClosed=0,voiceEnd=0,voiceMode='success';
+let queue=Promise.resolve(),errors=[],voiceRequests=0,voiceAudio=0,voiceClosed=0,voiceEnd=0,voiceMode='success',toolAck=0,voiceAfterHangup=0,requestedHangup=false;
 const voiceToken='auth_tokens/synthetic-fixture-only-1234';
 
 async function rpc(n,args,id){
@@ -48,8 +48,12 @@ async function context(viewport){
    if(data.setup){assert.equal(data.setup.model,'models/gemini-live-1');ws.send(JSON.stringify({setupComplete:{}}));}
    else if(data.realtimeInput?.audio){
     const a=data.realtimeInput.audio;assert.equal(a.mimeType,'audio/pcm;rate=16000');assert.equal(Buffer.from(a.data,'base64').length,1280);voiceAudio++;
-    if(voiceAudio===1)ws.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(960).toString('base64')}}]}}}));
+    if(voiceMode==='farewell'&&!requestedHangup){requestedHangup=true;ws.send(JSON.stringify({toolCall:{functionCalls:[{id:'hangup-1',name:'end_demo_call',args:{}}]}}));}
+    else if(voiceMode==='farewell'&&toolAck)voiceAfterHangup++;
+    else if(voiceAudio===1)ws.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(960).toString('base64')}}]}}}));
    }else if(data.realtimeInput?.audioStreamEnd)voiceEnd++;
+   else if(data.toolResponse){assert.equal(voiceMode,'farewell');const f=data.toolResponse.functionResponses;assert.equal(f.length,1);assert.equal(f[0].id,'hangup-1');assert.equal(f[0].name,'end_demo_call');toolAck++;ws.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(4800).toString('base64')}}]},turnComplete:true}}));}
+
   });
   ws.onClose(()=>{voiceClosed++;});
  });
@@ -120,11 +124,20 @@ try{
  await dialog.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
  for(let i=0;i<35&&voiceAudio===0;i++)await admin.waitForTimeout(100);
  assert(voiceAudio>0,'PCM streamed from fake microphone');
- await dialog.locator('[data-voice-mute]').click();assert.equal(await dialog.locator('[data-voice-mute]').innerText(),'Unmute mic');await admin.waitForTimeout(150);assert(voiceEnd>0);
+ if(process.env.VOICE_UI_PREVIEW)await admin.screenshot({path:process.env.VOICE_UI_PREVIEW+'/voice-active.png'});
+ await dialog.locator('[data-voice-mute]').click();assert.equal(await dialog.locator('[data-mute-label]').innerText(),'Unmute mic');await admin.waitForTimeout(150);assert(voiceEnd>0);
  const mutedAt=voiceAudio;await admin.waitForTimeout(250);assert.equal(voiceAudio,mutedAt);
  await dialog.locator('[data-voice-mute]').click();await admin.waitForTimeout(250);assert(voiceAudio>mutedAt);
  await dialog.locator('[data-voice-end]').click();await dialog.getByText('Call ended.',{exact:true}).waitFor();await admin.waitForTimeout(150);assert(voiceClosed>0);
  // Provider quota error should stop microphone/socket and allow a later explicit retry.
+ // Explicit model hang-up function: mute immediately, play farewell and close.
+ voiceMode='farewell';toolAck=voiceAfterHangup=0;requestedHangup=false;
+ const priorClosed=voiceClosed;
+ await dialog.locator('[data-voice-start]').click();await dialog.getByText('AI ended the call.',{exact:true}).waitFor({timeout:16000});
+ assert.equal(toolAck,1);assert.equal(voiceAfterHangup,0);
+ await admin.waitForTimeout(200);assert(voiceClosed>priorClosed);
+ assert(await dialog.locator('[data-voice-live-controls]').isHidden());
+ if(process.env.VOICE_UI_PREVIEW)await admin.screenshot({path:process.env.VOICE_UI_PREVIEW+'/voice-ended.png'});
  voiceMode='limit';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Free demo quota reached. Try later.').waitFor();
  voiceMode='expiry';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Five-minute demo limit reached.').waitFor({timeout:12000});
  await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});

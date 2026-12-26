@@ -1,5 +1,6 @@
 // Gemini Live: mono, little-endian PCM signed 16-bit input; 24 kHz output.
 export const MODEL='models/gemini-live-1';
+export const END_CALL_TOOL='end_demo_call';
 export const MAX_CALL_MS=300_000;
 const WS='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
 export function voiceSocketURL(token){
@@ -34,5 +35,14 @@ export function readProviderMessage(message){
   if(mime!=='audio/pcm;rate=24000'&&mime!=='audio/pcm')continue;
   audio.push(decodePcm(item.data));
  }
- return {ready:Object.hasOwn(message,'setupComplete')||Object.hasOwn(message,'setup_complete'),interrupted:!!content.interrupted,turnComplete:!!(content.turnComplete??content.turn_complete),goAway:!!(message.goAway??message.go_away),error:!!message.error,audio};
+ const rawCalls=(message.toolCall??message.tool_call)?.functionCalls??(message.toolCall??message.tool_call)?.function_calls;
+ let endRequest=null,unsupportedTool=false;
+ if(rawCalls!==undefined){
+  if(Array.isArray(rawCalls)&&rawCalls.length===1){
+   const fc=rawCalls[0];
+   if(fc?.name===END_CALL_TOOL&&typeof fc.id==='string'&&/^[A-Za-z0-9_.:-]{1,256}$/.test(fc.id)&&(fc.args===undefined||fc.args&&typeof fc.args==='object'&&!Array.isArray(fc.args)&&Object.keys(fc.args).length===0))endRequest={id:fc.id,name:END_CALL_TOOL};
+   else unsupportedTool=true;
+  }else unsupportedTool=true;
+ }
+ return {endRequest,unsupportedTool,ready:Object.hasOwn(message,'setupComplete')||Object.hasOwn(message,'setup_complete'),interrupted:!!content.interrupted,turnComplete:!!(content.turnComplete??content.turn_complete),goAway:!!(message.goAway??message.go_away),error:!!message.error,audio};
 }
