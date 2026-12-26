@@ -44,7 +44,7 @@ function playback(c,pcm){
  c.next=Math.max(c.next,c.context.currentTime+.025);source.start(c.next);c.next+=buf.duration;
  c.sources.add(source);source.onended=()=>c.sources.delete(source);
 }
-function validSession(c){return call===c&&dialog?.open&&state.role==='admin'&&session&&!session.recovery&&state.page==='chat'&&!document.hidden;}
+function validSession(c){return call===c&&dialog?.open&&['buyer','admin'].includes(state.role)&&state.data.email===c.account&&session&&!session.recovery&&state.page==='chat'&&!document.hidden;}
 function send(c,message){
  if(!validSession(c)||Date.now()>=c.expiresAt)return finish('Five-minute demo limit reached.');
  if(c.socket?.readyState!==WebSocket.OPEN)return;
@@ -63,9 +63,9 @@ async function incoming(c,event){
  }catch{finish('Voice connection returned an invalid message.');}
 }
 async function start(){
- if(call||!dialog?.open||!$('[data-voice-consent]').checked||state.role!=='admin'||!session||session.recovery)return;
+ if(call||!dialog?.open||!$('[data-voice-consent]').checked||!['buyer','admin'].includes(state.role)||!session||session.recovery)return;
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext||!window.AudioWorkletNode||!window.WebSocket){status('এই browser-এ microphone call সমর্থিত নয়। Chrome ব্যবহার করো।');return;}
- const c={abort:new AbortController(),stream:null,context:null,socket:null,source:null,node:null,sources:new Set(),next:0,muted:false,ready:false,expiresAt:Date.now()+MAX_CALL_MS};
+ const c={account:state.data.email,abort:new AbortController(),stream:null,context:null,socket:null,source:null,node:null,sources:new Set(),next:0,muted:false,ready:false,expiresAt:Date.now()+MAX_CALL_MS};
  call=c;paint();status('Requesting microphone permission…');$('[data-voice-time]').textContent='5:00';
  try{
   c.context=new AudioContext();
@@ -86,7 +86,7 @@ async function start(){
   let response;try{response=await fetch(MINT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({consent:'sample-audio-google-v1'}),signal:c.abort.signal});}finally{clearTimeout(timer);}
   const data=await response.json().catch(()=>null);
   if(!validSession(c))return;
-  if(!response.ok){finish(response.status===403?'This private demo is not enabled for your account.':response.status===429?'Free demo quota reached. Try later.':'Voice demo is not configured or unavailable.');return;}
+  if(!response.ok){finish(response.status===403?'Sign in with a verified account to use the demo.':response.status===429?'Free demo quota reached. Try later.':'Voice demo is not configured or unavailable.');return;}
   if(data?.setup?.model!==MODEL||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now()||data.expiresAt>Date.now()+MAX_CALL_MS+1000||!Number.isFinite(data.newSessionExpiresAt)||data.newSessionExpiresAt<=Date.now()){finish('Voice session expired or invalid.');return;}
   c.expiresAt=data.expiresAt;
   c.socket=new WebSocket(voiceSocketURL(data.token));c.socket.binaryType='arraybuffer';
@@ -108,11 +108,11 @@ function toggleMute(){
  paint();
 }
 export function openVoiceDemo(){
- if(state.role!=='admin'||state.page!=='chat'||!session||session.recovery)return;
+ if(!['buyer','admin'].includes(state.role)||state.page!=='chat'||!session||session.recovery)return;
  if(dialog?.open)return;
  if(!dialog){
   dialog=document.createElement('dialog');dialog.className='voice-demo-dialog';dialog.setAttribute('aria-labelledby','voice-demo-title');
-  dialog.innerHTML='<div class="voice-demo-head"><span class="voice-demo-mark">☎</span><div><h2 id="voice-demo-title">SalesSathi AI Call</h2><small>Private demo · বাংলা · audio only</small></div><button data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-demo-body"><strong class="voice-demo-time" data-voice-time>5:00</strong><p data-voice-status role="status">Ready for a demo call.</p><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, 30 in stock). No real customer record or order is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> I agree to send my microphone audio to Google Gemini’s free tier, where it may be used to improve services. I will not share personal, order, or payment information.</label><div class="voice-demo-actions"><button class="primary" data-voice-start disabled>Start call</button><button data-voice-mute disabled>Mute mic</button><button class="danger" data-voice-end disabled>End call</button></div><small>SalesSathi does not save this audio or transcript. Free quota may end calls sooner.</small></div>';
+  dialog.innerHTML='<div class="voice-demo-head"><span class="voice-demo-mark">☎</span><div><h2 id="voice-demo-title">SalesSathi AI Call</h2><small>Verified-account demo · বাংলা · audio only</small></div><button data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-demo-body"><strong class="voice-demo-time" data-voice-time>5:00</strong><p data-voice-status role="status">Ready for a demo call.</p><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, 30 in stock). No real customer record or order is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> I agree to send my microphone audio to Google Gemini’s free tier, where it may be used to improve services. I will not share personal, order, or payment information.</label><div class="voice-demo-actions"><button class="primary" data-voice-start disabled>Start call</button><button data-voice-mute disabled>Mute mic</button><button class="danger" data-voice-end disabled>End call</button></div><small>SalesSathi does not save this audio or transcript. Free quota may end calls sooner.</small></div>';
   document.body.append(dialog);
   dialog.querySelector('[data-voice-close]').addEventListener('click',closeVoiceDemo);
   dialog.querySelector('[data-voice-consent]').addEventListener('change',paint);

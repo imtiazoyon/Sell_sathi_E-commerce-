@@ -1,10 +1,8 @@
-# Private AI Call Demo (Seller Center Inbox)
+# Verified-account AI Call Demo (Market Inbox)
 
-The E-commerce Seller Center contains an administrator-only AI Call Demo
-entry point. Normal buyers do not see it. It uses the main SalesSathi
+Verified buyers and administrators see the AI Call Demo entry point in the E-commerce Inbox. Guests must sign in; the server rejects unverified accounts. It uses the main SalesSathi
 `/api/agent/voice-demo` Worker route. It is inactive until the owner
-configures the three server-side voice secrets and explicitly enables the
-demo. The Google project's Free tier must remain unbilled.
+configures a free-project Gemini key and sets VOICE_DEMO_ENABLED to verified. The Google project's Free tier must remain unbilled.
 
 The modal requires explicit consent before obtaining microphone permission;
 it sends only spoken demo audio directly to Gemini, using a short-lived

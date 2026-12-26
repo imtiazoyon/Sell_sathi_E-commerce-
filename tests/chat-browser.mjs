@@ -59,7 +59,7 @@ async function context(viewport){
   if(url.hostname==='sell-sathi.imtiazahmedoyon.workers.dev'&&url.pathname==='/api/agent/voice-demo'){
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type'}});
    voiceRequests++;assert.deepEqual(req.postDataJSON(),{consent:'sample-audio-google-v1'});
-   assert.equal(issued.get((req.headers().authorization||'').replace('Bearer ','')),accounts.get('admin@example.invalid'));
+   assert([accounts.get('buyer@example.invalid'),accounts.get('admin@example.invalid')].includes(issued.get((req.headers().authorization||'').replace('Bearer ',''))));
    const headers={'Access-Control-Allow-Origin':origin};
    if(voiceMode==='limit')return route.fulfill({status:429,headers,json:{error:'quota'}});
    return route.fulfill({headers,json:{token:voiceToken,setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}},expiresAt:Date.now()+(voiceMode==='expiry'?1300:300000),newSessionExpiresAt:Date.now()+30000}});
@@ -98,8 +98,17 @@ try{
  const buyer=await context({width:390,height:844});
  await login(buyer,'buyer','buyer@example.invalid');
  assert.equal(await buyer.locator('[data-form=market-chat] button[type=submit]').count(),1);
- assert.equal(await buyer.locator('[data-voice-demo-open]').count(),0);assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
+ assert.equal(await buyer.locator('[data-voice-demo-open]').count(),1);assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
  assert((await buyer.locator('.chat-safety').innerText()).includes('AI may answer automatically'));
+ await buyer.locator('[data-voice-demo-open]').click();
+ const buyerDemo=buyer.locator('.voice-demo-dialog');await buyerDemo.waitFor();
+ assert(await buyerDemo.locator('[data-voice-start]').isDisabled());
+ await buyerDemo.locator('[data-voice-consent]').check();await buyerDemo.locator('[data-voice-start]').click();
+ await buyerDemo.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
+ await buyerDemo.locator('[data-voice-end]').click();
+ await buyerDemo.locator('[data-voice-close]').click();await buyerDemo.waitFor({state:'hidden'});
+ // Reset mock counters for the administrator test below.
+ voiceRequests=voiceAudio=voiceClosed=voiceEnd=0;
  await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').innerText()).includes('দাম কত?'));
  const admin=await context({width:390,height:844});await login(admin,'admin','admin@example.invalid');
  // Real Chromium microphone capture with a synthetic device and mocked Gemini socket.
@@ -119,7 +128,7 @@ try{
  voiceMode='limit';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Free demo quota reached. Try later.').waitFor();
  voiceMode='expiry';await dialog.locator('[data-voice-start]').click();await dialog.getByText('Five-minute demo limit reached.').waitFor({timeout:12000});
  await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});
- voiceMode='success';await admin.setViewportSize({width:390,height:844});console.log('PASS consent, synthetic PCM capture/playback, mute/unmute, end, quota failure, expiry, no customer button');
+ voiceMode='success';await admin.setViewportSize({width:390,height:844});console.log('PASS consent, synthetic PCM capture/playback, mute/unmute, end, quota failure, expiry, verified customer and admin consent');
  await admin.locator('.chat-thread').first().waitFor();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);await admin.locator('.chat-thread').first().click();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);
  await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();assert((await admin.locator('.chat-line.incoming').innerText()).includes('দাম কত?'));
  await send(admin,'হ্যাঁ, পাওয়া যাবে।');
