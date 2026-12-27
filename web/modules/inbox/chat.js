@@ -53,7 +53,7 @@ function messagesMarkup(){
  for(const m of timeline){
   const day=safeTime(m.sent_at,dateFmt);
   if(day!==lastDate){chunks.push('<div class="chat-date"><span>'+esc(day)+'</span></div>');lastDate=day;}
-  if(m.voiceCall){chunks.push(voiceRecordMarkup(m));continue;}
+  if(m.voiceCall){chunks.push('<div class="chat-line '+((m.direction==='admin'?'admin':'buyer')===state.role?'outgoing':'incoming')+'">'+voiceRecordMarkup(m)+'</div>');continue;}
   const mine=m.sender_role===state.role;
   // AI replies belong to the seller side; attribution remains per-message.
   const outgoing=mine||(state.role==='admin'&&m.sender_role==='ai');
@@ -137,8 +137,10 @@ export function chatView(){
  return '<div class="chat-shell '+(admin?'chat-admin':'chat-buyer')+(admin&&selected?' chat-selected':'')+'">'+(admin?'<aside class="chat-sidebar"><div class="chat-sidebar-head"><button class="chat-round" data-chat-exit aria-label="Back to dashboard">←</button><div><h1>Inbox</h1><p>Customer conversations</p><button class="chat-voice-demo" data-voice-demo-open aria-label="AI call demo" title="AI Call Demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg></button></div>'+(selected?'':'<button class="chat-round" data-chat-refresh aria-label="Refresh Inbox">↻</button>')+'</div><div class="chat-thread-list" id="chat-threads">'+listMarkup()+'</div></aside>':'')+conversation+'</div>';
 }
 function saveDraft(){const el=byId('chat-message');if(el)chat.drafts.set(draftKey(),el.value);}
+let threadHistoryURL=null;
 function openThread(id){
  saveDraft();if(!chat.threads.some(t=>t.id===id))return;
+ if(state.role==='admin'&&!chat.selected&&!history.state?.ssThread){threadHistoryURL=location.href;history.pushState({...history.state,ssThread:true},'',location.href);}
  chat.selected=id;chat.messages=[];chat.calls=[];chat.hasMore=false;chat.loadedOlder=false;chat.loading=false;chat.version=++nextVersion;requestRender();
 }
 async function older(){
@@ -153,6 +155,7 @@ export function handleChatClick(d){
  if(d.reviewChatDraft!==undefined){const m=chat.messages.find(x=>x.sender_role==='ai'&&String(x.id)===String(d.reviewChatDraft));startChatOrder(m?.order_draft);return true;}
  if(d.chatThread){openThread(d.chatThread);return true;}
  if(d.chatBack!==undefined){
+  if(state.role==='admin'&&chat.selected&&history.state?.ssThread&&threadHistoryURL===location.href){history.back();return true;}
   saveDraft();
   if(state.role==='admin'){chat.selected=null;chat.messages=[];chat.calls=[];chat.hasMore=false;chat.loadedOlder=false;chat.loading=false;chat.version=++nextVersion;requestRender();}
   else{state.page='store';requestRender();}return true;
@@ -203,3 +206,5 @@ export function handleChatSubmit(f,d){
 }
 
 window.addEventListener('salessathi-voice-recorded',()=>{if(active())void refreshChat(true);});
+
+window.addEventListener('popstate',e=>{if(threadHistoryURL===location.href&&!history.state?.ssThread&&active()&&state.role==='admin'&&chat.selected){threadHistoryURL=null;e.stopImmediatePropagation();handleChatClick({chatBack:''});}});

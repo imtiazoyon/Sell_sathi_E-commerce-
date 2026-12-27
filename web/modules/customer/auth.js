@@ -30,7 +30,7 @@ async function accountLogin(email,password){
   if(!['buyer','admin'].includes(data.role))throw Error('Account access is unavailable.');
   state.page=nextPage==='chat'?'chat':data.role==='admin'?'admin':'store';
   state.nextPage=null;notice='';mode='login';requestRender();
- }catch(e){await logoutAccount();resetLocal();state.page='login';throw e}
+ }catch(e){if(!session)resetLocal();state.page='login';throw e}
 }
 export function loginView(){
  const banner=notice?'<div class="callout" role="status">'+esc(notice)+'</div>':'';
@@ -47,6 +47,7 @@ export function accountView(){
 export function handleAuthClick(e,d){
  if(d.authMode&&!session?.recovery&&['login','register','forgot','resend'].includes(d.authMode)){mode=d.authMode;notice='';state.page='login';requestRender();return true}
  if(d.logout!==undefined){
+  if(!confirm('Are you sure you want to log out?'))return true;
   run(async()=>{await logoutAccount();resetLocal();state.page='login';mode='login';notice='';state.nextPage=null;requestRender()});
   return true;
  }

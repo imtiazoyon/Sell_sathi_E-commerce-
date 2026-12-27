@@ -2,8 +2,8 @@ import { BASE, KEY } from '../config.js';
 import { state } from './state.js';
 import { session, currentAccess } from './account-session.js';
 import { toast, requestRender } from './ui.js';
-export async function rpc(n, args, account = false) {
-  const access = account ? await currentAccess() : null;
+export async function rpc(n, args, account = false, retried=false) {
+  const access = account ? await currentAccess(retried) : null;
   const r = await fetch(BASE + '/rest/v1/rpc/' + n, {
     method: 'POST',
     headers: {
@@ -15,6 +15,7 @@ export async function rpc(n, args, account = false) {
     cache: 'no-store',
   });
   const j = await r.json().catch(() => null);
+  if(account&&!retried&&r.status===401)return rpc(n,args,account,true);
   if (!r.ok) throw new Error((j?.message || 'Connection unavailable').replace(/^Demo /,'Account '));
   return j;
 }

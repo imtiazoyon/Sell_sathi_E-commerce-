@@ -58,13 +58,23 @@ export function showModal(content, view = '') {
   modalBody.innerHTML = content;
   const slot = modalBody.querySelector('[data-modal-close-slot]');
   if (close && slot) slot.append(close);
-  if (!modal.open) modal.showModal();
+  if (!modal.open) {
+    if(view==='product'&&!history.state?.marketModal)history.pushState({...history.state,marketModal:true},'',location.href);
+    modal.showModal();
+  }
   modal.scrollTop = 0;
 }
 
-export function closeModal() {
+let suppressCloseHistory=false;
+export function closeModal(transition=false) {
+  if(!modal.open)return;
+  suppressCloseHistory=transition;
   modal.close();
 }
+modal.addEventListener('close',()=>{
+  if(suppressCloseHistory){suppressCloseHistory=false;return;}
+  if(history.state?.marketModal)history.back();
+});
 
 // The entry point registers the renderer once; feature modules need no circular imports.
 let renderPage;

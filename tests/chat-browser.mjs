@@ -29,7 +29,7 @@ async function add(email,name,admin=false){
 await add('buyer@example.invalid','নাফি');await add('buyer2@example.invalid','নাফি');await add('admin@example.invalid','Seller',true);
 const names={market_human_call_create:['p_id','p_thread','p_device'],market_human_call_poll:['p_id','p_device'],market_human_call_action:['p_id','p_device','p_action','p_description'],market_human_call_ai:['p_id','p_device','p_secret'],market_human_call_history:['p_thread'],account_product_variant:['p_id','p_revision','p_family','p_size','p_color','p_key'],account_coupons:[],account_coupon_save:['p_data','p_key'],account_coupon_quote:['p_code','p_items'],market_demo_reviews:['p_product_id'],market_engagement_state:['p_product_id'],market_wishlist_set:['p_product_id','p_saved'],market_wishlist_list:[],market_demo_review_submit:['p_order_id','p_product_id','p_rating','p_feedback'],account_saved_addresses:[],account_saved_address_change:['p_action','p_id','p_revision','p_label','p_address'],account_snapshot:[],account_orders:[],account_action:['p_action','p_data','p_key'],lab_public_catalog:[],market_chat_list:[],market_chat_history:['p_thread','p_before'],market_chat_send:['p_thread','p_text','p_key'],market_voice_call_issue:['p_call','p_secret'],market_voice_call_start:['p_call'],market_voice_call_end:['p_call','p_outcome'],market_voice_call_records:['p_thread']};
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
-const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
+const browser=await chromium.launch({executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args?.filter(a=>a!=='--single-process')||['--no-sandbox']),'--no-proxy-server','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
 let queue=Promise.resolve(),errors=[],voiceRequests=0,voiceAudio=0,voiceClosed=0,voiceEnd=0,voiceMode='success',toolAck=0,voiceAfterHangup=0,requestedHangup=false;
 const voiceToken='auth_tokens/synthetic-fixture-only-1234';
 
@@ -128,7 +128,7 @@ try{
 
  await buyerDemo.locator('[data-voice-end]').click();
  await buyerDemo.locator('[data-voice-close]').click();await buyerDemo.waitFor({state:'hidden'});
- await buyer.locator('.chat-call-record').filter({hasText:'SalesSathi AI Call'}).waitFor({timeout:15000});
+ await buyer.locator('.chat-line.outgoing .chat-call-record').filter({hasText:'SalesSathi AI Call'}).waitFor({timeout:15000});
  const recorded=await rpc('market_voice_call_records',{p_thread:null},accounts.get('buyer@example.invalid'));
  assert.equal(recorded.length,1);assert.equal(recorded[0].outcome,'user_ended');assert(Number.isInteger(recorded[0].duration_seconds));
  assert.equal((await db.query('select count(*)::int n from commerce_lab.chat_messages')).rows[0].n,0);
@@ -137,7 +137,7 @@ try{
 
  // Reset mock counters for the administrator test below.
  voiceRequests=voiceAudio=voiceClosed=voiceEnd=0;
- await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').innerText()).includes('দাম কত?'));
+ await send(buyer,'দাম কত?');assert((await buyer.locator('.chat-line.outgoing').filter({hasText:'দাম কত?'}).innerText()).includes('দাম কত?'));
  const admin=await context({width:390,height:844});await admin.addInitScript(()=>{window.testSpeakerRoutes=true});await login(admin,'admin','admin@example.invalid');
  // Real Chromium microphone capture with a synthetic device and mocked Gemini socket.
  await admin.setViewportSize({width:320,height:740});
@@ -176,7 +176,7 @@ try{
  await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});
  voiceMode='success';await admin.setViewportSize({width:390,height:844});console.log('PASS consent, synthetic PCM capture/playback, mute/unmute, end, quota failure, expiry, verified customer and admin consent');
  await admin.locator('.chat-thread').first().waitFor();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);await admin.locator('.chat-thread').first().click();assert.equal(await admin.locator('[data-chat-refresh]').count(),1);
- await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();await admin.locator('.chat-call-record').waitFor();assert((await admin.locator('.chat-line.incoming').innerText()).includes('দাম কত?'));
+ await admin.locator('#chat-stream').getByText('দাম কত?',{exact:true}).waitFor();await admin.locator('.chat-line.incoming .chat-call-record').waitFor();assert((await admin.locator('.chat-line.incoming').filter({hasText:'দাম কত?'}).innerText()).includes('দাম কত?'));
  await send(admin,'হ্যাঁ, পাওয়া যাবে।');
  await buyer.getByText('হ্যাঁ, পাওয়া যাবে।',{exact:true}).waitFor({timeout:15000});
  assert.equal(await buyer.locator('.chat-line.incoming').count(),1);

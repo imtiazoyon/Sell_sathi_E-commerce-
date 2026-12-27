@@ -7,7 +7,7 @@ const bundled=process.env.COMMERCE_CHROMIUM?null:(await import('@sparticuz/chrom
 const origin='http://127.0.0.1:38149';
 const read=path=>fs.readFileSync(new URL('../web/'+path,import.meta.url),'utf8');
 const products=Array.from({length:50},(_,i)=>({id:i+1,title:'Synthetic product '+(i+1),category:'test',description:'Sample product description. '.repeat(80),active:true,price:i+1,stock:10,rating:4,discount:0,image:''}));
-const browser=await chromium.launch({headless:true,executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args||['--no-sandbox']),'--no-proxy-server']});
+const browser=await chromium.launch({headless:true,executablePath:process.env.COMMERCE_CHROMIUM||await bundled.executablePath(),args:[...(bundled?.args?.filter(a=>a!=='--single-process')||['--no-sandbox']),'--no-proxy-server']});
 try{
  for(const width of [320,390,1280]){
   const context=await browser.newContext({viewport:{width,height:width===1280?800:740},isMobile:width!==1280,hasTouch:width!==1280});
@@ -71,6 +71,7 @@ try{
   await card.scrollIntoViewIfNeeded();await card.click();await modal.waitFor();
   await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
   assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden','Escape unlocks catalog');
+  await page.waitForFunction(()=>!history.state?.marketModal);await card.click();await modal.waitFor();await page.goBack();await modal.waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>location.hash),'#page=store');
   await context.close();console.log('PASS',width,'detail scroll isolation and close');
  }
 }finally{await browser.close();}

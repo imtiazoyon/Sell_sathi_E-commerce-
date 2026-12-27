@@ -1,11 +1,14 @@
+import {readStored,writeStored,lockRefresh,watchAccount,subject} from './auth-storage.js';
 import { BASE, KEY, STORE } from '../config.js';
 const SESSION = STORE + '-account';
 const redirect = () => location.origin + location.pathname;
 export class AuthError extends Error {
   constructor(message, code, status) { super(message); this.code = code; this.status = status; }
 }
-function load() { try { return JSON.parse(sessionStorage.getItem(SESSION)||'null'); } catch { return null; } }
+function load() { try { return readStored(SESSION); } catch { return null; } }
 export let session = load();
+function checked(value){const a=subject(session?.access_token||''),b=subject(value?.access_token||'');if(a&&b&&a!==b){location.reload();throw new AuthError('Account changed.','invalid_session',401);}return value;}
+watchAccount(SESSION);
 let refreshPromise = null;
 function cleanSession(data, recovery=false) {
   if (!data || typeof data.access_token !== 'string' || typeof data.refresh_token !== 'string') throw new AuthError('Email verification required.','email_not_confirmed',400);
@@ -15,7 +18,7 @@ function cleanSession(data, recovery=false) {
 }
 export function saveSession(value) {
   session=value;
-  try { if(value)sessionStorage.setItem(SESSION,JSON.stringify(value));else sessionStorage.removeItem(SESSION); } catch {}
+  writeStored(SESSION,value);
 }
 async function authRequest(path, data, access=null, method='POST') {
   const r = await fetch(BASE+'/auth/v1/'+path,{method,cache:'no-store',headers:{apikey:KEY,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},...(data===null?{}:{body:JSON.stringify(data)})});
@@ -47,25 +50,29 @@ export async function recover(email) {
 export async function resend(email) {
   await authRequest('resend?redirect_to='+encodeURIComponent(redirect()),{type:'signup',email});
 }
-export async function currentAccess() {
+export async function currentAccess(force=false) {
+  session=checked(load());
   if(!session)throw new AuthError('Please log in.','invalid_session',401);
-  if(session.expires_at > Date.now()/1000+60)return session.access_token;
+  if(!force&&session.expires_at > Date.now()/1000+60)return session.access_token;
   if(refreshPromise)return refreshPromise;
   const old=session;
-  refreshPromise=(async()=>{
+  refreshPromise=lockRefresh(SESSION,async()=>{
     try {
+      const before=checked(load());if(!before)throw new AuthError('Session ended.','invalid_session',401);if(before.refresh_token!==old.refresh_token){session=before;return session.access_token;}
       const j=await authRequest('token?grant_type=refresh_token',{refresh_token:old.refresh_token});
-      if(session!==old)throw new AuthError('Session changed.','invalid_session',401);
+      const latest=checked(load());if(!latest)throw new AuthError('Session ended.','invalid_session',401);if(latest.refresh_token!==old.refresh_token){session=latest;return session.access_token;}
       saveSession(cleanSession(j,old.recovery));
       return session.access_token;
     }catch(e){
-      if(session===old && e instanceof AuthError && (['refresh_token_not_found','refresh_token_already_used','session_not_found','invalid_grant'].includes(e.code)||e.status===401))saveSession(null);
+      const latest=checked(load());if(latest&&latest.refresh_token!==old.refresh_token){session=latest;return session.access_token;}
+      if(latest?.refresh_token===old.refresh_token && e instanceof AuthError && (['refresh_token_not_found','refresh_token_already_used','session_not_found','invalid_grant'].includes(e.code)||e.status===401))saveSession(null);
       throw e;
     }finally{refreshPromise=null;}
-  })();
+  });
   return refreshPromise;
 }
 export async function logoutAccount() {
+  session=load();
   if(!session)return;
   const old=session;
   saveSession(null);

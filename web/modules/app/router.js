@@ -24,7 +24,34 @@ function showLinkedProduct(){
  if(p?.active===true)detail(p);else toast('This product is no longer available.');
 }
 
+
+const pages=new Set(['store','login','account','wishlist','checkout','cart','admin','chat']);
+let restoring=false,lastPage=null;
+export function routePage(){const page=new URLSearchParams(location.hash.slice(1)).get('page');return pages.has(page)?page:null}
+function recordRoute(){
+ if(restoring||session?.recovery)return;
+ if(lastPage===state.page&&routePage()===state.page)return;
+ const replace=!!history.state?.marketModal||lastPage===null||lastPage==='login'||state.page==='login';
+ lastPage=state.page;
+ history[replace?'replaceState':'pushState']({marketPage:state.page},'',location.pathname+location.search+'#page='+state.page);
+}
+export function registerHistory(){
+ window.addEventListener('popstate',()=>{
+  if(session?.recovery)return;
+  restoring=true;
+  try{
+   const same=routePage()===state.page;
+   const wasOpen=document.getElementById('modal')?.open;
+   closeModal(true);
+   if(wasOpen&&same)return;
+   const page=routePage()||(state.role==='admin'?'admin':'store');
+   nav(page);lastPage=state.page;
+  }finally{restoring=false}
+ });
+}
+
 export function render() {
+  recordRoute();
   calls.listen();
   const chatting=state.page==='chat'&&session&&!session.recovery&&!!state.role;
   document.body.classList.toggle('chat-active',!!chatting);
@@ -57,7 +84,7 @@ export function nav(p) {
   if(p==='admin'&&state.role!=='admin'){p=state.role?'account':'login'}
   if(state.role==='admin'&&['cart','checkout','wishlist'].includes(p)){p='admin';}
   if(p==='chat'&&!state.role)state.nextPage='chat';else if(p!=='chat'&&p!=='login')state.nextPage=null;
-  closeModal();
+  closeModal(true);
   state.page = p;
   state.q = '';
   state.cat = '';

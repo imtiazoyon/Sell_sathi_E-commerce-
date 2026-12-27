@@ -95,7 +95,7 @@ export function handleCartClick(e, d) {
     }
     clearChatOrder();clearQuickBuy();clearCheckoutCoupon();
     state.quickBuy={id:p.id,quantity:qty,price:p.price};
-    state.checkoutDraft=null;closeModal();state.page='checkout';requestRender();window.scrollTo(0,0);
+    state.checkoutDraft=null;closeModal(true);state.page='checkout';requestRender();window.scrollTo(0,0);
     return true;
   }
   if (d.remove) {
