@@ -9,7 +9,7 @@ export const recordCallStart=(id,access,fetcher)=>recordRPC('market_voice_call_s
 export const recordCallEnd=(id,access,outcome,fetcher)=>recordRPC('market_voice_call_end',{p_call:id,p_outcome:outcome},access,fetcher);
 export function callOutcome(c,message){
  if(c?.ending&&message==='AI ended the call.')return 'ai_ended';
- if(message==='Five-minute demo limit reached.')return 'timeout';
+ if(message==='Five-minute demo limit reached.'||message==='৭ সেকেন্ড নীরব থাকায় AI call শেষ হয়েছে।')return 'timeout';
  if(message==='Call ended.')return 'user_ended';
  return 'disconnected';
 }

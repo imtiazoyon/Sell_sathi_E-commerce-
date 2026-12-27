@@ -77,14 +77,14 @@ async function context(viewport){
   const req=route.request(),url=new URL(req.url());
   if(url.hostname==='sell-sathi.imtiazahmedoyon.workers.dev'&&url.pathname==='/api/agent/voice-demo'){
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type'}});
-   voiceRequests++;const payload=req.postDataJSON();assert.equal(payload.consent,voiceMode==='shared'?'public-context-audio-google-v1':'sample-audio-google-v1');
+   voiceRequests++;const payload=req.postDataJSON();assert.equal(payload.consent,voiceMode==='shared'?'public-context-audio-google-v1':'sample-audio-google-v1');assert.equal(payload.idlePolicy,'silence-v1');
    assert([accounts.get('buyer@example.invalid'),accounts.get('admin@example.invalid')].includes(issued.get((req.headers().authorization||'').replace('Bearer ',''))));
    const headers={'Access-Control-Allow-Origin':origin};
    if(voiceMode==='limit')return route.fulfill({status:429,headers,json:{error:'quota'}});
    const callId=payload.routeId||crypto.randomUUID(),actor=issued.get((req.headers().authorization||'').replace('Bearer ',''));
    if(payload.routeId){const claim=voiceMode==='shared'?await rpc('market_shared_voice_claim',{p_call:payload.routeId,p_device:payload.deviceId,p_secret:recordSecret},actor):await rpc('market_human_call_ai',{p_id:payload.routeId,p_device:payload.deviceId,p_secret:recordSecret},actor);assert(claim.claimed);}
    await rpc('market_voice_call_issue',{p_call:callId,p_secret:recordSecret},actor);
-   return route.fulfill({headers,json:{callId,token:voiceToken,setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']}},expiresAt:Date.now()+(voiceMode==='expiry'?1300:300000),newSessionExpiresAt:Date.now()+30000}});
+   return route.fulfill({headers,json:{callId,token:voiceToken,setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']},tools:[{functionDeclarations:[{name:'end_demo_call'},{name:'search_public_catalog'},{name:'remember_public_context'},{name:'wait_demo_call'}]}]},expiresAt:Date.now()+(voiceMode==='expiry'?1300:300000),newSessionExpiresAt:Date.now()+30000}});
   }
   if(url.hostname==='sell-sathi.imtiazahmedoyon.workers.dev'&&url.pathname==='/api/agent/voice-context'){
    const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type'};
