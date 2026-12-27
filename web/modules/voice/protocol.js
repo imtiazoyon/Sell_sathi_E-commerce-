@@ -23,7 +23,8 @@ export function audioFrame(samples,rate){
  if(!Number.isInteger(rate)||rate<8000||rate>96000||!samples?.length||samples.length>rate)throw Error('Unsupported microphone format.');
  return {realtimeInput:{audio:{mimeType:'audio/pcm;rate='+rate,data:encodePcm(samples)}}};
 }
-export function readProviderMessage(message){
+const TOPICS=['product','price','stock','variant','comparison','checkout','delivery','returns','support'];
+export function readProviderMessage(message,allowShared=false){
  if(!message||typeof message!=='object')return {};
  const content=message.serverContent??message.server_content??{};
  const parts=(content.modelTurn??content.model_turn)?.parts||[];
@@ -36,13 +37,17 @@ export function readProviderMessage(message){
   audio.push(decodePcm(item.data));
  }
  const rawCalls=(message.toolCall??message.tool_call)?.functionCalls??(message.toolCall??message.tool_call)?.function_calls;
- let endRequest=null,unsupportedTool=false;
+ let endRequest=null,sharedRequest=null,unsupportedTool=false;
  if(rawCalls!==undefined){
   if(Array.isArray(rawCalls)&&rawCalls.length===1){
    const fc=rawCalls[0];
    if(fc?.name===END_CALL_TOOL&&typeof fc.id==='string'&&/^[A-Za-z0-9_.:-]{1,256}$/.test(fc.id)&&(fc.args===undefined||fc.args&&typeof fc.args==='object'&&!Array.isArray(fc.args)&&Object.keys(fc.args).length===0))endRequest={id:fc.id,name:END_CALL_TOOL};
-   else unsupportedTool=true;
+   else if(allowShared&&typeof fc?.id==='string'&&/^[A-Za-z0-9_.:-]{1,256}$/.test(fc.id)&&fc.args&&typeof fc.args==='object'&&!Array.isArray(fc.args)){
+    if(fc.name==='search_public_catalog'&&Object.keys(fc.args).length===1&&typeof fc.args.query==='string'&&fc.args.query.length>0&&fc.args.query.length<=80)sharedRequest={id:fc.id,name:fc.name,args:{query:fc.args.query}};
+    else if(fc.name==='remember_public_context'&&Object.keys(fc.args).length===2&&Array.isArray(fc.args.productIds)&&fc.args.productIds.length<=3&&fc.args.productIds.every(n=>Number.isSafeInteger(n)&&n>0&&n<=2147483647)&&TOPICS.includes(fc.args.topic))sharedRequest={id:fc.id,name:fc.name,args:{productIds:fc.args.productIds,topic:fc.args.topic}};
+    else unsupportedTool=true;
+   }else unsupportedTool=true;
   }else unsupportedTool=true;
  }
- return {endRequest,unsupportedTool,ready:Object.hasOwn(message,'setupComplete')||Object.hasOwn(message,'setup_complete'),interrupted:!!content.interrupted,turnComplete:!!(content.turnComplete??content.turn_complete),goAway:!!(message.goAway??message.go_away),error:!!message.error,audio};
+ return {endRequest,...(sharedRequest?{sharedRequest}:{}),unsupportedTool,ready:Object.hasOwn(message,'setupComplete')||Object.hasOwn(message,'setup_complete'),interrupted:!!content.interrupted,turnComplete:!!(content.turnComplete??content.turn_complete),goAway:!!(message.goAway??message.go_away),error:!!message.error,audio};
 }

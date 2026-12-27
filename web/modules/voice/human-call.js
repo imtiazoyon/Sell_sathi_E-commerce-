@@ -41,10 +41,12 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  function show(title,subtitle){
   if(!view){
    view=document.createElement('dialog');view.className='ss-human-call';
-   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> If nobody answers in 10 seconds, I agree to a sample AI call using Google Gemini free tier. Audio may be used to improve services; do not share personal or payment details.</label></div><div class="ss-call-controls"><button data-human-accept hidden>Accept</button><button data-human-start hidden>Call</button><button data-human-mute hidden aria-pressed="false">Mute</button><button data-human-speaker hidden aria-pressed="false">Speaker</button><button class="ss-call-end" data-human-end>End call</button></div><button type="button" data-human-audio-enable hidden>Enable call sound</button><p data-human-audio-check role="status" hidden></p><p data-human-output role="status" hidden></p><small>Internet call · no recording</small></section>';
+   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। ১০ সেকেন্ডে মানুষ কল না ধরলে পরীক্ষামূলক AI কল চালু করতে চাই। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><label><input type="checkbox" data-ai-context-consent disabled> ঐচ্ছিক: একই আলোচনার সর্বোচ্চ ৩টি পাবলিক পণ্যের নম্বর ও একটি সাধারণ বিষয় AI মনে রাখবে (৩০ দিন), এবং পরের লেখা/ভয়েস আলোচনায় কাজে লাগাবে। Google-এ শুধু এই সীমিত প্রসঙ্গ যাবে, পূর্ণ চ্যাট নয়।</label><button type="button" data-ai-forget>মনে রাখা প্রসঙ্গ মুছে দিন</button><small data-ai-context-status role="status"></small></div><div class="ss-call-controls"><button data-human-accept hidden>Accept</button><button data-human-start hidden>Call</button><button data-human-mute hidden aria-pressed="false">Mute</button><button data-human-speaker hidden aria-pressed="false">Speaker</button><button class="ss-call-end" data-human-end>End call</button></div><button type="button" data-human-audio-enable hidden>Enable call sound</button><p data-human-audio-check role="status" hidden></p><p data-human-output role="status" hidden></p><small>Internet call · no recording</small></section>';
    document.body.append(view);
    el('[data-human-accept]').onclick=()=>void accept();
    el('[data-human-start]').onclick=()=>void create();
+   el('[data-ai-consent]').onchange=()=>{const box=el('[data-ai-context-consent]');box.disabled=!el('[data-ai-consent]').checked;if(box.disabled)box.checked=false;};
+   el('[data-ai-forget]').onclick=async()=>{const b=el('[data-ai-forget]');b.disabled=true;try{await rpc('market_shared_forget',{});el('[data-ai-context-consent]').checked=false;el('[data-ai-context-status]').textContent='মনে রাখা প্রসঙ্গ মুছে গেছে। আগের চ্যাট অক্ষত।';}catch{el('[data-ai-context-status]').textContent='মুছতে পারিনি, আবার চেষ্টা করুন।';}finally{b.disabled=false;}};
    el('[data-human-end]').onclick=()=>void cancel();
    el('[data-human-mute]').onclick=()=>{const v=active;if(!v?.stream)return;v.muted=!v.muted;for(const t of v.stream.getAudioTracks())t.enabled=!v.muted;el('[data-human-mute]').setAttribute('aria-pressed',String(v.muted));el('[data-human-mute]').textContent=v.muted?'Unmute':'Mute';};
    el('[data-human-speaker]').onclick=()=>void speaker();
@@ -100,7 +102,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  const role=()=>account?.split(':')[0];
  async function create(){
   if(active||!account||account!==identity())return;
-  const v={id:ID(),direction:role(),caller:true,consent:!!el('[data-ai-consent]').checked,starting:true};
+  const v={id:ID(),direction:role(),caller:true,consent:!!el('[data-ai-consent]').checked,shared:!!el('[data-ai-consent]').checked&&!!el('[data-ai-context-consent]').checked,starting:true};
   phaseEpoch++;active=v;unlock();controls();status('Requesting microphone permission…');
   try{
    await mic(v);const row=await ask('create',{p_id:v.id,p_thread:selectedThread,p_device:device});
@@ -110,7 +112,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  }
  function dial(thread=null){
   if(!account||account!==identity()||active||incoming)return;
-  unlock();selectedThread=thread;show(role()==='buyer'?'SalesSathi Support':'Customer','Internet voice call');controls({start:true,consent:role()==='buyer',end:'Cancel'});el('[data-ai-consent]').checked=false;
+  unlock();selectedThread=thread;show(role()==='buyer'?'SalesSathi Support':'Customer','Internet voice call');controls({start:true,consent:role()==='buyer',end:'Cancel'});el('[data-ai-consent]').checked=false;el('[data-ai-context-consent]').checked=false;el('[data-ai-context-consent]').disabled=true;el('[data-ai-context-status]').textContent='';
   status(role()==='buyer'?'Human agent has 10 seconds to answer. AI fallback is optional.':'Call the selected customer.');
  }
  async function accept(){
@@ -202,7 +204,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
    if(row.phase!=='ai')throw Error('AI unavailable.');
    if(!v.consent||!aiFallback){await end(v,'ai_unavailable','No human answered. Use the text Inbox or try again.');return;}
    // Give the already authorized stream/context to the existing AI voice screen only after atomic routing.
-   const transferred={id:v.id,device,stream:v.stream,context:ctx,done:(connected=false)=>{void action(v,connected?'end':'ai_unavailable').catch(()=>{});if(active===v){active=null;onHistory();}}};
+   const transferred={id:v.id,device,shared:v.shared,stream:v.stream,context:ctx,done:(connected=false)=>{void action(v,connected?'end':'ai_unavailable').catch(()=>{});if(active===v){active=null;onHistory();}}};
    cleanup(v,true);v.ai=true;v.stream=null;ctx=null;closeView();
    await aiFallback(transferred);
   }catch(e){if(same(v)){v.fallback=false;try{const latest=await ask('poll',{p_id:v.id,p_device:device});if(latest?.phase==='human'){v.row=latest;await syncHuman(v,latest);return;}}catch{}await end(v,'ai_unavailable','AI call unavailable. Please use text Inbox.');}}
