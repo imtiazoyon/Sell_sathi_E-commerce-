@@ -25,8 +25,10 @@ const poll=(id,d,u)=>rpc('poll',[id,d],u);
 const root=new URL('../web/modules/voice/',import.meta.url);
 const server=http.createServer(async(req,res)=>{
  try{
+  if(req.url==='/human-call.css'){res.setHeader('Content-Type','text/css');res.end(fs.readFileSync(new URL('../web/human-call.css',import.meta.url)));return;}
+  if(req.url==='/admin-call.js'){res.setHeader('Content-Type','text/javascript');res.end(fs.readFileSync(process.env.CONTROLLER_VOICE_ROOT?process.env.CONTROLLER_VOICE_ROOT+'/human-call.js':new URL('human-call.js',root)));return;}
   if(req.url==='/human-call.js'||req.url==='/audio-output.js'){res.setHeader('Content-Type','text/javascript');res.end(fs.readFileSync(new URL(req.url.slice(1),root)));return;}
-  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!DOCTYPE html><button id="dial">Dial</button><script type="module">import {installHumanCalls} from "/human-call.js";const role=new URLSearchParams(location.search).get("role")||"buyer";window.calls=installHumanCalls({identity:()=>role+":test",rpc:(n,args)=>fetch("/rpc",{method:"POST",body:JSON.stringify({n,args,role})}).then(async r=>{const x=await r.json();if(!r.ok)throw Error(x.error);return x;}),iceServers:[],aiFallback:async x=>{window.aiStarted=true;x.stream.getTracks().forEach(t=>t.stop());await x.context.close();x.done();}});calls.listen();document.querySelector("#dial").onclick=()=>calls.dial(window.thread||null);</script>');return;}
+  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!DOCTYPE html><link rel="stylesheet" href="/human-call.css"><button id="dial">Dial</button><script type="module">const role=new URLSearchParams(location.search).get("role")||"buyer";const {installHumanCalls}=await import(role==="admin"?("/admin-call.js"):("/human-call.js"));window.calls=installHumanCalls({identity:()=>role+":test",rpc:(n,args)=>fetch("/rpc",{method:"POST",body:JSON.stringify({n,args,role})}).then(async r=>{const x=await r.json();if(!r.ok)throw Error(x.error);return x;}),iceServers:[],aiFallback:async x=>{window.aiStarted=true;x.stream.getTracks().forEach(t=>t.stop());await x.context.close();x.done();}});calls.listen();document.querySelector("#dial").onclick=()=>calls.dial(window.thread||null);</script>');return;}
   if(req.url.startsWith('/?')){req.url='/';server.emit('request',req,res);return;}
   if(req.url==='/rpc'){let body='';for await(const b of req)body+=b;const {n,args,role}=JSON.parse(body);const keys={create:['p_id','p_thread','p_device'],poll:['p_id','p_device'],action:['p_id','p_device','p_action','p_description']};const short=n.replace('market_human_call_','');const result=await rpc(short,keys[short].map(k=>args[k]),role==='admin'?admin:buyer);res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));return;}
   res.writeHead(404);res.end();
@@ -41,7 +43,9 @@ try{
  const errors=[];for(const page of [b,a]){
  page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});
  page.on('console',m=>console.log('PAGE',page===a?'admin':'buyer',m.text()));
- await page.addInitScript(()=>{const Native=window.RTCPeerConnection;window.RTCPeerConnection=class extends Native{constructor(c){super(c);(window.testPeers??=[]).push(this);for(const event of ['connectionstatechange','iceconnectionstatechange','icegatheringstatechange','signalingstatechange'])this.addEventListener(event,()=>console.log(event,this.connectionState,this.iceConnectionState,this.iceGatheringState,this.signalingState));this.addEventListener('icecandidate',e=>console.log('candidate',!!e.candidate));}};});
+ await page.addInitScript(()=>{const sinks=new WeakMap();Object.defineProperty(HTMLMediaElement.prototype,'sinkId',{configurable:true,get(){return sinks.get(this)||''}});HTMLMediaElement.prototype.setSinkId=async function(id){if(window.failRoute)throw Error('Unavailable');sinks.set(this,id);(window.testOutputSinks??=[]).push(id);};
+ navigator.mediaDevices.enumerateDevices=async()=>{if(window.testEnumError)throw Error('Cannot enumerate');return window.testNoSeparateRoutes?[{kind:'audiooutput',deviceId:'default',label:'Default - speaker'}]:[{kind:'audiooutput',deviceId:'default',label:'Default'},{kind:'audiooutput',deviceId:'speaker',label:'Built-in speaker'},{kind:'audiooutput',deviceId:'earpiece',label:'Phone earpiece'},...(window.testHeadsetRemoved?[]:[{kind:'audiooutput',deviceId:'bluetooth',label:'Bluetooth headset'}])];};
+ const Native=window.RTCPeerConnection;window.RTCPeerConnection=class extends Native{constructor(c){super(c);(window.testPeers??=[]).push(this);for(const event of ['connectionstatechange','iceconnectionstatechange','icegatheringstatechange','signalingstatechange'])this.addEventListener(event,()=>console.log(event,this.connectionState,this.iceConnectionState,this.iceGatheringState,this.signalingState));this.addEventListener('icecandidate',e=>console.log('candidate',!!e.candidate));}};});
  }
  await a.goto('http://127.0.0.1:38871/?role=admin');await b.goto('http://127.0.0.1:38871/?role=buyer');
  for(const page of [a,b])await page.evaluate(()=>{const create=AudioContext.prototype.createOscillator;AudioContext.prototype.createOscillator=function(){const osc=create.call(this);const start=osc.start.bind(osc);osc.start=(...args)=>{(window.ringFrequencies??=[]).push(osc.frequency.value);return start(...args);};return osc;};});
@@ -56,6 +60,49 @@ try{
   await page.locator('[data-human-audio-check]').getByText(/Mic:/).waitFor({timeout:5000});
  }
 
+ for(const page of [a,b]){
+  const call=page.locator('.ss-human-call');
+  assert(await call.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await call.locator('[data-human-speaker]').click();await call.getByText('Loudspeaker selected.',{exact:true}).waitFor();
+  assert.equal(await call.locator('[data-human-speaker]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>window.testOutputSinks.at(-1)),'speaker');
+  await call.locator('[data-human-earpiece]').click();await call.getByText('Earpiece selected.',{exact:true}).waitFor();
+  assert.equal(await call.locator('[data-human-earpiece]').getAttribute('aria-pressed'),'true');
+  assert.equal(await call.locator('[data-human-speaker]').getAttribute('aria-pressed'),'false');
+  assert.equal(await page.evaluate(()=>window.testOutputSinks.at(-1)),'earpiece');
+  await page.evaluate(()=>window.failRoute=true);
+  await call.locator('[data-human-speaker]').click();await call.getByText(/Audio output could not be changed/).waitFor();
+  assert.equal(await call.locator('[data-human-earpiece]').getAttribute('aria-pressed'),'true');
+  await page.evaluate(()=>window.failRoute=false);
+  // Headset output vanishes while selected: do not pretend default was restored.
+  await call.locator('[data-route-select]').selectOption('bluetooth');
+  await call.locator('[data-route-apply]').click();
+  await call.getByText('Audio output selected: Bluetooth headset.',{exact:true}).waitFor();
+  await call.locator('[data-route-close]').click();
+  await page.evaluate(()=>{window.testHeadsetRemoved=true;navigator.mediaDevices.dispatchEvent(new Event('devicechange'));});
+  await call.getByText(/Audio: Selected device unavailable/).waitFor();
+  await call.getByText(/Selected audio device disconnected or unavailable/).waitFor();
+  assert.equal(await page.evaluate(()=>window.testOutputSinks.at(-1)),'bluetooth');
+  await page.evaluate(()=>window.failRoute=true);
+  await call.locator('[data-route-default]').click();await call.getByText(/Audio output could not be changed/).waitFor();
+  assert.equal(await call.locator('[data-route-current]').textContent(),'Audio: Selected device unavailable');
+  // Enumeration denial cannot falsely claim default, either.
+  await page.evaluate(()=>{window.failRoute=false;window.testEnumError=true;navigator.mediaDevices.dispatchEvent(new Event('devicechange'));});
+  await call.getByText(/Audio: Selected device unverified/).waitFor();
+  await call.locator('[data-route-default]').click();
+  await call.getByText(/Using the system default output/).waitFor();
+  assert.equal(await page.evaluate(()=>window.testOutputSinks.at(-1)),'');
+  await page.evaluate(()=>{window.testEnumError=false;window.testHeadsetRemoved=false;navigator.mediaDevices.dispatchEvent(new Event('devicechange'));});
+  await call.locator('[data-route-default]').click();await call.getByText(/Using the system default output/).waitFor();
+  assert.equal(await call.locator('[data-human-earpiece]').getAttribute('aria-pressed'),'false');
+  await page.evaluate(()=>window.testNoSeparateRoutes=true);
+  await call.locator('[data-human-earpiece]').click();await call.getByText(/Earpiece is not separately identifiable/).waitFor();
+  assert.equal(await call.locator('[data-human-earpiece]').getAttribute('aria-pressed'),'false');
+  await call.locator('[data-route-close]').click();
+  await page.evaluate(()=>window.testNoSeparateRoutes=false);
+  if(process.env.CALL_UI_PREVIEW)await page.screenshot({path:process.env.CALL_UI_PREVIEW+'/'+(page===a?'admin':'customer')+'.png'});
+ }
+ console.log('PASS both human call UI paths: verified sink speaker/earpiece/default, rejection and unavailable-route fallback');
  await b.locator('[data-human-mute]').click();assert.equal(await b.locator('[data-human-mute]').getAttribute('aria-pressed'),'true');
  await b.locator('[data-human-end]').click();assert.equal(await b.locator('.ss-remote-audio').count(),0);await a.getByText('Call ended.',{exact:true}).waitFor({timeout:5000});await a.locator('[data-human-end]').click();
  const thread=(await db.query('select thread_id from commerce_lab.human_voice_calls limit 1')).rows[0].thread_id;

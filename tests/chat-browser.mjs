@@ -48,7 +48,7 @@ async function context(viewport){
   const sink=new WeakMap();
   Object.defineProperty(AudioContext.prototype,'sinkId',{configurable:true,get(){return sink.get(this)||'';}});
   AudioContext.prototype.setSinkId=async function(id){sink.set(this,id);(window.testAudioSinks??=[]).push(id);};
-  navigator.mediaDevices.enumerateDevices=async()=>window.testSpeakerRoutes?[{kind:'audiooutput',deviceId:'default',label:'Default'},{kind:'audiooutput',deviceId:'real-speaker',label:'Built-in speaker'},{kind:'audiooutput',deviceId:'headset',label:'Bluetooth headset'}]:[{kind:'audiooutput',deviceId:'default',label:'Default - speaker'}];
+  navigator.mediaDevices.enumerateDevices=async()=>window.testSpeakerRoutes?[{kind:'audiooutput',deviceId:'default',label:'Default'},{kind:'audiooutput',deviceId:'real-speaker',label:'Built-in speaker'},{kind:'audiooutput',deviceId:'headset',label:'Bluetooth headset'},{kind:'audiooutput',deviceId:'earpiece',label:'Built-in earpiece'}]:[{kind:'audiooutput',deviceId:'default',label:'Default - speaker'}];
  });
 
  await ctx.routeWebSocket('wss://generativelanguage.googleapis.com/**',ws=>{
@@ -124,7 +124,7 @@ try{
  await buyerDemo.locator('[data-voice-speaker]').click();
  await buyerDemo.getByText(/Your phone\/browser controls its speaker/).waitFor();
  assert.equal(await buyerDemo.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'false');
- await buyerDemo.locator('[data-output-dismiss]').click();
+ await buyerDemo.locator('[data-route-close]').click();
 
  await buyerDemo.locator('[data-voice-end]').click();
  await buyerDemo.locator('[data-voice-close]').click();await buyerDemo.waitFor({state:'hidden'});
@@ -151,10 +151,13 @@ try{
  await dialog.locator('[data-voice-speaker]').click();await dialog.getByText('Loudspeaker selected.',{exact:true}).waitFor();
  assert.equal(await dialog.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'true');
  assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'real-speaker');
- await dialog.locator('[data-voice-speaker]').click();await dialog.getByText('Using the system default output.',{exact:true}).waitFor();
+ await dialog.locator('[data-voice-earpiece]').click();await dialog.getByText('Earpiece selected.',{exact:true}).waitFor();
+ assert.equal(await dialog.locator('[data-voice-earpiece]').getAttribute('aria-pressed'),'true');
+ assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'earpiece');
+ await dialog.locator('[data-route-default]').click();await dialog.getByText(/Using the system default output/).waitFor();
  assert.equal(await dialog.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'false');
  assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'');
- await dialog.locator('[data-output-dismiss]').click();
+ await dialog.locator('[data-route-close]').click();
  console.log('PASS browser speaker route and return to default, plus unsupported mobile fallback');
 
  if(process.env.VOICE_UI_PREVIEW)await admin.screenshot({path:process.env.VOICE_UI_PREVIEW+'/voice-active.png'});

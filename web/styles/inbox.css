@@ -138,3 +138,10 @@ html:has(.voice-demo-dialog[open]){overflow:hidden;overscroll-behavior:none}
 .chat-call-record small,.chat-call-record time{display:block;font-size:11px;color:#667b6e;line-height:1.4}
 .chat-call-record time{margin-top:3px}
 .chat-call-symbol svg{width:20px;height:20px;display:block}
+/* Four distinct call controls, without pretending default means earpiece. */
+.voice-phone-live{gap:clamp(4px,2vw,12px);justify-content:center}
+.voice-control{min-width:0;flex:0 1 66px}
+.voice-round{width:60px;height:60px}
+.voice-control-label{top:68px;font-size:11px}
+.voice-phone .ss-output-panel{margin:0 0 10px}
+@media(max-width:360px){.voice-phone{padding-left:14px;padding-right:14px}.voice-round{width:54px;height:54px}.voice-control-label{top:61px;font-size:10px}.voice-phone-live{gap:5px}}

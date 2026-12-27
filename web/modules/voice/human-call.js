@@ -1,6 +1,6 @@
 // Shared browser-to-browser calling UI. Private RPC signaling; WebRTC carries audio directly.
 // No recording; when no TURN relay is configured some NAT/firewall pairs cannot connect.
-import {outputChoices,speakerCandidate,actualSink,routeAudio} from './audio-output.js';
+import {attachAudioRouter,routePanelMarkup,outputIcons} from './audio-output.js';
 const ID=()=>crypto.randomUUID(), ms=v=>Date.parse(v);
 const label=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 const PHONE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 9 7 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg>';
@@ -40,43 +40,33 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  function closeView(){if(view?.open)view.close();}
  function show(title,subtitle){
   if(!view){
-   view=document.createElement('dialog');view.className='ss-human-call';
-   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। ১০ সেকেন্ডে মানুষ কল না ধরলে পরীক্ষামূলক AI কল চালু করতে চাই। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><label><input type="checkbox" data-ai-context-consent disabled> ঐচ্ছিক: একই আলোচনার সর্বোচ্চ ৩টি পাবলিক পণ্যের নম্বর ও একটি সাধারণ বিষয় AI মনে রাখবে (৩০ দিন), এবং পরের লেখা/ভয়েস আলোচনায় কাজে লাগাবে। Google-এ শুধু এই সীমিত প্রসঙ্গ যাবে, পূর্ণ চ্যাট নয়।</label><button type="button" data-ai-forget>মনে রাখা প্রসঙ্গ মুছে দিন</button><small data-ai-context-status role="status"></small></div><div class="ss-call-controls"><button data-human-accept hidden>Accept</button><button data-human-start hidden>Call</button><button data-human-mute hidden aria-pressed="false">Mute</button><button data-human-speaker hidden aria-pressed="false">Speaker</button><button class="ss-call-end" data-human-end>End call</button></div><button type="button" data-human-audio-enable hidden>Enable call sound</button><p data-human-audio-check role="status" hidden></p><p data-human-output role="status" hidden></p><small>Internet call · no recording</small></section>';
+   view=document.createElement('dialog');view.className='ss-human-call';view.setAttribute('aria-labelledby','ss-human-call-title');
+   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 id="ss-human-call-title" data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। ১০ সেকেন্ডে মানুষ কল না ধরলে পরীক্ষামূলক AI কল চালু করতে চাই। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><label><input type="checkbox" data-ai-context-consent disabled> ঐচ্ছিক: একই আলোচনার সর্বোচ্চ ৩টি পাবলিক পণ্যের নম্বর ও একটি সাধারণ বিষয় AI মনে রাখবে (৩০ দিন), এবং পরের লেখা/ভয়েস আলোচনায় কাজে লাগাবে। Google-এ শুধু এই সীমিত প্রসঙ্গ যাবে, পূর্ণ চ্যাট নয়।</label><button type="button" data-ai-forget>মনে রাখা প্রসঙ্গ মুছে দিন</button><small data-ai-context-status role="status"></small></div><div class="ss-call-controls"><button class="ss-call-action ss-call-accept" data-human-accept hidden>'+PHONE+'<span>Accept</span></button><button class="ss-call-action ss-call-accept" data-human-start hidden>'+PHONE+'<span>Call</span></button><button class="ss-call-action" data-human-mute hidden aria-pressed="false"><span data-human-mute-icon>'+outputIcons.mic+'</span><span data-human-mute-label>Mute</span></button><button class="ss-call-action" data-human-earpiece hidden aria-pressed="false">'+outputIcons.earpiece+'<span>Earpiece</span></button><button class="ss-call-action" data-human-speaker hidden aria-pressed="false">'+outputIcons.speaker+'<span>Loudspeaker</span></button><button class="ss-call-action ss-call-end" data-human-end>'+outputIcons.end+'<span data-human-end-label>End call</span></button></div><p class="ss-route-current" data-route-current hidden></p>'+routePanelMarkup()+'<button type="button" data-human-audio-enable hidden>Enable call sound</button><p data-human-audio-check role="status" hidden></p><small>Internet call · no recording</small></section>';
    document.body.append(view);
    el('[data-human-accept]').onclick=()=>void accept();
    el('[data-human-start]').onclick=()=>void create();
    el('[data-ai-consent]').onchange=()=>{const box=el('[data-ai-context-consent]');box.disabled=!el('[data-ai-consent]').checked;if(box.disabled)box.checked=false;};
    el('[data-ai-forget]').onclick=async()=>{const b=el('[data-ai-forget]');b.disabled=true;try{await rpc('market_shared_forget',{});el('[data-ai-context-consent]').checked=false;el('[data-ai-context-status]').textContent='মনে রাখা প্রসঙ্গ মুছে গেছে। আগের চ্যাট অক্ষত।';}catch{el('[data-ai-context-status]').textContent='মুছতে পারিনি, আবার চেষ্টা করুন।';}finally{b.disabled=false;}};
    el('[data-human-end]').onclick=()=>void cancel();
-   el('[data-human-mute]').onclick=()=>{const v=active;if(!v?.stream)return;v.muted=!v.muted;for(const t of v.stream.getAudioTracks())t.enabled=!v.muted;el('[data-human-mute]').setAttribute('aria-pressed',String(v.muted));el('[data-human-mute]').textContent=v.muted?'Unmute':'Mute';};
-   el('[data-human-speaker]').onclick=()=>void speaker();
+   el('[data-human-mute]').onclick=()=>{const v=active;if(!v?.stream)return;v.muted=!v.muted;for(const t of v.stream.getAudioTracks())t.enabled=!v.muted;el('[data-human-mute]').setAttribute('aria-pressed',String(v.muted));el('[data-human-mute-label]').textContent=v.muted?'Unmute':'Mute';el('[data-human-mute-icon]').innerHTML=v.muted?outputIcons.mute:outputIcons.mic;};
    el('[data-human-audio-enable]').onclick=()=>{const v=active;if(v){unlock();void playRemote(v,true);}};
    view.addEventListener('cancel',e=>{e.preventDefault();void cancel();});
   }
   el('[data-human-title]').textContent=title;el('[data-human-subtitle]').textContent=subtitle;
   el('[data-human-clock]').textContent='00:00';status('');
-  el('[data-human-output]').hidden=true;el('[data-human-audio-check]').hidden=true;el('[data-human-audio-enable]').hidden=true;el('[data-human-speaker]').setAttribute('aria-pressed','false');el('[data-human-mute]').setAttribute('aria-pressed','false');el('[data-human-mute]').textContent='Mute';
+  el('[data-route-panel]').hidden=true;el('[data-human-audio-check]').hidden=true;el('[data-human-audio-enable]').hidden=true;el('[data-human-speaker]').setAttribute('aria-pressed','false');el('[data-human-mute]').setAttribute('aria-pressed','false');el('[data-human-mute-label]').textContent='Mute';el('[data-human-mute-icon]').innerHTML=outputIcons.mic;el('[data-human-earpiece]').setAttribute('aria-pressed','false');
   if(!view.open)view.showModal();
  }
  function controls({start=false,accept=false,live=false,consent=false,end='End call'}={}){
-  el('[data-human-start]').hidden=!start;el('[data-human-accept]').hidden=!accept;el('[data-human-mute]').hidden=!live;el('[data-human-speaker]').hidden=!live;el('[data-human-consent]').hidden=!consent;el('[data-human-end]').textContent=end;
+  el('[data-human-start]').hidden=!start;el('[data-human-accept]').hidden=!accept;el('[data-human-mute]').hidden=!live;el('[data-human-speaker]').hidden=!live;el('[data-human-earpiece]').hidden=!live;el('[data-human-speaker]').disabled=!active?.remoteAudio;el('[data-human-earpiece]').disabled=!active?.remoteAudio;view.dataset.phase=live?'active':(accept?'incoming':start?'ready':end==='Close'?'ended':'connecting');el('[data-human-consent]').hidden=!consent;el('[data-human-end-label]').textContent=end;
  }
- async function speaker(){
-  const v=active;if(!v?.remoteAudio)return;
-  const output=el('[data-human-output]');output.hidden=false;
-  try{
-   const choices=outputChoices(await navigator.mediaDevices.enumerateDevices());const target=speakerCandidate(choices);
-   if(!target||!v.remoteAudio?.setSinkId)throw Error();
-   const on=el('[data-human-speaker]').getAttribute('aria-pressed')==='true';
-   if(!on)v.oldSink=actualSink(v.remoteAudio);
-   await routeAudio(v.remoteAudio,on?v.oldSink||'':target.id);
-   if(!same(v))return;
-   el('[data-human-speaker]').setAttribute('aria-pressed',String(!on));output.textContent=on?'Using the original audio output.':'Loudspeaker selected.';
-  }catch{output.textContent='Your browser controls speaker and earpiece. Use system audio or Bluetooth settings to switch.';}
+ function ensureAudioRoutes(v){
+  if(!same(v)||!v.connected||!v.remoteAudio||v.outputRouter)return;
+  v.outputRouter=attachAudioRouter({root:view,sink:()=>v.remoteAudio,buttons:{speaker:el('[data-human-speaker]'),earpiece:el('[data-human-earpiece]')},active:()=>same(v)&&!!v.connected});
  }
  function cleanup(v,retain=false){
   silence();
-  if(v){clearTimeout(v.connectTimeout);clearTimeout(v.disconnectTimeout);if(v.pc){v.pc.onconnectionstatechange=null;v.pc.ontrack=null;v.pc.close();}clearInterval(v.audioStatsTimer);if(v.remoteAudio){try{v.remoteAudio.pause();v.remoteAudio.srcObject=null;v.remoteAudio.remove();}catch{}}
+  if(v){v.outputRouter?.close();clearTimeout(v.connectTimeout);clearTimeout(v.disconnectTimeout);if(v.pc){v.pc.onconnectionstatechange=null;v.pc.ontrack=null;v.pc.close();}clearInterval(v.audioStatsTimer);if(v.remoteAudio){try{v.remoteAudio.pause();v.remoteAudio.srcObject=null;v.remoteAudio.remove();}catch{}}
    if(!retain){for(const t of v.stream?.getTracks()||[])t.stop();}
   }
  }
@@ -174,7 +164,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
   pc.ontrack=e=>{
    if(!same(v)||e.track.kind!=='audio')return;
    if(!v.remoteAudio){const audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.muted=false;audio.volume=1;audio.setAttribute('playsinline','');audio.setAttribute('aria-hidden','true');audio.className='ss-remote-audio';document.body.append(audio);v.remoteAudio=audio;}
-   v.remoteAudio.srcObject=new MediaStream([e.track]);
+   v.remoteAudio.srcObject=new MediaStream([e.track]);ensureAudioRoutes(v);
    e.track.addEventListener('unmute',()=>{if(same(v)&&v.remoteAudio?.paused)void playRemote(v);});
    void playRemote(v);
   };
@@ -182,7 +172,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
    if(!same(v))return;
    if(pc.connectionState==='connected')clearTimeout(v.disconnectTimeout);
    if(pc.connectionState==='disconnected'){clearTimeout(v.disconnectTimeout);v.disconnectTimeout=setTimeout(()=>{if(same(v)&&pc.connectionState==='disconnected')void end(v,'disconnect','Connection lost.');},5000);}
-   if(pc.connectionState==='connected'&&!v.connected){v.connected=Date.now();clearTimeout(v.connectTimeout);controls({live:true});status('Connected · Human call');void action(v,'connected').catch(()=>{});if(v.remoteAudio?.paused)void playRemote(v);v.audioStatsTimer=setInterval(()=>void checkAudio(v),1000);void checkAudio(v);}
+   if(pc.connectionState==='connected'&&!v.connected){v.connected=Date.now();clearTimeout(v.connectTimeout);controls({live:true});ensureAudioRoutes(v);status('Connected · Human call');void action(v,'connected').catch(()=>{});if(v.remoteAudio?.paused)void playRemote(v);v.audioStatsTimer=setInterval(()=>void checkAudio(v),1000);void checkAudio(v);}
    if(pc.connectionState==='failed'||pc.connectionState==='closed')void end(v,'disconnect','Call disconnected.');
   };
   if(v.caller){await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(same(v))await action(v,'offer',pc.localDescription.toJSON());}
