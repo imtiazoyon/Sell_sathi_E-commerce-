@@ -36,3 +36,14 @@ assert(readProviderMessage({toolCall:{functionCalls:[{id:'x',name:'delete_order'
 assert(readProviderMessage({toolCall:{functionCalls:[{id:'x',name:'end_demo_call',args:{other:'anything'}}]}}).unsupportedTool);
 assert(readProviderMessage({toolCall:{functionCalls:[{id:'x',name:'end_demo_call'},{id:'y',name:'end_demo_call'}]}}).unsupportedTool);
 console.log('PASS only the exact current-call hangup function is accepted.');
+
+const lookup=(id,args)=>({id,name:'find_market_products',args});
+const a=lookup('a',{query:'phone',mode:'suggest',maxPrice:20000}),b=lookup('b',{query:'42',mode:'search'});
+const message=(...calls)=>({toolCall:{functionCalls:calls}});
+assert(readProviderMessage(message(a),false,false,true).sharedRequest);
+assert(readProviderMessage(message(a),false,false,false).unsupportedTool);
+assert.equal(readProviderMessage(message(a,b),false,false,true).catalogRequests.length,2);
+assert(readProviderMessage(message(a,a),false,false,true).unsupportedTool);
+assert(readProviderMessage(message(lookup('bad',{query:'phone',mode:'suggest',maxPrice:-5})),false,false,true).unsupportedTool);
+assert(readProviderMessage(message(a,{id:'z',name:'remember_public_context',args:{productIds:[42],topic:'product'}}),false,false,true).unsupportedTool);
+console.log('PASS catalog-only and bounded comparison lookup batches, optional memory separate.');

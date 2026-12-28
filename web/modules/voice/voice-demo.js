@@ -113,37 +113,41 @@ function endByAI(c,request){
  c.endDeadline=setTimeout(()=>{if(call===c)finish('AI ended the call.');},6500);
  send(c,{toolResponse:{functionResponses:[{id:request.id,name:request.name,response:{result:'Call is ending. Say a short goodbye now, then stop.'}}]}});
 }
-async function sharedTool(c,request){
- if(!validSession(c)||!c.shared||c.toolBusy||c.ending||!c.ready){if(call===c)finish('Unsupported voice context action.');return;}
+async function sharedTool(c,requests){
+ if(!validSession(c)||(!c.shared&&!c.catalog)||c.toolBusy||c.ending||!c.ready){if(call===c)finish('Unsupported voice context action.');return;}
  c.toolBusy=true;
  try{
-  const search=request.name==='search_public_catalog';
   const access=await currentAccess();if(!validSession(c))return;
-  const response=await fetch(CONTEXT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({routeId:c.routed.id,deviceId:c.routed.device,action:search?'search':'remember',...request.args}),signal:AbortSignal.any([c.abort.signal,AbortSignal.timeout(8000)])});
-  const data=await response.json().catch(()=>null);
-  if(!validSession(c))return;
-  // Only structured tool output is returned to Gemini; never forward server error strings.
-  const result=response.ok?(search?{products:Array.isArray(data?.products)?data.products:[]}:{saved:!!data?.saved}):{error:'Public context unavailable; ask a clarifying question or suggest text Inbox.'};
-  send(c,{toolResponse:{functionResponses:[{id:request.id,name:request.name,response:{result}}]}});
- }catch{if(validSession(c))send(c,{toolResponse:{functionResponses:[{id:request.id,name:request.name,response:{result:{error:'Public context unavailable.'}}}]}});}
+  const functions=await Promise.all(requests.map(async request=>{
+   let result;
+   try{
+    const catalog=request.name==='find_market_products',search=catalog||request.name==='search_public_catalog';
+    const response=await fetch(CONTEXT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({routeId:c.routed.id,deviceId:c.routed.device,action:catalog?'catalog':search?'search':'remember',...request.args}),signal:AbortSignal.any([c.abort.signal,AbortSignal.timeout(8000)])});
+    const data=await response.json().catch(()=>null);
+    result=response.ok?(search?{products:Array.isArray(data?.products)?data.products:[]}:{saved:!!data?.saved}):{error:'Cannot verify public catalog now; clarify or offer text Inbox. Never invent product facts.'};
+   }catch{result={error:'Cannot verify public catalog now. Never invent product facts.'};}
+   return {id:request.id,name:request.name,response:{result}};
+  }));
+  if(validSession(c))send(c,{toolResponse:{functionResponses:functions}});
+ }catch{if(validSession(c))send(c,{toolResponse:{functionResponses:requests.map(request=>({id:request.id,name:request.name,response:{result:{error:'Public catalog unavailable.'}}}))}});}
  finally{c.toolBusy=false;}
 }
 async function incoming(c,event){
  if(!validSession(c))return;
  try{
   const raw=typeof event.data==='string'?event.data:new TextDecoder().decode(event.data);
-  const m=readProviderMessage(JSON.parse(raw),!!c.shared,!!c.idleEnabled);if(!validSession(c))return;
+  const m=readProviderMessage(JSON.parse(raw),!!c.shared,!!c.idleEnabled,!!c.catalog);if(!validSession(c))return;
   if(m.error||m.goAway){finish('Voice provider ended the demo. Please try later.');return;}
   if(m.ready&&!c.ready){c.ready=true;c.connectedAt=Date.now();if(c.idleEnabled)c.idle.ready(performance.now());
    if(c.callId&&c.access)c.logStart=recordCallStart(c.callId,c.access).then(()=>true,()=>false);clearTimeout(c.connectTimer);status('Connected · speak in Bangla');paint();}
   if(m.interrupted){stopPlayback(c);c.idle.interrupted(performance.now());}
-  if(m.audio.length||m.sharedRequest)c.idle.provider(performance.now());
+  if(m.audio.length||m.sharedRequest||m.catalogRequests)c.idle.provider(performance.now());
   for(const chunk of m.audio){if(!validSession(c))break;playback(c,chunk);}
   if(!validSession(c))return;
   if(m.unsupportedTool){finish('Unsupported voice action. Call ended safely.');return;}
   if(m.endRequest){endByAI(c,m.endRequest);return;}
   if(m.waitRequest){if(c.ending||!c.ready)return;const granted=c.idle.hold(performance.now());send(c,{toolResponse:{functionResponses:[{id:m.waitRequest.id,name:m.waitRequest.name,response:{result:granted?'Brief 30-second hold granted. Wait for caller.':'Hold not available without a fresh caller request.'}}]}});return;}
-  if(m.sharedRequest){await sharedTool(c,m.sharedRequest);return;}
+  if(m.sharedRequest||m.catalogRequests){await sharedTool(c,m.catalogRequests||[m.sharedRequest]);return;}
   if(m.turnComplete)c.idle.turnComplete(performance.now());
   if(c.ending&&m.turnComplete){c.endTurnComplete=true;scheduleEndDrain(c);}
  }catch{finish('Voice connection returned an invalid message.');}
@@ -152,7 +156,7 @@ async function start(routed=null){
  if(call||!dialog?.open||!$('[data-voice-consent]').checked||!['buyer','admin'].includes(state.role)||!session||session.recovery)return;
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext||!window.AudioWorkletNode||!window.WebSocket){status('এই browser-এ microphone call সমর্থিত নয়। Chrome ব্যবহার করো।');return;}
  const c={account:state.data.email,abort:new AbortController(),stream:null,context:null,socket:null,source:null,node:null,sources:new Set(),next:0,muted:false,ready:false,expiresAt:Date.now()+MAX_CALL_MS};
- call=c;c.routed=routed;c.idle=createIdleGuard();c.idleEnabled=false;c.shared=!!routed?.shared&&state.role==='buyer';c.toolBusy=false;dialog.dataset.ended='false';paint();status('Requesting microphone permission…');$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
+ call=c;c.routed=routed;c.idle=createIdleGuard();c.idleEnabled=false;c.shared=!!routed?.shared&&state.role==='buyer';c.catalog=false;c.toolBusy=false;dialog.dataset.ended='false';paint();status('Requesting microphone permission…');$('[data-voice-time]').textContent='00:00';$('[data-voice-remaining]').textContent='05:00 remaining';
  try{
   c.context=routed?.context||new AudioContext();
   await c.context.resume();
@@ -170,12 +174,13 @@ async function start(routed=null){
   status('Connecting to Gemini demo…');
   const access=await currentAccess();if(!validSession(c))return;c.access=access;
   const timer=setTimeout(()=>c.abort.abort(),12_000);
-  let response;try{response=await fetch(MINT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({idlePolicy:IDLE_POLICY,consent:c.shared?'public-context-audio-google-v1':'sample-audio-google-v1',...(routed?{routeId:routed.id,deviceId:routed.device}:{})}),signal:c.abort.signal});}finally{clearTimeout(timer);}
+  let response;try{response=await fetch(MINT,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({idlePolicy:IDLE_POLICY,consent:c.shared?'public-context-audio-google-v1':'sample-audio-google-v1',...(routed?{routeId:routed.id,deviceId:routed.device,catalogPolicy:'catalog-v2'}:{})}),signal:c.abort.signal});}finally{clearTimeout(timer);}
   const data=await response.json().catch(()=>null);
   if(!validSession(c))return;
   if(!response.ok){finish(response.status===403?'Sign in with a verified account to use the demo.':response.status===429?'Free demo quota reached. Try later.':'Voice demo is not configured or unavailable.');return;}
   if(data?.setup?.model!==MODEL||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now()||data.expiresAt>Date.now()+MAX_CALL_MS+1000||!Number.isFinite(data.newSessionExpiresAt)||data.newSessionExpiresAt<=Date.now()){finish('Voice session expired or invalid.');return;}
   c.idleEnabled=Array.isArray(data.setup?.tools)&&data.setup.tools.some(t=>Array.isArray(t.functionDeclarations)&&t.functionDeclarations.some(f=>f?.name==='wait_demo_call'));
+  c.catalog=!!routed&&Array.isArray(data.setup?.tools)&&data.setup.tools.some(t=>Array.isArray(t.functionDeclarations)&&t.functionDeclarations.some(f=>f?.name==='find_market_products'));
   c.expiresAt=data.expiresAt;c.callId=validCallId(data.callId)?data.callId:null;
   c.socket=new WebSocket(voiceSocketURL(data.token));c.socket.binaryType='arraybuffer';
   c.socket.onopen=()=>{if(validSession(c)){try{send(c,{setup:data.setup});}catch{finish('Could not configure voice session.');}}};
