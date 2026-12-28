@@ -145,3 +145,13 @@ html:has(.voice-demo-dialog[open]){overflow:hidden;overscroll-behavior:none}
 .voice-control-label{top:68px;font-size:11px}
 .voice-phone .ss-output-panel{margin:0 0 10px}
 @media(max-width:360px){.voice-phone{padding-left:14px;padding-right:14px}.voice-round{width:54px;height:54px}.voice-control-label{top:61px;font-size:10px}.voice-phone-live{gap:5px}}
+
+/* Simplified web AI call: one timer, two actions, device-default playback. */
+.voice-phone-live{gap:clamp(30px,12vw,60px);min-height:120px;padding:18px 0 8px}
+.voice-control{flex:0 0 84px}
+.voice-round{width:68px;height:68px}
+.voice-control-label{top:76px;font-size:12px}
+.voice-phone .ss-call-default{text-align:center;margin:0}
+.voice-phone-status{margin-top:14px}
+.voice-phone-toolbar .voice-close-ended{width:auto;border-radius:22px;padding:0 16px;font-size:14px}
+@media(max-height:675px){.voice-phone-live{min-height:96px;padding:8px 0}}

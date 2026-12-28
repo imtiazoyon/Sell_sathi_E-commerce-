@@ -101,11 +101,12 @@ async function refreshChat(force=false){
    if(!active()||chat.version!==version||requested!==chat.selected)return;
    if(!chat.selected&&result.thread_id)chat.selected=result.thread_id;
    merge(result.messages);if(!chat.loadedOlder)chat.hasMore=!!result.has_more;
+   // Render saved text immediately; unrelated call summaries must not delay it.
+   paint();
    // Separate call metadata is not text, never enters AI history or human-priority logic.
    try{
-    const thread=chat.selected??null,records=await rpc('market_voice_call_records',{p_thread:thread},true);
-    if(!active()||chat.version!==version||thread!==chat.selected)return;
-    const human=await rpc('market_human_call_history',{p_thread:thread},true).catch(()=>[]);
+    const thread=chat.selected??null;
+    const [records,human]=await Promise.all([rpc('market_voice_call_records',{p_thread:thread},true),rpc('market_human_call_history',{p_thread:thread},true).catch(()=>[])]);
     if(!active()||chat.version!==version||thread!==chat.selected)return;
     chat.calls=[...(Array.isArray(records)?records:[]),...(Array.isArray(human)?human:[])].filter(x=>validCallId(x.id)&&Number.isFinite(Date.parse(x.sent_at))&&Object.hasOwn(outcomes,x.outcome));
    }catch{}
@@ -188,7 +189,8 @@ export function handleChatSubmit(f,d){
   else if(el)saveDraft();
   const picker=byId('chat-emojis');if(picker)picker.hidden=true;
   paint({forceBottom:true});
-  await refreshChat(true);
+  // Send the persisted message ID to AI immediately; do not wait on four
+  // unrelated inbox/history RPCs before starting the model.
   if(askAI){
    status('SalesSathi AI is preparing a reply…');
    try{
@@ -200,7 +202,7 @@ export function handleChatSubmit(f,d){
     else if(answer?.reason==='human-priority')toast('Human support has priority. AI will reply if no human responds in 2 minutes.');
     await refreshChat(true);
    }catch(e){if(active()&&chat.version===version){toast('AI unavailable. Your message is still in the Inbox.');await refreshChat(true);}}
-  }
+  }else await refreshChat(true);
  });
  return true;
 }

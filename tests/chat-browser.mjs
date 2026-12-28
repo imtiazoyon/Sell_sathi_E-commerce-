@@ -121,11 +121,9 @@ try{
  const buyerDemo=buyer.locator('.voice-demo-dialog');await buyerDemo.waitFor({timeout:20000});
  
  await buyerDemo.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
- await buyerDemo.locator('[data-voice-speaker]').click();
- await buyerDemo.getByText(/Your phone\/browser controls its speaker/).waitFor();
- assert.equal(await buyerDemo.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'false');
- await buyerDemo.locator('[data-route-close]').click();
-
+ assert.equal(await buyerDemo.locator('[data-voice-speaker],[data-voice-earpiece],[data-route-panel]').count(),0);
+ assert(await buyerDemo.locator('[data-voice-default]').isVisible());
+ assert.equal(await buyer.evaluate(()=>window.testAudioSinks?.length||0),0);
  await buyerDemo.locator('[data-voice-end]').click();
  await buyerDemo.locator('[data-voice-close]').click();await buyerDemo.waitFor({state:'hidden'});
  await buyer.locator('.chat-line.outgoing .chat-call-record').filter({hasText:'SalesSathi AI Call'}).waitFor({timeout:15000});
@@ -148,18 +146,10 @@ try{
  await dialog.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
  for(let i=0;i<35&&voiceAudio===0;i++)await admin.waitForTimeout(100);
  assert(voiceAudio>0,'PCM streamed from fake microphone');
- await dialog.locator('[data-voice-speaker]').click();await dialog.getByText('Loudspeaker selected.',{exact:true}).waitFor();
- assert.equal(await dialog.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'true');
- assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'real-speaker');
- await dialog.locator('[data-voice-earpiece]').click();await dialog.getByText('Earpiece selected.',{exact:true}).waitFor();
- assert.equal(await dialog.locator('[data-voice-earpiece]').getAttribute('aria-pressed'),'true');
- assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'earpiece');
- await dialog.locator('[data-route-default]').click();await dialog.getByText(/Using the system default output/).waitFor();
- assert.equal(await dialog.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'false');
- assert.equal(await admin.evaluate(()=>window.testAudioSinks.at(-1)),'');
- await dialog.locator('[data-route-close]').click();
- console.log('PASS browser speaker route and return to default, plus unsupported mobile fallback');
-
+ assert.equal(await dialog.locator('[data-voice-speaker],[data-voice-earpiece],[data-route-panel]').count(),0);
+ assert(await dialog.locator('[data-voice-default]').isVisible());
+ assert.equal(await admin.evaluate(()=>window.testAudioSinks?.length||0),0);
+ console.log('PASS web uses device-default output without selector');
  if(process.env.VOICE_UI_PREVIEW)await admin.screenshot({path:process.env.VOICE_UI_PREVIEW+'/voice-active.png'});
  await dialog.locator('[data-voice-mute]').click();assert.equal(await dialog.locator('[data-mute-label]').innerText(),'Unmute mic');await admin.waitForTimeout(150);assert(voiceEnd>0);
  const mutedAt=voiceAudio;await admin.waitForTimeout(250);assert.equal(voiceAudio,mutedAt);

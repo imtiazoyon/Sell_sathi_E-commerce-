@@ -137,7 +137,9 @@ try{
  voiceMode='catalog';await buyer.locator('[data-ai-consent]').check();await buyer.locator('[data-human-start]').click();
  const plain=buyer.locator('.voice-demo-dialog');await plain.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:22000});
  for(let i=0;i<40&&!catalogDone;i++)await buyer.waitForTimeout(200);assert(catalogDone,'catalog tool completed without memory opt-in');
- assert.equal((await db.query('select count(*)::int n from commerce_lab.ai_shared_context')).rows[0].n,0);await plain.locator('[data-voice-end]').click();await plain.locator('[data-voice-close]').click();sharedSearch=false;
+ assert.equal(await plain.locator('[data-voice-speaker],[data-voice-earpiece],[data-route-panel]').count(),0);assert.equal(await plain.locator('[data-voice-live-controls] button:visible').count(),2);assert(await plain.locator('[data-voice-close]').isHidden());assert(await plain.locator('[data-voice-default]').isVisible());assert.equal(await buyer.evaluate(()=>window.testAudioSinks?.length||0),0);
+ if(process.env.CALL_UI_PREVIEW)await buyer.screenshot({path:process.env.CALL_UI_PREVIEW+'/ai.png'});
+ assert.equal((await db.query('select count(*)::int n from commerce_lab.ai_shared_context')).rows[0].n,0);await plain.locator('[data-voice-end]').click();assert(await plain.locator('[data-voice-precall]').isHidden());assert(await plain.locator('[data-voice-close]').isVisible());await plain.locator('[data-voice-close]').click();sharedSearch=false;
  await buyer.locator('[data-human-call]').click();voiceMode='shared';
  await buyer.locator('[data-ai-consent]').check();await buyer.locator('[data-ai-context-consent]').check();await buyer.locator('[data-human-start]').click();
  const buyerDemo=buyer.locator('.voice-demo-dialog');await buyerDemo.waitFor({timeout:20000});
