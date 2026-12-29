@@ -14,3 +14,6 @@ Original source files (application code, tests, dependency lockfiles, migration 
 The top README is curated; the archive README is preserved as historical documentation. Added .gitignore, release notes and source checksum manifest.
 Removed an internal source-storage identifier from docs/01-current-state.md; prior development QA logs are retained because historical source checks depend on them.
 No production deployment file, generated build output, APK, signing material, private customer data or privileged/provider credentials are included. Historical QA evidence may refer to superseded phase statuses; the current status above takes precedence.
+
+## Post-publication documentation clarification
+The Bangla one-test checklist was updated to reflect the already delivered ARM64 debug APK and matching local API/Metro setup; the historical Phase 12 license-gate evidence and all application code, tests, dependency lockfiles and SQL remain unchanged. No APK rebuild or new release is implied.

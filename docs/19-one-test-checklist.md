@@ -1,12 +1,12 @@
 # একবারে MarketPro Test — লোকাল পরীক্ষার চেকলিস্ট
-**এটি নতুন multi-vendor development candidate। পুরোনো SalesSathi live site/app বদলায়নি। কোনো আসল ক্রয়, টাকা, কুরিয়ার বা customer data ব্যবহার কোরো না।** Source/setup PC-তে চালাতে হবে; ZIP ফোনে install করা যায় না। Native Android-এর আসল Gradle build Android SDK Platform 37.0-এর license acceptance-এ আটকে গেছে; APK তৈরি হয়নি। এখন web test করা যাবে। APK-র জন্য Android Studio SDK Manager-এ official license review/accept এবং exact SDK install করে build চালাতে হবে।
+**এটি নতুন multi-vendor development candidate। পুরোনো SalesSathi live site/app বদলায়নি। কোনো আসল ক্রয়, টাকা, কুরিয়ার বা customer data ব্যবহার কোরো না।** Source/setup PC-তে চালাতে হবে; ZIP ফোনে install করা যায় না। MarketPro v0.0.2 ARM64 debug APK তৈরি ও সই যাচাই হয়েছে (Android 7+, ARM64-only)। পুরোনো SDK license বাধা মিটেছে; আগে পাঠানো APK পরীক্ষা করতে আবার build করতে হবে না। ফোনে APK install করো, কিন্তু চালাতে PC-তে matching source দিয়ে local API ও Metro এবং USB connection লাগবে। এটি standalone release নয়।
 
 ## ১. শুরু
-18-phase12-preview-runbook.md অনুসরণ করে PC-তে localhost preview চালাও। Windows হলে WSL2/Linux setup প্রয়োজন।
+[Local runbook](18-phase12-preview-runbook.md) অনুসরণ করে PC-তে localhost preview চালাও। Windows হলে WSL2/Linux setup প্রয়োজন। ফোনে native APK পরীক্ষা করলে `bash scripts/preview-local.sh --native`, পৃথক terminal-এ `bash scripts/start-mobile-local.sh` এবং অনুমোদিত USB ফোনে `adb reverse tcp:3003 tcp:3003` ও `adb reverse tcp:8081 tcp:8081` ব্যবহার করো। Native mode-এ customer web preview-এর 8081 port Metro-র জন্য খালি হয়; Seller ও Admin web চলবে। Web-only mode-এ নিচের তিনটি browser URL ব্যবহার করো।
 - Customer: http://127.0.0.1:8081
 - Seller: http://127.0.0.1:3001
 - Admin: http://127.0.0.1:3002
-চালু করলে temporary credentials.txt এর path দেখাবে। সেখানকার test password ব্যবহার করো; real Gmail, bank information বা password নয়। Payment simulation optional demo-payment mode; default OFF। Native debug হলে USB/ADB reverse, Metro ও local backend চালু রাখতে হবে; build না থাকলে web দিয়ে test।
+চালু করলে temporary credentials.txt এর path দেখাবে। সেখানকার test password ব্যবহার করো; real Gmail, bank information বা password নয়। Payment simulation optional demo-payment mode; default OFF। Native debug test-এর পুরো সময় USB/ADB reverse, Metro ও local backend চালু রাখো।
 
 ## ২. Customer
 - Guest: দুই seller-এর Synthetic preview product দেখো। Search/category, gallery, stock/variant, loading/error/retry।
