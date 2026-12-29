@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+for(const a of ['customer-mobile','seller-web','admin-web']) assert(JSON.parse(read('apps/'+a+'/package.json')).private);
+const native=read('apps/customer-mobile/src/ui.tsx'),home=read('apps/customer-mobile/app/(tabs)/index.tsx');
+assert(native.includes("from 'react-native'")&&native.includes('SafeAreaView')&&native.includes('Screen')&&native.includes('accessibilityLabel'));
+assert(!native.includes('WebView'));assert(native.includes('rows.push(items.slice(i,i+2))'));assert((home.includes('Illustrative')||home.includes('illustrative'))||(home.includes('Decorative marketplace artwork, not a product listing')&&home.includes('LiveGrid')&&home.includes('usePublic')));
+const pkg=JSON.parse(read('apps/customer-mobile/package.json'));assert.equal(pkg.main,'expo-router/entry');assert.equal(pkg.dependencies['react-native'],'0.88.2');
+const lock=read('pnpm-lock.yaml');assert(lock.includes('lockfileVersion'));assert(lock.includes('expo-router@58.1.2'));assert(lock.includes('next@16.5.3'));
+for(const a of ['seller','admin'])assert(read('apps/'+a+'-web/app/[section]/page.tsx').includes("sections('"+a+"')"));
+const web=read('packages/web-ui/index.tsx');assert(web.includes('aria-current')&&web.includes('Skip to main content')&&web.includes('disabled')&&web.includes('Prototype only'));
+const CSS=read('packages/web-ui/styles.css');assert(CSS.includes('prefers-reduced-motion')&&CSS.includes(':focus-visible')&&CSS.includes('@media(max-width:820px)'));
+console.log('PASS phase2 source constraints: native RN not WebView, shared token/two-column native design (fixture or actual scoped data), pinned packages, separate Next routes, accessibility and honest disabled states.');

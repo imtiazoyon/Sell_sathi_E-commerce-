@@ -1,0 +1,84 @@
+Expo Autolinking module resolution enabled
+Starting Metro Bundler
+
+| (node:5) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:5) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:5) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:5) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:5) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:5) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+Web Bundled 1686ms node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/entry.js (916 modules)
+
+› Assets (43):
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/AntDesign.3f78af31cca60105799838a1a7a59fbd.ttf (130KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Entypo.31b5ffea3daddc69dd01a1f3d6cf63c5.ttf (66KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/EvilIcons.140c53a7643ea949007aa9a282153849.ttf (13KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ca4b48e04dc1ce10bfbddb262c8b835f.ttf (56KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome.b06871f281fee6b241d60582ae9369b9.ttf (166KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Brands.3b89dd103490708d19a95adcae52210e.ttf (134KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Regular.1f77739ca9ff2188b539c36f30ffa2be.ttf (34KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Solid.605ed7926cf39a2ad5ec2d1f9d391d3d.ttf (203KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Brands.56c8d80832e37783f12c05db7c8849e2.ttf (209KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Regular.370dd5af19f8364907b6e2c41f45dbbf.ttf (68KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome6_Solid.adec7d6f310bc577f05e8fe06a5daccf.ttf (424KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Fontisto.b49ae8ab2dbccb02c4d11caaacf09eab.ttf (314KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Foundation.e20945d7c929279ef7a6f1db184a4470.ttf (57KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.b4eb097d35f44ed943676fd56f6bdc51.ttf (390KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.6e435534bd35da5fef04168860a9b8fa.ttf (1.3MB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialIcons.4e85bc9ebe07e0340c9c4fc2f6c38908.ttf (357KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Octicons.871378c6eab492a3e689a9385dc45a12.ttf (69KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/SimpleLineIcons.d2285965fe34b05465047401b8595dd0.ttf (54KB)
+../../node_modules/.pnpm/@expo+vector-icons@15.0.2_expo-font@58.0.12_expo@58.1.5_react-native@0.88.2_@babel+core_fa58104b212ea801fe9e8498aa795689/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Zocial.1681f34aaca71b8dfb70756bca331eb2.ttf (26KB)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png (9.5KB)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/error.d1ea1496f9057eb392d5bbf3732a61b7.png (469B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/file.19eeb73b9593a38f8e9f418337fc7d10.png (138B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/forward.d8b800c443b8972542883e0b9de2bdc6.png (188B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/pkg.ab19f4cbc543357183a20571f68380a3.png (364B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/react-navigation/elements/back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png (653B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/react-navigation/elements/back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png (207B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png (4 variations | 425B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7.png (4 variations | 235B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png (928B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png (465B)
+../../node_modules/.pnpm/expo-router@58.1.2_aa197312a2b547fd40a80ba9e85f16d5/node_modules/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png (4.8KB)
+assets/bag.da067abc83ba9781a0c8795aa743bbe0.jpg (18KB)
+assets/bottle.5552b959dabf529455c5369bfc1d8c2c.jpg (13KB)
+assets/headphones.673ee4209d2481bcad4652c2509d1dac.jpg (19KB)
+assets/lamp.e956a7e254147d878f7a1365edaf19e8.jpg (14KB)
+assets/shoes.456e52118958b2d18b5504d91c4848e4.jpg (13KB)
+assets/watch.9453900e8f059e6d0ad4f0ba16845ba0.jpg (19KB)
+
+› web bundles (21):
+_expo/static/js/web/__common-e6005bb9cd34ed47689581bd01ba5c9a.js (549KB)
+_expo/static/js/web/__expo-metro-runtime-6e3724ee93cf01d4fc4eda69f1d718fc.js (3.8KB)
+_expo/static/js/web/_layout-3d2f3d9fa0a9d3771fbd336f8ddf3ecb.js (1.7KB)
+_expo/static/js/web/_layout-f281af6a14dba0306d1d29da02381126.js (519B)
+_expo/static/js/web/[id]-3091b786e956f7d7f479cb589553e754.js (5.1KB)
+_expo/static/js/web/[mode]-729a6c04fc6459aaddf7180b08616001.js (2.9KB)
+_expo/static/js/web/[section]-3108804b3553c911b899ad03964f1842.js (1.1KB)
+_expo/static/js/web/[slug]-7d3333dd0ca8ed46bd830ba2f285e6a6.js (821B)
+_expo/static/js/web/account-e1d74faad9120a67bb35499d092c2da4.js (4.6KB)
+_expo/static/js/web/cart-e1a1df64629a5618697971cf3139334c.js (3.5KB)
+_expo/static/js/web/categories-29bf28296196145b56cb75141cf53c8e.js (1.2KB)
+_expo/static/js/web/checkout-5787d08ae57af38e686c8f60aafaf3ad.js (4.6KB)
+_expo/static/js/web/discover-847b14007cac4c494a8e0d0b6c5f2516.js (3.5KB)
+_expo/static/js/web/entry-c5712b699dac780284c3677cf1243c3b.js (1.1MB)
+_expo/static/js/web/index-8972867ecc3200083153be8efe86f2b9.js (4.3KB)
+_expo/static/js/web/notifications-a5487e781b8f225dc5da8f8c340e3e3c.js (1.5KB)
+_expo/static/js/web/onboarding-ddd222c418a33c144e5a90e60c44df48.js (1.7KB)
+_expo/static/js/web/orders-333c5b6fcdd7f2c8c9637908fe356e0d.js (6.2KB)
+_expo/static/js/web/review-a47328fdd205a03388ee06e532ec2968.js (2.5KB)
+_expo/static/js/web/support-5ad3b94afefe08d011a881f0f2d9b1de.js (5.4KB)
+_expo/static/js/web/wishlist-8b2fb2563be266ffaee6b4884f1f991d.js (1.2KB)
+
+› Files (2):
+index.html (1.4KB)
+metadata.json (49B)
+
+Exported: dist

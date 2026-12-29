@@ -1,0 +1,14 @@
+{
+ "status":"implemented-local-only",
+ "prefix":"/v1",
+ "buyerAuthenticated":["GET /customer/cart","POST /customer/cart","GET /customer/wishlist","POST /customer/wishlist","GET /customer/addresses","POST /customer/addresses","PATCH /customer/addresses/{id}","POST /customer/addresses/{id}/remove","POST /customer/preferences"],
+ "publicCatalog":"Phase5 approved active published storefront only, variant revision exposed as offer version",
+ "cartWrite":"currencyCode,variantId,quantity,expectedCartRevision,expectedPriceMinor,expectedVariantRevision; quantity zero is removal",
+ "wishlistWrite":"productId,saved boolean",
+ "addressWrite":"own address explicit confirmation, revision and bounded fields; max five",
+ "idempotency":"UUID key; buyer scope+operation+hash, replay returns current state and persists applied marker only",
+ "checkoutEnabled":false,
+ "money":"exact unsigned integer minor string; no FX",
+ "native":"development-only allowed loopback/emulator path; SecureStore refresh",
+ "web":"test-only loopback Expo proxy, fixed customer audience and HttpOnly cookies"
+}

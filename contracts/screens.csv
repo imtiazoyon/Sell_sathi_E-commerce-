@@ -1,0 +1,59 @@
+audience,route,screen,phase,acceptance
+customer,/splash,Splash,2,brand loading + reduced motion
+customer,/onboarding,Onboarding,2,"skip, once"
+customer,/tabs,Bottom nav + cart badge,2,"safe area, persistent cart"
+customer,/auth/login,Login,3,secure session
+customer,/auth/register,Register,3,email verification
+customer,/auth/verify,Verify email,3,expired/retry
+customer,/auth/recovery,Password reset,3,no account leaks
+customer,/home,Home,6,"delivery, hero, flash deals, trends, recommendations, sellers, arrivals, recent"
+customer,/categories,Categories,6,nested categories
+customer,/discover,Discover/search,6,suggestions/filter/sort/no results
+customer,/products,Product listing,6,"2 columns, image/price/discount/rating/seller/wishlist"
+customer,/products/:id,Product detail,6,gallery variant SKU price stock delivery returns reviews related Q&A
+customer,/stores/:slug,Storefront,6,logo cover verification rating categories follow
+customer,/wishlist,Wishlist,6,own saved products
+customer,/cart,Cart,6,seller groups qty variant shipping discounts taxes
+customer,/account,Account,6,settings support addresses language currency
+customer,/account/addresses,Addresses,6,private local/international CRUD
+customer,/account/recent,Recently viewed,6,scoped
+customer,/checkout,Checkout,7,server quote and explicit review
+customer,/orders,Order history,7,parent and suborder status
+customer,/orders/:id,Order details,7,seller-level progress cancellation returns tracking
+customer,/order-confirmation,Confirmation,7,same idempotent parent
+customer,/payment,Payment sandbox,8,no redirect-as-paid
+customer,/orders/:id/refund,Refund status,8,own scope
+customer,/account/notifications,Notifications,10,own read
+customer,/account/support,Support/disputes,10,own ticket
+customer,/account/privacy,Privacy/security,10,consent and export/delete
+seller,/seller/login,Seller login,4,verified account
+seller,/seller/onboarding,Seller onboarding,4,business contact KYC
+seller,/seller/verification,Verification status,4,pending approved reject suspend more info
+seller,/seller/profile,Store profile,4,own storefront
+seller,/seller/products,Catalog,5,draft edit archive moderation
+seller,/seller/products/:id,Product editor,5,images variants SKU price stock
+seller,/seller/inventory,Inventory,5,atomic adjustment and movement
+seller,/seller/dashboard,Seller dashboard,9,own sales stock balances
+seller,/seller/orders,Assigned orders,9,own suborders and fulfillment
+seller,/seller/orders/:id,Suborder detail,9,privacy scoped shipment+tracking
+seller,/seller/analytics,Analytics,9,honest real metrics
+seller,/seller/wallet,Wallet,9,immutable ledger projection
+seller,/seller/withdrawals,Withdrawals,9,request and status
+seller,/seller/payouts,Payout history,9,own only
+seller,/seller/support,Support,10,assigned seller scope
+admin,/admin/login,Operator login,3,separate privileged auth
+admin,/admin/overview,Overview,10,platform actual GMV commission/refunds/net
+admin,/admin/sellers,Seller approvals/KYC,10,"scope, reason, audit"
+admin,/admin/products,Product moderation,10,approve/reject image policy
+admin,/admin/categories,Category and brand,10,permission
+admin,/admin/orders,Order oversight,10,scoped status/refund
+admin,/admin/finance,Finance,10,"balanced journal, rule revisions"
+admin,/admin/payouts,Payout approval,10,"available balance, dual control"
+admin,/admin/reconciliation,Reconciliation,10,verified totals
+admin,/admin/marketing,Marketing,10,campaign banners coupons deals featured
+admin,/admin/support,Tickets and complaints,10,permission and assignment
+admin,/admin/disputes,Disputes/returns,10,"reason, audit"
+admin,/admin/reviews,Review moderation,10,privacy
+admin,/admin/settings,Platform settings,10,shipping tax currencies provider gates
+admin,/admin/security,Roles and permissions,10,least privilege
+admin,/admin/audit,Audit and login history,10,redacted append-only

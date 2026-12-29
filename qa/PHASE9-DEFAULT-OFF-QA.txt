@@ -1,0 +1,1 @@
+PASS actual default-off payment routes return 503, unsupported external provider route 404; no database connection or secret required

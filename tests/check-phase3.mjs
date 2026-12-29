@@ -1,0 +1,12 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const r=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
+const schema=r('packages/db/prisma/schema.prisma'),sql=r('packages/db/prisma/migrations/202612290002_integrity/migration.sql'),api=r('apps/api/src/auth.ts'),sec=r('apps/api/src/security.ts'),proxy=r('packages/web-ui/api-proxy.ts'),native=r('apps/customer-mobile/src/local-auth.ts');
+assert((schema.match(/^model /gm)||[]).length>=75);
+assert(schema.includes('@db.Decimal(20,0)')&&schema.includes('@db.Decimal(24,12)')&&schema.includes('fields: [productId, sellerId]'));
+assert(sql.includes('ENABLE ROW LEVEL SECURITY')&&sql.includes('DEFERRABLE INITIALLY DEFERRED')&&sql.includes('journal_same_transaction')&&sql.includes('auth_active_challenge'));
+assert(api.includes('clock_timestamp()')&&api.includes('refreshHash:hash')&&api.includes("set_config('marketpro.seller_id'"));
+assert(sec.includes("MP_MODE!=='development'")&&sec.includes('127.0.0.1')&&sec.includes('scrypt')&&sec.includes('HttpOnly; SameSite=Strict'));
+assert(proxy.includes("aud!==role")&&proxy.includes("origin!==expected")&&proxy.includes("prefix+'access='"));
+assert(native.includes("Platform.OS!=='web'")&&native.includes('SecureStore')&&native.includes('__DEV__'));
+const pkg=JSON.parse(r('packages/db/package.json'));assert.equal(pkg.devDependencies.prisma,pkg.dependencies['@prisma/client']);assert.equal(pkg.dependencies['@prisma/adapter-pg'],pkg.dependencies['@prisma/client']);
+console.log('PASS Phase3 source contract: 75 models, Decimal fields, composite seller FK, RLS and deferred ledger constraints, DB-clock expiry, independent local auth guards, native SecureStore and paired Prisma versions.');

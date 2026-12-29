@@ -1,0 +1,1194 @@
+generator client {
+  provider = "prisma-client"
+  output = "../generated/client"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique
+  passwordHash String
+  displayName String
+  status String @default("ACTIVE")
+  emailVerifiedAt DateTime? @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  backCustomerProfileUser CustomerProfile? @relation("CustomerProfile_user")
+  backSessionUser Session[] @relation("Session_user")
+  backAuthChallengeUser AuthChallenge[] @relation("AuthChallenge_user")
+  backLoginEventUser LoginEvent[] @relation("LoginEvent_user")
+  backAddressUser Address[] @relation("Address_user")
+  backSellerApplicantUser SellerApplicant? @relation("SellerApplicant_user")
+  backSellerReviewEventActor SellerReviewEvent[] @relation("SellerReviewEvent_actor")
+  backSellerMemberUser SellerMember[] @relation("SellerMember_user")
+  backAdminUser Admin? @relation("Admin_user")
+  backMediaObjectOwner MediaObject[] @relation("MediaObject_owner")
+  backSellerVerificationReviewer SellerVerification[] @relation("SellerVerification_reviewer")
+  backCartBuyer Cart[] @relation("Cart_buyer")
+  backWishlistBuyer Wishlist? @relation("Wishlist_buyer")
+  backStorefrontFollowBuyer StorefrontFollow[] @relation("StorefrontFollow_buyer")
+  backRecentlyViewedBuyer RecentlyViewed[] @relation("RecentlyViewed_buyer")
+  backSearchHistoryUser SearchHistory[] @relation("SearchHistory_user")
+  backQuoteBuyer Quote[] @relation("Quote_buyer")
+  backOrderBuyer Order[] @relation("Order_buyer")
+  backOrderStatusEventActor OrderStatusEvent[] @relation("OrderStatusEvent_actor")
+  backReturnRequestBuyer ReturnRequest[] @relation("ReturnRequest_buyer")
+  backWithdrawalRequester Withdrawal[] @relation("Withdrawal_requester")
+  backPayoutApprover Payout[] @relation("Payout_approver")
+  backCouponUsageBuyer CouponUsage[] @relation("CouponUsage_buyer")
+  backReviewBuyer Review[] @relation("Review_buyer")
+  backProductQuestionBuyer ProductQuestion[] @relation("ProductQuestion_buyer")
+  backProductAnswerActor ProductAnswer[] @relation("ProductAnswer_actor")
+  backNotificationRecipient Notification[] @relation("Notification_recipient")
+  backSupportTicketRequester SupportTicket[] @relation("SupportTicket_requester")
+  backSupportTicketStaff SupportTicket[] @relation("SupportTicket_staff")
+  backSupportMessageActor SupportMessage[] @relation("SupportMessage_actor")
+  backDisputeBuyer Dispute[] @relation("Dispute_buyer")
+  backAuditLogActor AuditLog[] @relation("AuditLog_actor")
+}
+
+model CustomerProfile {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid @unique
+  locale String @default("en")
+  currencyCode String @db.VarChar(3) @default("BDT")
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation("CustomerProfile_user", fields: [userId], references: [id], onDelete: Restrict)
+  currency Currency @relation("CustomerProfile_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+}
+
+model Currency {
+  code String @db.VarChar(3) @id
+  scale Int
+  enabled Boolean @default(true)
+  backCustomerProfileCurrency CustomerProfile[] @relation("CustomerProfile_currency")
+  backProductVariantCurrency ProductVariant[] @relation("ProductVariant_currency")
+  backCartCurrency Cart[] @relation("Cart_currency")
+  backQuoteCurrency Quote[] @relation("Quote_currency")
+  backOrderCurrency Order[] @relation("Order_currency")
+  backPaymentCurrency Payment[] @relation("Payment_currency")
+  backPaymentOrderCurrency Payment[] @relation("Payment_orderCurrency")
+  backPaymentTransactionCurrency PaymentTransaction[] @relation("PaymentTransaction_currency")
+  backRefundCurrency Refund[] @relation("Refund_currency")
+  backCommissionCurrency Commission[] @relation("Commission_currency")
+  backSellerWalletAccountCurrency SellerWalletAccount[] @relation("SellerWalletAccount_currency")
+  backLedgerAccountCurrency LedgerAccount[] @relation("LedgerAccount_currency")
+  backJournalTransactionCurrency JournalTransaction[] @relation("JournalTransaction_currency")
+  backWithdrawalCurrency Withdrawal[] @relation("Withdrawal_currency")
+  backReconciliationCurrency Reconciliation[] @relation("Reconciliation_currency")
+  backShippingRateCurrency ShippingRate[] @relation("ShippingRate_currency")
+  backCouponCurrency Coupon[] @relation("Coupon_currency")
+  backCouponUsageCurrency CouponUsage[] @relation("CouponUsage_currency")
+  backExchangeRateBase ExchangeRate[] @relation("ExchangeRate_base")
+  backExchangeRateQuote ExchangeRate[] @relation("ExchangeRate_quote")
+}
+
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  audience String
+  clientType String
+  accessHash String @unique
+  refreshHash String @unique
+  accessExpiresAt DateTime @db.Timestamptz(6)
+  refreshExpiresAt DateTime @db.Timestamptz(6)
+  revokedAt DateTime? @db.Timestamptz(6)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation("Session_user", fields: [userId], references: [id], onDelete: Restrict)
+  backSessionRefreshUseSession SessionRefreshUse[] @relation("SessionRefreshUse_session")
+  @@index([userId, revokedAt])
+  @@index([refreshExpiresAt])
+}
+
+model SessionRefreshUse {
+  id String @id @default(uuid()) @db.Uuid
+  sessionId String @db.Uuid
+  tokenHash String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  session Session @relation("SessionRefreshUse_session", fields: [sessionId], references: [id], onDelete: Restrict)
+}
+
+model AuthChallenge {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  purpose String
+  tokenHash String @unique
+  expiresAt DateTime @db.Timestamptz(6)
+  consumedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation("AuthChallenge_user", fields: [userId], references: [id], onDelete: Restrict)
+  @@index([userId,purpose,expiresAt])
+}
+
+model RateBucket {
+  key String @id
+  windowStart DateTime @db.Timestamptz(6)
+  count Int
+  @@index([windowStart])
+}
+
+model LoginEvent {
+  id String @id @default(uuid()) @db.Uuid
+  userId String? @db.Uuid
+  subjectHash String
+  audience String
+  result String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User? @relation("LoginEvent_user", fields: [userId], references: [id], onDelete: Restrict)
+  @@index([subjectHash,createdAt])
+}
+
+model Address {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  label String
+  country String @db.VarChar(2)
+  region String
+  city String
+  postalCode String?
+  addressLine String
+  phone String?
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation("Address_user", fields: [userId], references: [id], onDelete: Restrict)
+  @@index([userId,createdAt])
+}
+
+model Seller {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  businessName String
+  businessType String
+  country String @db.VarChar(2)
+  status String @default("PENDING")
+  revision Int @default(1)
+  description String @default("")
+  publicName String?
+  storefrontPublished Boolean @default(false)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  backSellerApplicantSeller SellerApplicant? @relation("SellerApplicant_seller")
+  backSellerReviewEventSeller SellerReviewEvent[] @relation("SellerReviewEvent_seller")
+  backSellerMemberSeller SellerMember[] @relation("SellerMember_seller")
+  backMediaObjectSeller MediaObject[] @relation("MediaObject_seller")
+  backSellerVerificationSeller SellerVerification[] @relation("SellerVerification_seller")
+  backProductSeller Product[] @relation("Product_seller")
+  backStorefrontFollowSeller StorefrontFollow[] @relation("StorefrontFollow_seller")
+  backSellerOrderSeller SellerOrder[] @relation("SellerOrder_seller")
+  backCommissionRuleSeller CommissionRule[] @relation("CommissionRule_seller")
+  backSellerWalletAccountSeller SellerWalletAccount[] @relation("SellerWalletAccount_seller")
+  backWithdrawalSeller Withdrawal[] @relation("Withdrawal_seller")
+  backShippingRateSeller ShippingRate[] @relation("ShippingRate_seller")
+  backCouponSeller Coupon[] @relation("Coupon_seller")
+  backSupportTicketSeller SupportTicket[] @relation("SupportTicket_seller")
+  backStoreSettingSeller StoreSetting[] @relation("StoreSetting_seller")
+  @@index([status,createdAt])
+  @@index([status,storefrontPublished])
+}
+
+model SellerApplicant {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid @unique
+  sellerId String? @db.Uuid @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation("SellerApplicant_user", fields: [userId], references: [id], onDelete: Restrict)
+  seller Seller? @relation("SellerApplicant_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+}
+
+model SellerReviewEvent {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String @db.Uuid
+  actorId String @db.Uuid
+  fromStatus String
+  toStatus String
+  reasonCode String
+  revision Int
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller @relation("SellerReviewEvent_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  actor User @relation("SellerReviewEvent_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  @@unique([sellerId,revision])
+  @@index([sellerId,createdAt])
+}
+
+model SellerMember {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String @db.Uuid
+  userId String @db.Uuid
+  role String
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller @relation("SellerMember_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  user User @relation("SellerMember_user", fields: [userId], references: [id], onDelete: Restrict)
+  @@unique([sellerId,userId])
+  @@index([userId,active])
+}
+
+model Admin {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid @unique
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation("Admin_user", fields: [userId], references: [id], onDelete: Restrict)
+  backAdminRoleAdmin AdminRole[] @relation("AdminRole_admin")
+}
+
+model Role {
+  id String @id @default(uuid()) @db.Uuid
+  name String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  backAdminRoleRole AdminRole[] @relation("AdminRole_role")
+  backRolePermissionRole RolePermission[] @relation("RolePermission_role")
+}
+
+model Permission {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  backRolePermissionPermission RolePermission[] @relation("RolePermission_permission")
+}
+
+model AdminRole {
+  id String @id @default(uuid()) @db.Uuid
+  adminId String @db.Uuid
+  roleId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  admin Admin @relation("AdminRole_admin", fields: [adminId], references: [id], onDelete: Restrict)
+  role Role @relation("AdminRole_role", fields: [roleId], references: [id], onDelete: Restrict)
+  @@unique([adminId,roleId])
+}
+
+model RolePermission {
+  id String @id @default(uuid()) @db.Uuid
+  roleId String @db.Uuid
+  permissionId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  role Role @relation("RolePermission_role", fields: [roleId], references: [id], onDelete: Restrict)
+  permission Permission @relation("RolePermission_permission", fields: [permissionId], references: [id], onDelete: Restrict)
+  @@unique([roleId,permissionId])
+}
+
+model MediaObject {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String? @db.Uuid
+  ownerId String @db.Uuid
+  objectKey String @unique
+  purpose String
+  mime String
+  sizeBytes Int
+  sha256 String
+  visibility String @default("PRIVATE")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller? @relation("MediaObject_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  owner User @relation("MediaObject_owner", fields: [ownerId], references: [id], onDelete: Restrict)
+  backSellerVerificationDocument SellerVerification[] @relation("SellerVerification_document")
+  backProductImageMedia ProductImage[] @relation("ProductImage_media")
+  @@unique([id,sellerId])
+}
+
+model SellerVerification {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String @db.Uuid
+  documentId String? @db.Uuid
+  status String @default("PENDING")
+  reviewedById String? @db.Uuid
+  revision Int @default(1)
+  reason String?
+  fixtureType String?
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller @relation("SellerVerification_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  document MediaObject? @relation("SellerVerification_document", fields: [documentId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  reviewer User? @relation("SellerVerification_reviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  @@index([sellerId,status])
+}
+
+model Category {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  name String
+  parentId String? @db.Uuid
+  active Boolean @default(true)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  parent Category? @relation("Category_parent", fields: [parentId], references: [id], onDelete: Restrict)
+  backCategoryParent Category[] @relation("Category_parent")
+  backProductCategory Product[] @relation("Product_category")
+  backCommissionRuleCategory CommissionRule[] @relation("CommissionRule_category")
+  backTaxRuleCategory TaxRule[] @relation("TaxRule_category")
+}
+
+model Brand {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  name String
+  active Boolean @default(true)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  backProductBrand Product[] @relation("Product_brand")
+}
+
+model Product {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String @db.Uuid
+  categoryId String @db.Uuid
+  brandId String? @db.Uuid
+  slug String
+  title String
+  description String
+  status String @default("DRAFT")
+  moderationState String @default("PENDING")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller @relation("Product_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  category Category @relation("Product_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  brand Brand? @relation("Product_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  backProductVariantProduct ProductVariant[] @relation("ProductVariant_product")
+  backProductImageProduct ProductImage[] @relation("ProductImage_product")
+  backWishlistItemProduct WishlistItem[] @relation("WishlistItem_product")
+  backRecentlyViewedProduct RecentlyViewed[] @relation("RecentlyViewed_product")
+  backReviewProduct Review[] @relation("Review_product")
+  backProductQuestionProduct ProductQuestion[] @relation("ProductQuestion_product")
+  @@unique([id,sellerId])
+  @@unique([sellerId,slug])
+  @@index([sellerId,status,createdAt])
+  @@index([categoryId,moderationState])
+}
+
+model ProductVariant {
+  id String @id @default(uuid()) @db.Uuid
+  productId String @db.Uuid
+  sellerId String @db.Uuid
+  sku String
+  label String
+  currencyCode String @db.VarChar(3)
+  priceMinor Decimal @db.Decimal(20,0)
+  attributes Json @default("{}")
+  active Boolean @default(true)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  product Product @relation("ProductVariant_product", fields: [productId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  currency Currency @relation("ProductVariant_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backAttributeValueVariant AttributeValue[] @relation("AttributeValue_variant")
+  backInventoryVariant Inventory? @relation("Inventory_variant")
+  backCartItemVariant CartItem[] @relation("CartItem_variant")
+  backQuoteItemVariant QuoteItem[] @relation("QuoteItem_variant")
+  backOrderItemVariant OrderItem[] @relation("OrderItem_variant")
+  @@unique([id,sellerId])
+  @@unique([sellerId,sku])
+  @@index([productId,active])
+}
+
+model ProductImage {
+  id String @id @default(uuid()) @db.Uuid
+  productId String @db.Uuid
+  sellerId String @db.Uuid
+  mediaId String @db.Uuid
+  alt String
+  sortOrder Int
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  product Product @relation("ProductImage_product", fields: [productId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  media MediaObject @relation("ProductImage_media", fields: [mediaId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  @@unique([productId,sortOrder])
+}
+
+model ProductAttribute {
+  id String @id @default(uuid()) @db.Uuid
+  name String @unique
+  kind String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  backAttributeValueAttribute AttributeValue[] @relation("AttributeValue_attribute")
+}
+
+model AttributeValue {
+  id String @id @default(uuid()) @db.Uuid
+  variantId String @db.Uuid
+  attributeId String @db.Uuid
+  value String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  variant ProductVariant @relation("AttributeValue_variant", fields: [variantId], references: [id], onDelete: Restrict)
+  attribute ProductAttribute @relation("AttributeValue_attribute", fields: [attributeId], references: [id], onDelete: Restrict)
+  @@unique([variantId,attributeId])
+}
+
+model Inventory {
+  id String @id @default(uuid()) @db.Uuid
+  variantId String @db.Uuid @unique
+  sellerId String @db.Uuid
+  onHand Int @default(0)
+  reserved Int @default(0)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  variant ProductVariant @relation("Inventory_variant", fields: [variantId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  backInventoryMovementInventory InventoryMovement[] @relation("InventoryMovement_inventory")
+  backStockReservationInventory StockReservation[] @relation("StockReservation_inventory")
+  @@unique([variantId,sellerId])
+  @@index([sellerId])
+}
+
+model InventoryMovement {
+  id String @id @default(uuid()) @db.Uuid
+  variantId String @db.Uuid
+  sellerId String @db.Uuid
+  delta Int
+  reason String
+  idempotencyKey String
+  reference String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  inventory Inventory @relation("InventoryMovement_inventory", fields: [variantId, sellerId], references: [variantId, sellerId], onDelete: Restrict)
+  @@unique([sellerId,idempotencyKey])
+  @@index([variantId,createdAt])
+}
+
+model Cart {
+  id String @id @default(uuid()) @db.Uuid
+  buyerId String @db.Uuid
+  currencyCode String @db.VarChar(3)
+  revision Int @default(1)
+  active Boolean @default(true)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  buyer User @relation("Cart_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  currency Currency @relation("Cart_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backCartItemCart CartItem[] @relation("CartItem_cart")
+  backQuoteCart Quote[] @relation("Quote_cart")
+  @@index([buyerId,currencyCode,active])
+}
+
+model CartItem {
+  id String @id @default(uuid()) @db.Uuid
+  cartId String @db.Uuid
+  variantId String @db.Uuid
+  quantity Int
+  observedPriceMinor Decimal? @db.Decimal(20,0)
+  observedVariantRevision Int?
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  cart Cart @relation("CartItem_cart", fields: [cartId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation("CartItem_variant", fields: [variantId], references: [id], onDelete: Restrict)
+  @@unique([cartId,variantId])
+}
+
+model Wishlist {
+  id String @id @default(uuid()) @db.Uuid
+  buyerId String @db.Uuid @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  buyer User @relation("Wishlist_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  backWishlistItemWishlist WishlistItem[] @relation("WishlistItem_wishlist")
+}
+
+model WishlistItem {
+  id String @id @default(uuid()) @db.Uuid
+  wishlistId String @db.Uuid
+  productId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  wishlist Wishlist @relation("WishlistItem_wishlist", fields: [wishlistId], references: [id], onDelete: Restrict)
+  product Product @relation("WishlistItem_product", fields: [productId], references: [id], onDelete: Restrict)
+  @@unique([wishlistId,productId])
+}
+
+model StorefrontFollow {
+  id String @id @default(uuid()) @db.Uuid
+  buyerId String @db.Uuid
+  sellerId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  buyer User @relation("StorefrontFollow_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  seller Seller @relation("StorefrontFollow_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  @@unique([buyerId,sellerId])
+}
+
+model RecentlyViewed {
+  id String @id @default(uuid()) @db.Uuid
+  buyerId String @db.Uuid
+  productId String @db.Uuid
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  buyer User @relation("RecentlyViewed_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  product Product @relation("RecentlyViewed_product", fields: [productId], references: [id], onDelete: Restrict)
+  @@unique([buyerId,productId])
+}
+
+model SearchHistory {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  term String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation("SearchHistory_user", fields: [userId], references: [id], onDelete: Restrict)
+  @@index([userId,createdAt])
+}
+
+model Quote {
+  id String @id @default(uuid()) @db.Uuid
+  cartId String? @db.Uuid
+  buyerId String @db.Uuid
+  cartRevision Int
+  currencyCode String @db.VarChar(3)
+  expiresAt DateTime @db.Timestamptz(6)
+  totals Json
+  snapshotHash String
+  state String @default("OPEN")
+  addressId String? @db.Uuid
+  addressRevision Int?
+  addressSnapshot Json @default("{}")
+  pricingSnapshot Json @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  cart Cart? @relation("Quote_cart", fields: [cartId], references: [id], onDelete: Restrict)
+  buyer User @relation("Quote_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  currency Currency @relation("Quote_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backQuoteItemQuote QuoteItem[] @relation("QuoteItem_quote")
+  backStockReservationQuote StockReservation[] @relation("StockReservation_quote")
+  backOrderQuote Order? @relation("Order_quote")
+  @@index([buyerId,expiresAt])
+}
+
+model QuoteItem {
+  id String @id @default(uuid()) @db.Uuid
+  quoteId String @db.Uuid
+  variantId String @db.Uuid
+  sellerId String @db.Uuid
+  quantity Int
+  revision Int
+  priceMinor Decimal @db.Decimal(20,0)
+  allocations Json
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  quote Quote @relation("QuoteItem_quote", fields: [quoteId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation("QuoteItem_variant", fields: [variantId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  @@unique([quoteId,variantId])
+}
+
+model StockReservation {
+  id String @id @default(uuid()) @db.Uuid
+  quoteId String @db.Uuid
+  variantId String @db.Uuid
+  sellerId String @db.Uuid
+  quantity Int
+  status String @default("RESERVED")
+  expiresAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  quote Quote @relation("StockReservation_quote", fields: [quoteId], references: [id], onDelete: Restrict)
+  inventory Inventory @relation("StockReservation_inventory", fields: [variantId, sellerId], references: [variantId, sellerId], onDelete: Restrict)
+  @@unique([quoteId,variantId])
+  @@index([status,expiresAt])
+}
+
+model Order {
+  id String @id @default(uuid()) @db.Uuid
+  buyerId String @db.Uuid
+  quoteId String @db.Uuid @unique
+  orderNumber String @unique
+  currencyCode String @db.VarChar(3)
+  addressSnapshot Json
+  totals Json
+  totalMinor Decimal @db.Decimal(20,0)
+  status String @default("PENDING")
+  revision Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  buyer User @relation("Order_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  quote Quote @relation("Order_quote", fields: [quoteId], references: [id], onDelete: Restrict)
+  currency Currency @relation("Order_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backSellerOrderOrder SellerOrder[] @relation("SellerOrder_order")
+  backOrderStatusEventOrder OrderStatusEvent[] @relation("OrderStatusEvent_order")
+  backPaymentOrder Payment[] @relation("Payment_order")
+  backCouponUsageOrder CouponUsage[] @relation("CouponUsage_order")
+  @@index([buyerId,createdAt])
+}
+
+model SellerOrder {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @db.Uuid
+  sellerId String @db.Uuid
+  fulfillmentStatus String @default("PENDING")
+  financialStatus String @default("PENDING")
+  shippingSnapshot Json
+  commissionSnapshot Json
+  totalMinor Decimal @db.Decimal(20,0)
+  revision Int @default(1)
+  settlementState String @default("UNACCRUED")
+  releaseEligibleAt DateTime? @db.Timestamptz(6)
+  releasedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  order Order @relation("SellerOrder_order", fields: [orderId], references: [id], onDelete: Restrict)
+  seller Seller @relation("SellerOrder_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  backOrderItemSellerOrder OrderItem[] @relation("OrderItem_sellerOrder")
+  backOrderStatusEventSellerOrder OrderStatusEvent[] @relation("OrderStatusEvent_sellerOrder")
+  backCommissionSellerOrder Commission[] @relation("Commission_sellerOrder")
+  backShipmentSellerOrder Shipment[] @relation("Shipment_sellerOrder")
+  backSupportTicketSellerOrder SupportTicket[] @relation("SupportTicket_sellerOrder")
+  backDisputeSellerOrder Dispute[] @relation("Dispute_sellerOrder")
+  @@unique([id,sellerId])
+  @@unique([id,orderId])
+  @@unique([orderId,sellerId])
+  @@index([sellerId,fulfillmentStatus,createdAt])
+}
+
+model OrderItem {
+  id String @id @default(uuid()) @db.Uuid
+  sellerOrderId String @db.Uuid
+  sellerId String @db.Uuid
+  variantId String @db.Uuid
+  skuSnapshot String
+  titleSnapshot String
+  variantSnapshot Json
+  quantity Int
+  unitMinor Decimal @db.Decimal(20,0)
+  discountMinor Decimal @db.Decimal(20,0)
+  taxMinor Decimal @db.Decimal(20,0)
+  commissionMinor Decimal @db.Decimal(20,0)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  sellerOrder SellerOrder @relation("OrderItem_sellerOrder", fields: [sellerOrderId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  variant ProductVariant @relation("OrderItem_variant", fields: [variantId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  backReturnRequestItem ReturnRequest[] @relation("ReturnRequest_item")
+  backRefundAllocationItem RefundAllocation[] @relation("RefundAllocation_item")
+  backCommissionItem Commission[] @relation("Commission_item")
+  backReviewItem Review? @relation("Review_item")
+  @@unique([id,sellerId])
+  @@unique([id,sellerOrderId])
+}
+
+model OrderStatusEvent {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @db.Uuid
+  sellerOrderId String? @db.Uuid
+  actorId String? @db.Uuid
+  fromStatus String
+  toStatus String
+  reason String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  order Order @relation("OrderStatusEvent_order", fields: [orderId], references: [id], onDelete: Restrict)
+  sellerOrder SellerOrder? @relation("OrderStatusEvent_sellerOrder", fields: [sellerOrderId, orderId], references: [id, orderId], onDelete: Restrict)
+  actor User? @relation("OrderStatusEvent_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([orderId,createdAt])
+}
+
+model ReturnRequest {
+  id String @id @default(uuid()) @db.Uuid
+  orderItemId String @db.Uuid
+  buyerId String @db.Uuid
+  quantity Int
+  status String
+  reason String
+  kind String @default("RETURN_AFTER_DELIVERY")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  item OrderItem @relation("ReturnRequest_item", fields: [orderItemId], references: [id], onDelete: Restrict)
+  buyer User @relation("ReturnRequest_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  backRefundReturnRequest Refund[] @relation("Refund_returnRequest")
+}
+
+model Payment {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @db.Uuid
+  provider String
+  externalId String?
+  currencyCode String @db.VarChar(3)
+  orderCurrencyCode String @db.VarChar(3)
+  fxRate Decimal? @db.Decimal(24,12)
+  fxRateAt DateTime? @db.Timestamptz(6)
+  amountMinor Decimal @db.Decimal(20,0)
+  status String @default("PENDING")
+  expectedOrderRevision Int @default(1)
+  revision Int @default(1)
+  capturedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  order Order @relation("Payment_order", fields: [orderId], references: [id], onDelete: Restrict)
+  currency Currency @relation("Payment_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  orderCurrency Currency @relation("Payment_orderCurrency", fields: [orderCurrencyCode], references: [code], onDelete: Restrict)
+  backPaymentTransactionPayment PaymentTransaction[] @relation("PaymentTransaction_payment")
+  backPaymentWebhookEventPayment PaymentWebhookEvent[] @relation("PaymentWebhookEvent_payment")
+  backRefundPayment Refund[] @relation("Refund_payment")
+  @@unique([provider,externalId])
+  @@index([orderId,status])
+}
+
+model PaymentTransaction {
+  id String @id @default(uuid()) @db.Uuid
+  paymentId String @db.Uuid
+  kind String
+  provider String
+  providerRef String
+  amountMinor Decimal @db.Decimal(20,0)
+  currencyCode String @db.VarChar(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  payment Payment @relation("PaymentTransaction_payment", fields: [paymentId], references: [id], onDelete: Restrict)
+  currency Currency @relation("PaymentTransaction_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  @@unique([provider,providerRef])
+}
+
+model PaymentWebhookEvent {
+  id String @id @default(uuid()) @db.Uuid
+  provider String
+  eventId String
+  bodyHash String
+  paymentId String? @db.Uuid
+  status String
+  verified Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  payment Payment? @relation("PaymentWebhookEvent_payment", fields: [paymentId], references: [id], onDelete: Restrict)
+  @@unique([provider,eventId])
+}
+
+model Refund {
+  id String @id @default(uuid()) @db.Uuid
+  paymentId String @db.Uuid
+  returnRequestId String? @db.Uuid
+  amountMinor Decimal @db.Decimal(20,0)
+  currencyCode String @db.VarChar(3)
+  status String
+  idempotencyKey String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  payment Payment @relation("Refund_payment", fields: [paymentId], references: [id], onDelete: Restrict)
+  returnRequest ReturnRequest? @relation("Refund_returnRequest", fields: [returnRequestId], references: [id], onDelete: Restrict)
+  currency Currency @relation("Refund_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backRefundAllocationRefund RefundAllocation[] @relation("RefundAllocation_refund")
+}
+
+model RefundAllocation {
+  id String @id @default(uuid()) @db.Uuid
+  refundId String @db.Uuid
+  orderItemId String @db.Uuid
+  quantity Int
+  amountMinor Decimal @db.Decimal(20,0)
+  commissionMinor Decimal @db.Decimal(20,0)
+  taxMinor Decimal @db.Decimal(20,0)
+  shippingMinor Decimal @db.Decimal(20,0)
+  discountMinor Decimal @db.Decimal(20,0)
+  sellerPayableMinor Decimal @default(0) @db.Decimal(20,0)
+  platformDiscountMinor Decimal @default(0) @db.Decimal(20,0)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  refund Refund @relation("RefundAllocation_refund", fields: [refundId], references: [id], onDelete: Restrict)
+  item OrderItem @relation("RefundAllocation_item", fields: [orderItemId], references: [id], onDelete: Restrict)
+  @@unique([refundId,orderItemId])
+}
+
+model CommissionRule {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String? @db.Uuid
+  categoryId String? @db.Uuid
+  rateBps Int
+  base String
+  effectiveFrom DateTime @db.Timestamptz(6)
+  effectiveUntil DateTime? @db.Timestamptz(6)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller? @relation("CommissionRule_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  category Category? @relation("CommissionRule_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  backCommissionRule Commission[] @relation("Commission_rule")
+  @@index([sellerId,effectiveFrom])
+}
+
+model Commission {
+  id String @id @default(uuid()) @db.Uuid
+  sellerOrderId String @db.Uuid
+  orderItemId String @db.Uuid
+  ruleId String @db.Uuid
+  ruleSnapshot Json
+  amountMinor Decimal @db.Decimal(20,0)
+  currencyCode String @db.VarChar(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  sellerOrder SellerOrder @relation("Commission_sellerOrder", fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  item OrderItem @relation("Commission_item", fields: [orderItemId, sellerOrderId], references: [id, sellerOrderId], onDelete: Restrict)
+  rule CommissionRule @relation("Commission_rule", fields: [ruleId], references: [id], onDelete: Restrict)
+  currency Currency @relation("Commission_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  @@unique([orderItemId,ruleId])
+}
+
+model SellerWalletAccount {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String @db.Uuid
+  currencyCode String @db.VarChar(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller @relation("SellerWalletAccount_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  currency Currency @relation("SellerWalletAccount_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backLedgerAccountWallet LedgerAccount[] @relation("LedgerAccount_wallet")
+  @@unique([sellerId,currencyCode])
+}
+
+model LedgerAccount {
+  id String @id @default(uuid()) @db.Uuid
+  walletId String? @db.Uuid
+  code String
+  kind String
+  currencyCode String @db.VarChar(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  wallet SellerWalletAccount? @relation("LedgerAccount_wallet", fields: [walletId], references: [id], onDelete: Restrict)
+  currency Currency @relation("LedgerAccount_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backLedgerEntryAccount LedgerEntry[] @relation("LedgerEntry_account")
+  @@unique([code,currencyCode])
+  @@unique([id,currencyCode])
+}
+
+model JournalTransaction {
+  id String @id @default(uuid()) @db.Uuid
+  kind String
+  reference String
+  idempotencyKey String @unique
+  currencyCode String @db.VarChar(3)
+  createdTxId BigInt @default(dbgenerated("txid_current()"))
+  reversalOfId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  currency Currency @relation("JournalTransaction_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  reversalOf JournalTransaction? @relation("JournalTransaction_reversalOf", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  backJournalTransactionReversalOf JournalTransaction[] @relation("JournalTransaction_reversalOf")
+  backLedgerEntryJournal LedgerEntry[] @relation("LedgerEntry_journal")
+  @@unique([id,currencyCode])
+}
+
+model LedgerEntry {
+  id String @id @default(uuid()) @db.Uuid
+  journalId String @db.Uuid
+  accountId String @db.Uuid
+  currencyCode String @db.VarChar(3)
+  debitMinor Decimal @db.Decimal(20,0)
+  creditMinor Decimal @db.Decimal(20,0)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  journal JournalTransaction @relation("LedgerEntry_journal", fields: [journalId, currencyCode], references: [id, currencyCode], onDelete: Restrict)
+  account LedgerAccount @relation("LedgerEntry_account", fields: [accountId, currencyCode], references: [id, currencyCode], onDelete: Restrict)
+  @@index([accountId,createdAt])
+}
+
+model Withdrawal {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String @db.Uuid
+  requestedById String @db.Uuid
+  currencyCode String @db.VarChar(3)
+  amountMinor Decimal @db.Decimal(20,0)
+  status String
+  revision Int @default(1)
+  payoutMethodToken String
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller @relation("Withdrawal_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  requester User @relation("Withdrawal_requester", fields: [requestedById], references: [id], onDelete: Restrict)
+  currency Currency @relation("Withdrawal_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backPayoutWithdrawal Payout? @relation("Payout_withdrawal")
+  @@index([sellerId,status])
+}
+
+model Payout {
+  id String @id @default(uuid()) @db.Uuid
+  withdrawalId String @db.Uuid @unique
+  approvedById String? @db.Uuid
+  provider String
+  providerRef String?
+  state String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  withdrawal Withdrawal @relation("Payout_withdrawal", fields: [withdrawalId], references: [id], onDelete: Restrict)
+  approver User? @relation("Payout_approver", fields: [approvedById], references: [id], onDelete: Restrict)
+  @@unique([provider,providerRef])
+}
+
+model Reconciliation {
+  id String @id @default(uuid()) @db.Uuid
+  provider String
+  currencyCode String @db.VarChar(3)
+  periodStart DateTime @db.Timestamptz(6)
+  periodEnd DateTime @db.Timestamptz(6)
+  providerMinor Decimal @db.Decimal(20,0)
+  ledgerMinor Decimal @db.Decimal(20,0)
+  status String
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  currency Currency @relation("Reconciliation_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  @@unique([provider,currencyCode,periodStart,periodEnd])
+}
+
+model ShippingZone {
+  id String @id @default(uuid()) @db.Uuid
+  country String @db.VarChar(2)
+  region String
+  postalPattern String?
+  active Boolean @default(true)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  backShippingRateZone ShippingRate[] @relation("ShippingRate_zone")
+  @@index([country,region])
+}
+
+model ShippingRate {
+  id String @id @default(uuid()) @db.Uuid
+  zoneId String @db.Uuid
+  sellerId String? @db.Uuid
+  currencyCode String @db.VarChar(3)
+  method String
+  kind String
+  rateMinor Decimal @db.Decimal(20,0)
+  minWeightGram Int?
+  maxWeightGram Int?
+  freeThresholdMinor Decimal? @db.Decimal(20,0)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  zone ShippingZone @relation("ShippingRate_zone", fields: [zoneId], references: [id], onDelete: Restrict)
+  seller Seller? @relation("ShippingRate_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  currency Currency @relation("ShippingRate_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+}
+
+model Shipment {
+  id String @id @default(uuid()) @db.Uuid
+  sellerOrderId String @db.Uuid
+  sellerId String @db.Uuid
+  carrier String
+  trackingRef String?
+  status String
+  rateSnapshot Json
+  customsSnapshot Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  sellerOrder SellerOrder @relation("Shipment_sellerOrder", fields: [sellerOrderId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  backShipmentEventShipment ShipmentEvent[] @relation("ShipmentEvent_shipment")
+  @@unique([carrier,trackingRef])
+}
+
+model ShipmentEvent {
+  id String @id @default(uuid()) @db.Uuid
+  shipmentId String @db.Uuid
+  providerEventId String
+  status String
+  eventAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  shipment Shipment @relation("ShipmentEvent_shipment", fields: [shipmentId], references: [id], onDelete: Restrict)
+  @@unique([shipmentId,providerEventId])
+}
+
+model Coupon {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String? @db.Uuid
+  code String
+  scopeKey String
+  kind String
+  amountMinor Decimal? @db.Decimal(20,0)
+  rateBps Int?
+  currencyCode String? @db.VarChar(3)
+  startsAt DateTime @db.Timestamptz(6)
+  endsAt DateTime @db.Timestamptz(6)
+  usageLimit Int?
+  revision Int @default(1)
+  enabled Boolean @default(true)
+  minPurchaseMinor Decimal @default(0) @db.Decimal(20,0)
+  maxDiscountMinor Decimal? @db.Decimal(20,0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller? @relation("Coupon_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  currency Currency? @relation("Coupon_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  backCouponUsageCoupon CouponUsage[] @relation("CouponUsage_coupon")
+  @@unique([scopeKey,code])
+}
+
+model CouponUsage {
+  id String @id @default(uuid()) @db.Uuid
+  couponId String @db.Uuid
+  orderId String @db.Uuid
+  buyerId String @db.Uuid
+  amountMinor Decimal @db.Decimal(20,0)
+  currencyCode String @db.VarChar(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  coupon Coupon @relation("CouponUsage_coupon", fields: [couponId], references: [id], onDelete: Restrict)
+  order Order @relation("CouponUsage_order", fields: [orderId], references: [id], onDelete: Restrict)
+  buyer User @relation("CouponUsage_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  currency Currency @relation("CouponUsage_currency", fields: [currencyCode], references: [code], onDelete: Restrict)
+  @@unique([couponId,orderId])
+}
+
+model Review {
+  id String @id @default(uuid()) @db.Uuid
+  buyerId String @db.Uuid
+  orderItemId String @db.Uuid @unique
+  productId String @db.Uuid
+  sellerId String @db.Uuid
+  rating Int
+  body String?
+  moderationState String @default("PENDING")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  buyer User @relation("Review_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  item OrderItem @relation("Review_item", fields: [orderItemId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  product Product @relation("Review_product", fields: [productId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  @@unique([orderItemId,sellerId])
+}
+
+model ProductQuestion {
+  id String @id @default(uuid()) @db.Uuid
+  buyerId String @db.Uuid
+  productId String @db.Uuid
+  sellerId String @db.Uuid
+  question String
+  moderationState String @default("PENDING")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  buyer User @relation("ProductQuestion_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  product Product @relation("ProductQuestion_product", fields: [productId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  backProductAnswerQuestion ProductAnswer[] @relation("ProductAnswer_question")
+  @@unique([id,sellerId])
+}
+
+model ProductAnswer {
+  id String @id @default(uuid()) @db.Uuid
+  questionId String @db.Uuid
+  sellerId String @db.Uuid
+  actorId String @db.Uuid
+  answer String
+  moderationState String @default("PENDING")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  question ProductQuestion @relation("ProductAnswer_question", fields: [questionId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  actor User @relation("ProductAnswer_actor", fields: [actorId], references: [id], onDelete: Restrict)
+}
+
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  recipientId String @db.Uuid
+  eventKey String
+  kind String
+  safePayload Json
+  readAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  recipient User @relation("Notification_recipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  @@unique([recipientId,eventKey])
+  @@index([recipientId,readAt])
+}
+
+model SupportTicket {
+  id String @id @default(uuid()) @db.Uuid
+  requesterId String @db.Uuid
+  sellerId String? @db.Uuid
+  sellerOrderId String? @db.Uuid
+  assignedStaffId String? @db.Uuid
+  subject String
+  status String
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  requester User @relation("SupportTicket_requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  seller Seller? @relation("SupportTicket_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  sellerOrder SellerOrder? @relation("SupportTicket_sellerOrder", fields: [sellerOrderId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  staff User? @relation("SupportTicket_staff", fields: [assignedStaffId], references: [id], onDelete: Restrict)
+  backSupportMessageTicket SupportMessage[] @relation("SupportMessage_ticket")
+  backDisputeTicket Dispute? @relation("Dispute_ticket")
+  @@index([requesterId,status])
+  @@index([sellerId,status])
+}
+
+model SupportMessage {
+  id String @id @default(uuid()) @db.Uuid
+  ticketId String @db.Uuid
+  actorId String @db.Uuid
+  body String
+  visibility String
+  actorRole String @default("CUSTOMER")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  ticket SupportTicket @relation("SupportMessage_ticket", fields: [ticketId], references: [id], onDelete: Restrict)
+  actor User @relation("SupportMessage_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([ticketId,createdAt])
+}
+
+model Dispute {
+  id String @id @default(uuid()) @db.Uuid
+  sellerOrderId String @db.Uuid
+  sellerId String @db.Uuid
+  buyerId String @db.Uuid
+  status String
+  reason String
+  revision Int @default(1)
+  ticketId String? @db.Uuid @unique
+  resolutionCode String?
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  ticket SupportTicket? @relation("Dispute_ticket", fields: [ticketId], references: [id], onDelete: Restrict)
+  sellerOrder SellerOrder @relation("Dispute_sellerOrder", fields: [sellerOrderId, sellerId], references: [id, sellerId], onDelete: Restrict)
+  buyer User @relation("Dispute_buyer", fields: [buyerId], references: [id], onDelete: Restrict)
+}
+
+model ExchangeRate {
+  id String @id @default(uuid()) @db.Uuid
+  baseCode String @db.VarChar(3)
+  quoteCode String @db.VarChar(3)
+  rate Decimal @db.Decimal(24,12)
+  source String
+  rateAt DateTime @db.Timestamptz(6)
+  expiresAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  base Currency @relation("ExchangeRate_base", fields: [baseCode], references: [code], onDelete: Restrict)
+  quote Currency @relation("ExchangeRate_quote", fields: [quoteCode], references: [code], onDelete: Restrict)
+  @@unique([source,baseCode,quoteCode,rateAt])
+}
+
+model TaxRule {
+  id String @id @default(uuid()) @db.Uuid
+  country String @db.VarChar(2)
+  region String
+  categoryId String? @db.Uuid
+  rateBps Int
+  displayMode String
+  effectiveFrom DateTime @db.Timestamptz(6)
+  effectiveUntil DateTime? @db.Timestamptz(6)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  category Category? @relation("TaxRule_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  @@index([country,region,effectiveFrom])
+}
+
+model StoreSetting {
+  id String @id @default(uuid()) @db.Uuid
+  sellerId String? @db.Uuid
+  scopeKey String
+  key String
+  value Json
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seller Seller? @relation("StoreSetting_seller", fields: [sellerId], references: [id], onDelete: Restrict)
+  @@unique([scopeKey,key])
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String? @db.Uuid
+  role String
+  scope String
+  action String
+  targetId String?
+  result String
+  safeDiff Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  actor User? @relation("AuditLog_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([actorId,createdAt])
+  @@index([scope,createdAt])
+}
+
+model Idempotency {
+  id String @id @default(uuid()) @db.Uuid
+  actorScope String
+  operation String
+  key String
+  payloadHash String
+  result Json
+  expiresAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  @@unique([actorScope,operation,key])
+  @@index([expiresAt])
+}
+
+model Outbox {
+  id String @id @default(uuid()) @db.Uuid
+  eventKey String @unique
+  aggregate String
+  kind String
+  safePayload Json
+  status String
+  nextAttemptAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  @@index([status,nextAttemptAt])
+}

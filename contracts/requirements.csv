@@ -1,0 +1,36 @@
+id,spec_sections,requirement,phases,artifact,acceptance
+R01,1,Multiple independent sellers under one platform; Bangladesh/international,2;3;4;7,02-architecture;03-data-model,"Verified seller isolation, multiple suborders"
+R02,"1,10",English/Bengali extensible i18n and BDT USD GBP EUR AED,2;6;7;10,tokens;architecture,"locale layouts, currency scale/rate snapshots"
+R03,"1,5,12","Android/iOS Expo RN TS mobile, seller/admin Next TS distinct apps; central PostgreSQL Prisma",2;3;6;10;11,architecture;sitemap,Build/test actual three clients same API
+R04,"2,3,4","Premium design system spacing, six sizes, nav, gallery, image ratios, accessibility",2;6;11,tokens;screens,render responsive and contrast
+R05,6,Splash/onboarding/auth/reset/verification,2;3,screens;api,"onboarding once, expired account sessions"
+R06,6,"Home, nested categories, live suggestions, search filters/sort, product listing",5;6,screens;api,"public catalog exact active approved, loading/empty"
+R07,6,"Product detail gallery, SKU/variant, shipping policy, reviews, Q&A related",5;6;10,screens;api;data,"selection exact stock and verified review, support Q&A"
+R08,6,"Seller storefront, verification, rating, follow",4;6,screens;api,approved visibility and own follow
+R09,6,"Grouped cart, addresses, shipping, quote/checkout, appropriate guest checkout",6;7,architecture;api,"grouped totals, verified guest guard or disabled"
+R10,6,"Orders, suborders payment shipment cancellation return refund",7;8;9,data;api,parent and eligible transitions
+R11,6,Account preferences security notifications support,3;6;10,screens;api,private account scope
+R12,7,Seller onboarding business docs and payout verification,4;9,data;api,KYC review and private documents
+R13,7,Seller pending/approve/reject/suspend/review restriction,4;5;10,data;api,suspended seller blocked historical auditable
+R14,7,Seller dashboard management products variants inventory fulfillment analytics wallet,5;9,data;api;screens,"seller own and exact stock, real scoped metrics"
+R15,8,Operator overview seller/product/order/finance marketing support settings,10,screens;api,scoped role deny and actual aggregate
+R16,9.1,Seller data isolation backend and minimum fulfillment information,3;5;7;9;11,architecture;data,cross-seller read/write denial
+R17,9.2,"One parent per checkout, per seller suborders shipping commission",7,data;architecture;api,multi-seller exact sum and snapshots
+R18,9.3,"Define commission base, discounts/tax/shipping and reversal",7;9,architecture;data,exact component allocation/rounding
+R19,9.4,"Immutable ledger payment, fees, payable, holds, refund, adjustment payouts; no balance editing",8;9;10,data;architecture,"balanced journals, derived available, double spend guard"
+R20,"9.5,10","Provider eligibility/KYC settlement/refunds/payout, no assumed split; bKash Nagad SSLCommerz/COD adapters",8;9;12,architecture;roadmap,"signed sandbox, regulatory/provider proof before live"
+R21,9.6,Atomic stock reserved once movement history and release,5;7,data;architecture,concurrent last stock and expiration tests
+R22,10,Currencies decimal-safe rates/time; tax-inclusive/exclusive and customs HS,7;8;10;12,data;architecture,FX/tax round and unsupported countries
+R23,11,"Shipping zones flat/weight/free threshold/carrier, tracking, snapshots",7;9;12,data;api,"unsupported destination, events replay"
+R24,12,"Next backend, media, Zod, cache optional, tests observability backup",2;3;11;12,architecture;roadmap,local reproducibility and restore
+R25,13,Normalized data inventory FKs unique/check indexes decimal timestamps deletion,3,data;erd,actual Prisma migration/constraints
+R26,14,"Auth hash/recovery roles/tenant validation SQL injection XSS CSRF rate, uploads",3;4;5;11,architecture;api,security negative tests
+R27,14,"Webhook signature idempotency no raw card/keys, audit sensitive actions",8;9;10;11,data;architecture,duplicate/mismatch and privilege guard
+R28,14,Privacy consent retention export/deletion and consumer rules,3;10;12,architecture;roadmap,policy/approved access
+R29,15,Latency/pagination/compressed media offline retry a11y SEO and metrics,2;5;6;11,tokens;architecture;roadmap,measure performance and no clipping
+R30,16,"Multi seller, isolation, concurrent stock, replay, partial refund, suspension, invalid coupon, admin deny, payout, 360 width",7;8;9;10;11,roadmap,all explicit acceptance scenarios
+R31,"17,19","12 phased implementation; inspect before code, design artifacts, tests each phase and progress",1;2;3;4;5;6;7;8;9;10;11;12,all phase1 artifacts,"phase checkpoints, no unstructured code"
+R32,"18,19",Three clients one backend audited finance and genuine integration status/test readiness,11;12,roadmap,full integration and real device where available
+R33,19,Source migrations seeds env examples tests setup deploy config security final report,3;11;12,architecture;roadmap,verified deliverables
+R34,20,Legal and launch checklist terms/KYC/security backup monitor controlled cohort,12,roadmap,separate eligibility credentials and approval
+R35,"1,19","Preserve current SalesSathi customer/owner role contract, no legacy mutation; new separate dev scope",1;3;12,current-state;architecture,"current refs unchanged, no live data"

@@ -1,0 +1,13 @@
+{
+  "status": "implemented-local-only",
+  "prefix": "/v1",
+  "public": ["GET /catalog?q=&category=&brand=&seller=&cursor=", "GET /catalog/{productId}", "GET /catalog/taxonomy", "GET /catalog/images/{imageId}", "GET /catalog/fixture", "GET /storefronts/{slug}"],
+  "sellerOwnerApproved": ["GET /sellers/{sellerId}/catalog", "POST /sellers/{sellerId}/catalog", "PATCH /sellers/{sellerId}/catalog/{productId}", "POST /sellers/{sellerId}/catalog/{productId}/state", "POST /sellers/{sellerId}/catalog/{productId}/variants", "POST /sellers/{sellerId}/catalog/{productId}/inventory", "POST /sellers/{sellerId}/catalog/{productId}/images"],
+  "adminCatalogModerate": ["GET /admin/catalog", "POST /admin/catalog/{productId}/decision"],
+  "adminCatalogManage": ["GET /admin/taxonomy", "POST /admin/categories", "POST /admin/brands"],
+  "write": "strict JSON + existing web cookie and exact origin; explicit confirmed:true, UUID Idempotency-Key, compare revisions where applicable; stock requires expectedInventoryRevision and expectedStock",
+  "price": "unsigned decimal string in minor units, currency one of BDT/USD/GBP/EUR/AED, scale 2",
+  "images": "generated fixture PNG only; no external URLs or real uploads",
+  "limits": "public 20 records per cursor, private 100 QA items, 50 variants and 8 synthetic image attachments per listing",
+  "notProduction": true
+}

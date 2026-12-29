@@ -1,0 +1,1 @@
+PASS phase2 source constraints: native RN not WebView, shared token/in-memory fixtures, pinned packages, separate Next routes, accessibility and honest disabled states.

@@ -1,0 +1,12 @@
+- Clearing android
+✔ Cleared android code
+- Creating native directory (./android)
+✔ Created native directory
+- Updating package.json
+✔ Updated package.json | no changes
+- Running prebuild
+» android: userInterfaceStyle: Install expo-system-ui in your project to enable this feature.
+- Running prebuild
+✔ Finished prebuild
+PREBUILD_EXIT=0
+PASS generated main no backup/no cleartext; debug-only explicit loopback domains, no public cleartext; generated project only, actual APK/manifest merge/device pending

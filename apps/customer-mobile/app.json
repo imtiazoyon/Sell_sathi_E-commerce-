@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "SalesSathi MarketPro",
+    "slug": "salessathi-marketpro-preview",
+    "version": "0.0.2",
+    "scheme": "marketpro-dev",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "./plugins/with-local-android-security"
+    ],
+    "android": {
+      "package": "com.salessathi.marketpro.dev",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.salessathi.marketpro.dev"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

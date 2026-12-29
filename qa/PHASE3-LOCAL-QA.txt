@@ -1,0 +1,32 @@
+waiting for server to start.... done
+server started
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "marketpro_dev", schema "public" at "127.0.0.1:54119"
+
+2 migrations found in prisma/migrations
+
+Applying migration `202612290001_foundation`
+Applying migration `202612290002_integrity`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 202612290001_foundation/
+    └─ migration.sql
+  └─ 202612290002_integrity/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+PASS isolated database / runtime privileges { db: 'marketpro_dev', listen: '127.0.0.1', port: '54119', tables: 76 }
+PASS synthetic seed: currencies, 8 identities, 3 seller statuses/memberships, 2 isolated SKU/inventory fixtures, 2 operator scopes, no real records.
+PASS strict registration, duplicate/no extra mail, one-use verify, hashed tokens, native bearer and refresh replay revocation
+PASS recovery one-use, password reset invalidates sessions, server TTL, expired access/challenge, logout revoke and retry
+PASS separate web cookie context, CSRF, approved/pending/suspended seller scope, cross-seller denied, admin scoped permission, rotation/logout and audit
+PASS actual PostgreSQL RLS scope released after transaction, runtime no role grant, composite foreign tenant rejection, Decimal exact and stock check
+PASS decimal exact large balanced journal, immutable rows, no late insertion, unbalanced rollback
+PASS bounded request and persistent atomic rate bucket
+PASS actual local API/PostgreSQL foundation; no external calls or real business records.
+PASS actual Next browser local proxy sign-in/reload, own seller and operator scope, separate HttpOnly cookies, log out isolated audiences, no external requests or JS errors
+PASS local PostgreSQL/API test processes stopped

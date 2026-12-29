@@ -1,0 +1,31 @@
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 250ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1570ms
+  Running TypeScript ...
+  Finished TypeScript in 3.0s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/19) ...
+  Generating static pages using 7 workers (4/19) 
+  Generating static pages using 7 workers (9/19) 
+  Generating static pages using 7 workers (14/19) 
+✓ Generating static pages using 7 workers (19/19) in 755ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├   /[section]
+│ ├ ● /overview
+│ ├ ● /sellers
+│ ├ ● /products
+│ └ ● [+12 more paths]
+├ ○ /login
+└ ƒ /marketpro-api/[...route]
+
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+

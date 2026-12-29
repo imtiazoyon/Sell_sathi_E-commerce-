@@ -1,0 +1,21 @@
+{
+  "name": "@marketpro/web-ui",
+  "version": "0.0.2",
+  "private": true,
+  "main": "index.tsx",
+  "types": "index.tsx",
+  "peerDependencies": {
+    "react": "19.3.0",
+    "next": "16.5.3"
+  },
+  "dependencies": {
+    "@marketpro/design": "workspace:*",
+    "@marketpro/i18n": "workspace:*",
+    "@marketpro/prototype": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
+  }
+}

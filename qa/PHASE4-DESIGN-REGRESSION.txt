@@ -1,0 +1,19 @@
+PASS Expo web home frame 360 800
+PASS Expo web home frame 375 812
+PASS Expo web home frame 390 844
+PASS Expo web home frame 393 873
+PASS Expo web home frame 412 915
+PASS Expo web home frame 430 932
+PASS two-column grid and measured square product/hero and touch targets
+PASS native-component web interactions: local variant, sample cart, checkout disabled, filter/no result/loading/error/retry and Bangla
+PASS Next seller 360 800
+PASS Next seller 768 1024
+PASS Next seller 1024 768
+PASS Next seller 1440 900
+PASS Next seller keyboard skip navigation, module routes, readonly and disabled mutation controls
+PASS Next admin 360 800
+PASS Next admin 768 1024
+PASS Next admin 1024 768
+PASS Next admin 1440 900
+PASS Next admin keyboard skip navigation, module routes, readonly and disabled mutation controls
+PASS no external browser requests or page errors. Expo web and Next local only, not Android/iOS runtime.

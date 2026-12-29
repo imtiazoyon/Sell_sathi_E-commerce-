@@ -1,0 +1,10 @@
+requirement,implementation,status
+Versioned commission rules & history,seller/category/default precedence and immutable snapshots,local tested
+Exact seller/platform discount base and fee,Decimal/BigInt half-up and integer proration,local tested
+Pending available held recovery wallet,immutable balanced journal derived projections,local tested
+Delivery hold and release,paid delivered no pending refund and local seven-day policy,local tested
+Paid refund reversal and recovery,affected qty and funding allocations,local tested
+Withdrawal approval rejection cancel,exact hold idempotent local payout record,local tested
+Seller dashboard analytics and admin finance,scoped actual Next workspaces,actual browser tested
+Reconciliation,cash capture-refund-payout vs exact journal,local synthetic only
+Real payout bank provider and agreements,disabled,not implemented

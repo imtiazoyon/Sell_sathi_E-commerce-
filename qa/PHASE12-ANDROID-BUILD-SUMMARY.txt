@@ -1,0 +1,8 @@
+Native Android debug assembly attempt: NOT BUILT; no APK or device result.
+Actual official SDK37.0/platform, Build Tools37, NDK27.1.12297006, CMake3.30.5, ADB37.0.4 and Gradle9.4.1 downloaded and checksum verified; official Expo SDK58 template 58.0.41 SHA512 verified. Separate dev certificate generated only in disposable native build folder; private keystore not included in deliverable. Customer application source and app manifest/plugin byte-identical to final source checkpoint.
+Initial Gradle failed plugin resolution due inherited tool proxy unavailable. Retry via the already authorized environment HTTPS proxy with TLS validation kept resolved official Foojay/Kotlin/React Native/Expo/AGP9.2.1 plugins; actual native module configuration and 28 Gradle tasks completed. Final Gradle run 14m18s, exit 1:
+  Could not determine the dependencies of task ':app:compileDebugJavaWithJavac'.
+  Failed to install the following Android SDK packages as some licences have not been accepted.
+    platforms;android-37.0 Android SDK Platform 37.0
+  To build this project, accept the SDK license agreements and install the missing components using Android Studio SDK Manager.
+No license acceptance fabricated or bypassed, no SDK downgraded, no external fee or EAS. Exact official SDK platform agreement must be reviewed/accepted by authorized operator; use SDK Manager. A genuine APK cannot be claimed. No physical Android or iOS device available/tested. Native JavaScript bundles, Android prebuild and generated security manifests are verified separately only. Use working local Expo web preview meanwhile. Native app remains development-only, exact loopback API + Metro and authorized USB reverse after actual debug assembly.

@@ -1,0 +1,45 @@
+waiting for server to start.... done
+server started
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "marketpro_dev", schema "public" at "127.0.0.1:58073"
+
+4 migrations found in prisma/migrations
+
+Applying migration `202612290001_foundation`
+Applying migration `202612290002_integrity`
+Applying migration `202612290003_seller_onboarding`
+Applying migration `202612290004_catalogue`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 202612290001_foundation/
+    └─ migration.sql
+  └─ 202612290002_integrity/
+    └─ migration.sql
+  └─ 202612290003_seller_onboarding/
+    └─ migration.sql
+  └─ 202612290004_catalogue/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+PASS isolated database / runtime privileges { db: 'marketpro_dev', listen: '127.0.0.1', port: '58073', tables: 78 }
+PASS synthetic seed: currencies, 8 identities, 3 seller statuses/memberships, 2 isolated SKU/inventory fixtures, 2 operator scopes, no real records.
+PASS strict registration, duplicate/no extra mail, one-use verify, hashed tokens, native bearer and refresh replay revocation
+PASS recovery one-use, password reset invalidates sessions, server TTL, expired access/challenge, logout revoke and retry
+PASS separate web cookie context, CSRF, approved/pending/suspended seller scope, cross-seller denied, admin scoped permission, rotation/logout and audit
+PASS actual PostgreSQL RLS scope released after transaction, runtime no role grant, composite foreign tenant rejection, Decimal exact and stock check
+PASS decimal exact large balanced journal, immutable rows, no late insertion, unbalanced rollback
+PASS bounded request and persistent atomic rate bucket
+PASS actual local API/PostgreSQL foundation; no external calls or real business records.
+PASS actual Next browser local proxy sign-in/reload, own seller and operator scope, separate HttpOnly cookies, log out isolated audiences, no external requests or JS errors
+PASS distinct seller registration/verify, no customer/operator self grant, concurrency/idempotent application, role and cross-tenant denial
+PASS synthetic doc only, request-info/reject/resubmit, revision+decision race, audited approval, explicit publish, suspension hides, reactivation requires republish
+PASS actual PostgreSQL private verification RLS transaction release, immutable review history, published-only DB constraint, sanitized audit
+PASS Phase4 actual seller API synthetic end-to-end; no actual identity docs/payout/legal verification or production changes
+PASS actual browser synthetic seller registration/verification/sign-in/application/doc metadata, scoped admin approval, seller publication and public DTO, 360/768/1440 widths, no external requests/errors
+PASS Phase5 two sellers, duplicate SKU per tenant, exact 20-digit minor price, stock revision race and immutable movement, synthetic invalid image, moderation reject/resubmit, public seller filters, suspend hides
+PASS actual browser seller draft, variant, inventory, synthetic image, submit, admin approval and public search, responsive 360/768/1440
+PASS local PostgreSQL/API test processes stopped

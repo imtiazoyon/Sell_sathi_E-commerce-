@@ -1,0 +1,9 @@
+requirement,phase4 implementation,status,remaining
+R08,Approved + explicitly published storefront public safe DTO,local implementation,Public catalog and actual seller listings Phase5/6
+R12,Distinct seller registration verified applicant and own synthetic KYC metadata,local implementation,Real legally required documents/KYC provider and payout eligibility separate approvals
+R13,PENDING MORE_INFO REJECTED APPROVED SUSPENDED and reactivation with explicit republish,local implementation,Production legal policy/notifications
+R15,Operator seller.review queue and decisions scoped by privilege,local implementation,Product/finance/support/admin remaining phases
+R16,Own seller/applicant actor proof transaction guards and private metadata RLS,local implementation,Future domain endpoints extend scoped repo tests
+R26,Existing auth and fixed-audience BFF Origin/context plus idempotency-key/revision guards,local implementation,Full production security audit
+R27,Immutable review events and safe actor audits,local implementation,Payment/ledger operations later
+R31,Sequential phase and real local DB/browser tests no live changes,phase4,Phase5 catalog

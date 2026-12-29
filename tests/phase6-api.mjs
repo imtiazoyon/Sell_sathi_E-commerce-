@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';import http from 'node:http';import fs from 'node:fs/promises';import path from 'node:path';import {randomUUID} from 'node:crypto';import pg from '../packages/db/node_modules/pg/lib/index.js';
+const base='http://127.0.0.1:3003/v1',sellerOrigin='http://127.0.0.1:3001',adminOrigin='http://127.0.0.1:3002',pw=process.env.MP_FIXTURE_PASSWORD;
+function req(route,{method='POST',body,headers={}}={}){return new Promise((resolve,reject)=>{const raw=body===undefined?undefined:JSON.stringify(body);const rq=http.request(base+route,{method,headers:{...(raw===undefined?{}:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(raw)}),...headers}},r=>{let out='';r.on('data',c=>out+=c);r.on('end',()=>{try{resolve({status:r.statusCode,body:JSON.parse(out),cookies:r.headers['set-cookie']||[]})}catch(e){reject(e)}})});rq.on('error',reject);if(raw!==undefined)rq.write(raw);rq.end()})}
+function ex(r,s,code){assert.equal(r.status,s,JSON.stringify({status:r.status,code:r.body?.error?.code,expected:s}));if(code)assert.equal(r.body.error.code,code);return r}
+async function login(email,audience){const origin=audience==='SELLER'?sellerOrigin:adminOrigin;const r=ex(await req('/auth/login',{body:{email,password:pw,audience,clientType:'WEB'},headers:{Origin:origin}}),200);assert.equal(r.cookies.length,2);return {headers:{Origin:origin,'x-marketpro-audience':audience,Cookie:r.cookies.map(x=>x.split(';')[0]).join('; ')},body:r.body}}
+function get(url,h={}){return req(url,{method:'GET',headers:h})}
+function post(url,h,body,k=randomUUID(),method='POST'){return req(url,{method,body,headers:{...h,'Idempotency-Key':k}})}
+const db=new pg.Client({connectionString:process.env.MP_OWNER_URL}),runtime=new pg.Client({connectionString:process.env.MP_APP_URL});await db.connect();await runtime.connect();
+const sid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+async function buyer(name){const r=ex(await req('/auth/login',{body:{email:name+'@example.invalid',password:pw,audience:'CUSTOMER',clientType:'MOBILE'}}),200);return {Authorization:'Bearer '+r.body.accessToken}}
+try{
+ const a=await buyer('buyer1'),b=await buyer('buyer2'),admin=(await login('operator@example.invalid','ADMIN')).headers,seller=(await login('seller1@example.invalid','SELLER')).headers;
+ let s=ex(await get('/seller/applications/'+sid(20),seller),200).body;s=ex(await post('/admin/sellers/'+sid(20)+'/decision',admin,{decision:'REACTIVATE',reasonCode:'REACTIVATE_FIXTURE',expectedRevision:s.revision,confirmed:true}),200).body;
+ ex(await post('/sellers/'+sid(20)+'/profile',seller,{slug:s.slug,publicName:'Synthetic store 20',description:'Local QA',published:true,expectedRevision:s.revision,confirmed:true},randomUUID(),'PATCH'),200);
+ // Seed second vendor stock through authorized seller stock API (no reservation).
+ const two=(await login('seller2@example.invalid','SELLER')).headers;let products=ex(await get('/catalog?q=jade'),200).body.records;assert.equal(products.length,2);
+ const p1=products.find(p=>p.seller.slug==='synthetic-seller1'),p2=products.find(p=>p.seller.slug==='synthetic-seller2');const v1=p1.variants[0],v2=p2.variants[0];
+ const private2=ex(await get('/sellers/'+sid(21)+'/catalog',two),200).body.records.find(p=>p.id===p2.id);const i2=private2.variants[0].inventory;
+ ex(await post('/sellers/'+sid(21)+'/catalog/'+p2.id+'/inventory',two,{variantId:v2.id,expectedStock:i2.onHand,expectedInventoryRevision:i2.revision,onHand:7,confirmed:true}),200);
+ ex(await get('/customer/cart'),401);ex(await get('/customer/cart',seller),403);ex(await get('/customer/wishlist',admin),403);
+ const change=(v,quantity,expectedCartRevision)=>({variantId:v.id,quantity,currencyCode:v.currencyCode,expectedCartRevision,expectedPriceMinor:v.priceMinor,expectedVariantRevision:v.revision});
+ const first=change(v1,2,0),key=randomUUID();const race=await Promise.all([post('/customer/cart',a,first,key),post('/customer/cart',a,first,key)]);race.forEach(x=>ex(x,200));assert.deepEqual(race[0].body,race[1].body);let c=race[0].body.carts[0];assert.equal(c.items.length,1);assert.equal(c.readySubtotalMinor,(BigInt(v1.priceMinor)*2n).toString());
+ ex(await post('/customer/cart',a,{...first,quantity:3},key),409,'IDEMPOTENCY_CONFLICT');ex(await post('/customer/cart',a,change(v2,1,0)),409,'STALE_CART');ex(await post('/customer/cart',a,{...change(v2,1,c.revision),expectedPriceMinor:'1'}),409,'OFFER_CHANGED');ex(await post('/customer/cart',a,change(v2,99,c.revision)),409,'INSUFFICIENT_STOCK');
+ c=ex(await post('/customer/cart',a,change(v2,1,c.revision)),200).body.carts[0];assert.equal(c.items.length,2);assert.equal(c.readySubtotalMinor,(BigInt(v1.priceMinor)*2n+BigInt(v2.priceMinor)).toString());assert.equal(ex(await get('/customer/cart',b),200).body.carts.length,0);
+ ex(await post('/customer/wishlist',a,{productId:p1.id,saved:true}),200);assert.equal(ex(await get('/customer/wishlist',b),200).body.records.length,0);
+ const address={label:'Synthetic home',country:'BD',region:'Synthetic region',city:'Synthetic city',postalCode:null,addressLine:'Fixture address only',phone:null,confirmed:true};
+ const ad=ex(await post('/customer/addresses',a,address),200).body.records[0];ex(await post('/customer/addresses/'+ad.id,b,{...address,expectedRevision:ad.revision},randomUUID(),'PATCH'),404);assert.equal(ex(await get('/customer/addresses',b),200).body.records.length,0);
+ ex(await post('/customer/addresses/'+ad.id,a,{...address,expectedRevision:ad.revision+1},randomUUID(),'PATCH'),409);ex(await post('/customer/addresses/'+ad.id+'/remove',a,{expectedRevision:ad.revision,confirmed:true}),200);
+ await runtime.query('BEGIN');await runtime.query("select set_config('marketpro.buyer_id',$1,true)",[sid(2)]);assert.equal((await runtime.query('select count(*)::int n from "CartItem"')).rows[0].n,0);await runtime.query('ROLLBACK');assert.equal((await runtime.query('select count(*)::int n from "Cart"')).rows[0].n,0);
+ // Change observed offer without publishing stale approval; synthetic owner SQL isolates price revision test.
+ await db.query('update "ProductVariant" set "priceMinor"="priceMinor"+1,revision=revision+1 where id=$1',[v1.id]);
+ c=ex(await get('/customer/cart',a),200).body.carts[0];assert.equal(c.items.find(x=>x.variantId===v1.id).state,'PRICE_OR_VARIANT_CHANGED');assert.equal(c.readySubtotalMinor,v2.priceMinor);
+ let s1=ex(await get('/seller/applications/'+sid(20),seller),200).body;ex(await post('/admin/sellers/'+sid(20)+'/decision',admin,{decision:'SUSPEND',reasonCode:'POLICY_PAUSE',expectedRevision:s1.revision,confirmed:true}),200);
+ c=ex(await get('/customer/cart',a),200).body.carts[0];assert.equal(c.items.find(x=>x.variantId===v1.id).state,'UNAVAILABLE');assert.equal(ex(await get('/customer/wishlist',a),200).body.records[0].state,'UNAVAILABLE');const replayHidden=ex(await post('/customer/cart',a,first,key),200).body.carts[0].items.find(x=>x.variantId===v1.id);assert.equal(replayHidden.state,'UNAVAILABLE');assert.equal(replayHidden.title,undefined);assert.equal(replayHidden.seller,undefined);
+ c=ex(await post('/customer/cart',a,{currencyCode:v1.currencyCode,variantId:v1.id,quantity:0,expectedCartRevision:c.revision}),200).body.carts[0];assert.equal(c.items.length,1);
+ ex(await post('/customer/wishlist',a,{productId:p1.id,saved:false}),200);
+ // Reactivate for browser shopper fixture; publication remains explicit.
+ s1=ex(await get('/seller/applications/'+sid(20),seller),200).body;s1=ex(await post('/admin/sellers/'+sid(20)+'/decision',admin,{decision:'REACTIVATE',reasonCode:'REACTIVATE_FIXTURE',expectedRevision:s1.revision,confirmed:true}),200).body;ex(await post('/sellers/'+sid(20)+'/profile',seller,{slug:s1.slug,publicName:'Synthetic store 20',description:'Local QA',published:true,expectedRevision:s1.revision,confirmed:true},randomUUID(),'PATCH'),200);
+ await db.query('update "Session" set "accessExpiresAt"=clock_timestamp()-interval \'1 second\' where "userId"=$1',[sid(1)]);ex(await get('/customer/cart',a),401);
+ console.log('PASS Phase6 native bearer buyer scope, exact BigInt 20-digit price, explicit multi-seller cart, concurrent idempotency, stale revision/offer/stock, private wishlist/address/RLS, hidden items no stale replay, session expiry');
+}finally{await db.end();await runtime.end()}

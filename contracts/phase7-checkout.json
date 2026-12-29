@@ -1,0 +1,13 @@
+{
+ "status":"implemented-local-only",
+ "buyer":["POST /v1/customer/checkout/quote","GET /v1/customer/checkout/quote/{id}","POST /v1/customer/checkout/quote/{id}/confirm","POST /v1/customer/checkout/quote/{id}/release","GET /v1/customer/orders","POST /v1/customer/orders/{sellerOrderId}/cancel"],
+ "sellerOwner":["GET /v1/sellers/{sellerId}/orders","POST /v1/sellers/{sellerId}/orders/{sellerOrderId}/action"],
+ "quoteLifetimeSeconds":600,
+ "quoteRequired":"cartId, expectedCartRevision, addressId, expectedAddressRevision, currencyCode, confirmed:true, optional couponCode",
+ "confirmRequired":"snapshotHash, confirmed:true, payment:COD_SIMULATION, UUID Idempotency-Key",
+ "scope":"buyer own parent and address; seller approved OWNER own suborders; no other seller/private address exposed",
+ "pricing":"exact minor-unit strings, configured synthetic zone/tax/coupon only, no FX",
+ "payment":"COD_PENDING synthetic only; no provider/no actual payment",
+ "expiration":"transactional exactly-once lazy sweep during authenticated checkout/order operations",
+ "providerEnabled":false
+}

@@ -1,0 +1,13 @@
+{
+ "status":"implemented-local-only-disabled-by-default",
+ "providerModes":["LOCAL_PROVIDER_SIM","LOCAL_COD_SIM"],
+ "externalAdapters":{"bKash":"DISABLED","Nagad":"DISABLED","SSLCommerz":"DISABLED","international":"DISABLED"},
+ "buyer":["POST /v1/customer/orders/{id}/payment","POST /v1/customer/orders/{id}/refund-request","GET /v1/customer/orders"],
+ "adminPaymentManage":["GET /v1/admin/payments","POST /v1/admin/payments/{orderId}/cod","POST /v1/admin/payments/{paymentId}/simulate"],
+ "adminPaymentRefund":["GET /v1/admin/refunds","POST /v1/admin/refunds/{returnRequestId}/decision"],
+ "signedWebhook":"POST /v1/payments/local/webhook, exact raw-body HMAC-SHA256 timestamp.raw, x-mp-timestamp, x-mp-signature, ±300s, UUID event id and exact payment/order/ref/currency/amount",
+ "currency":"exact minor units; no FX",
+ "refundPolicy":"paid per-item qty, pre-shipment cancel stock restored and final full-suborder shipping refund; delivered return only receipt confirmation, optional restock, no shipping refund",
+ "ledger":"local platform clearing asset/liability balanced entries; no actual seller wallet credit",
+ "realPayment":false
+}

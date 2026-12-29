@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';const read=x=>fs.readFileSync(x,'utf8');
+const c=read('apps/api/src/catalog.ts'),m=read('packages/db/prisma/migrations/202612290004_catalogue/migration.sql'),b=read('packages/web-ui/api-proxy.ts'),a=read('apps/api/app/v1/[...route]/route.ts');
+for(const token of ['expectedInventoryRevision','expectedStock','STOCK_RESERVED','PRODUCT_SUBMIT','SUBMISSION_REQUIRED','IDEMPOTENCY_CONFLICT','APPROVED_SELLER_REQUIRED','set_config','FOR UPDATE','createHash','SYNTHETIC_IMAGE_ONLY','toFixed(0)'])assert(c.includes(token),token);
+for(const token of ['catalog_public_product','catalog_public_variant','catalog_public_inventory','catalog_public_image','storefrontPublished','catalog_active_moderation','catalog_stock_limit'])assert(m.includes(token),token);
+assert(b.includes('SHELL_CONTEXT_DENIED')&&b.includes('catalogAllowed'));assert(a.includes('catalog.moderate'));assert(read('packages/web-ui/catalog.tsx').includes('PublicCatalog'));console.log('PASS Phase5 source contract: scoped actions, revisions, immutable inventory movement reuse, strict image, approved storefront RLS, protected BFF, actual UI paths');

@@ -1,0 +1,1 @@
+PASS Phase3 source contract: 75 models, Decimal fields, composite seller FK, RLS and deferred ledger constraints, DB-clock expiry, independent local auth guards, native SecureStore and paired Prisma versions.

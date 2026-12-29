@@ -1,0 +1,7 @@
+import React,{useState} from 'react';
+import {View,Image} from 'react-native';
+import {useRouter} from 'expo-router';
+import {Screen,Label,Action,Card,usePreview} from '../src/ui';
+import {color} from '@marketpro/design';
+const steps=[['Discover thoughtfully','Explore a curated marketplace of independent sellers.'],['Shop across stores','Compare products and group items from different stores in one basket.'],['Track with confidence','See seller-level order progress and use support when you need it.']] as const;
+export default function Onboarding(){const [i,setI]=useState(0),r=useRouter();const {locale}=usePreview();return <Screen title="Welcome" back><Card style={{backgroundColor:'#e9ece3'}}><Image source={require('../assets/bag.jpg')} style={{width:'100%',aspectRatio:1,borderRadius:12}} accessibilityLabel="Illustrative design asset"/><Label kind="hero">{steps[i][0]}</Label><Label muted>{steps[i][1]}</Label><View style={{flexDirection:'row',gap:8,justifyContent:'center'}}>{steps.map((_,j)=><View key={j} accessible accessibilityLabel={`Step ${j+1}${i===j?', selected':''}`} style={{height:8,width:i===j?24:8,borderRadius:8,backgroundColor:i===j?color.accent:color.border}}/>)}</View><Action label={i===steps.length-1?'Get started':'Next'} onPress={()=>i===steps.length-1?r.replace('/'):setI(i+1)}/><Action label="Skip" secondary onPress={()=>r.replace('/')}/><Label kind="metadata" muted>Onboarding preview; persistence begins in later phase.</Label></Card></Screen>}

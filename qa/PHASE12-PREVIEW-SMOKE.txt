@@ -1,0 +1,51 @@
+waiting for server to start.... done
+server started
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "marketpro_dev", schema "public" at "127.0.0.1:52682"
+
+9 migrations found in prisma/migrations
+
+Applying migration `202612290001_foundation`
+Applying migration `202612290002_integrity`
+Applying migration `202612290003_seller_onboarding`
+Applying migration `202612290004_catalogue`
+Applying migration `202612290005_customer`
+Applying migration `202612290006_checkout`
+Applying migration `202612290007_payments`
+Applying migration `202612290008_finance`
+Applying migration `202612290009_platform`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 202612290001_foundation/
+    └─ migration.sql
+  └─ 202612290002_integrity/
+    └─ migration.sql
+  └─ 202612290003_seller_onboarding/
+    └─ migration.sql
+  └─ 202612290004_catalogue/
+    └─ migration.sql
+  └─ 202612290005_customer/
+    └─ migration.sql
+  └─ 202612290006_checkout/
+    └─ migration.sql
+  └─ 202612290007_payments/
+    └─ migration.sql
+  └─ 202612290008_finance/
+    └─ migration.sql
+  └─ 202612290009_platform/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+PASS isolated database / runtime privileges { db: 'marketpro_dev', listen: '127.0.0.1', port: '52682', tables: 78 }
+PASS synthetic seed: currencies, 8 identities, 3 seller statuses/memberships, 2 isolated SKU/inventory fixtures, 2 operator scopes, no real records.
+PASS explicit preview-only two published synthetic offers and one synthetic address; no orders or payments
+PASS actual local service health, two visible synthetic offers, verified customer/seller/admin via fixed-audience BFF login/me/logout.
+Customer: http://127.0.0.1:8081 | Seller: http://127.0.0.1:3001 | Admin: http://127.0.0.1:3002
+Private temporary test credentials: <private-runtime>/credentials.txt
+Payment simulator: false; no real payments or external services.
+PASS preview smoke; automatic shutdown
+PASS preview stopped; ephemeral synthetic data and runtime credentials removed

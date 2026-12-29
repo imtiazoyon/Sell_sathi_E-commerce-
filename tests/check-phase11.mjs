@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+const s=f=>fs.readFileSync(f,'utf8');
+const config=JSON.parse(s('apps/customer-mobile/app.json')).expo;
+assert.equal(config.android.package,'com.salessathi.marketpro.dev');
+assert(config.plugins.includes('./plugins/with-local-android-security'));
+const plugin=s('apps/customer-mobile/plugins/with-local-android-security.js');
+assert(plugin.includes("debug")&&plugin.includes("cleartextTrafficPermitted=\"false\"")&&plugin.includes("android:allowBackup")&&!plugin.replace('http://schemas.android.com/apk/res/android','').includes('http://'));
+assert(s('apps/customer-mobile/src/local-auth.ts').includes('__DEV__')&&s('apps/customer-mobile/src/local-auth.ts').includes('AbortController'));
+assert(s('apps/api/src/finance.ts').includes("status:{in:['OPEN','IN_REVIEW']}")&&s('apps/api/src/finance.ts').includes('&&!pendingDispute'));
+assert(s('apps/api/src/platform.ts').includes("isolationLevel:'RepeatableRead'"));
+assert.equal(s('docs/traceability-phase11.csv').trim().split(/\r?\n/).length,36);
+assert(s('qa/PHASE11-FINAL-QA.txt').includes('PASS local PostgreSQL/API test processes stopped'));
+assert(s('qa/PHASE11-FINAL-QA.txt').includes('PASS Phase11 real Expo loading'));
+assert(s('qa/PHASE11-DEFAULT-OFF-QA.txt').includes('503'));
+assert(s('qa/phase11-android-secure-prebuild.log').includes('PASS generated main no backup/no cleartext'));
+console.log('PASS Phase11 source, full local QA and Android manifest proof checkpoints; not an APK/device or production release');

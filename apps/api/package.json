@@ -1,0 +1,24 @@
+{
+  "name": "@marketpro/api",
+  "version": "0.0.3",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3003",
+    "build": "next build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@marketpro/db": "workspace:*",
+    "@marketpro/contracts": "workspace:*",
+    "next": "16.5.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.2.3"
+  }
+}

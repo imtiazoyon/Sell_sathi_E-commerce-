@@ -1,0 +1,18 @@
+contrast text background 14.76
+contrast textSecondary background 6.86
+contrast onAccent accent 7.29
+contrast danger surface 7.19
+contrast success surface 7.05
+contrast warning surface 6.64
+PASS Phase1 artifact completeness, six screen frames, color contrast, 119 unique endpoint policies, 58 screens, 35 requirement rows, 12 sequential phase gates. Document/contract checks only, no app/runtime implementation.
+PASS phase2 source constraints: native RN not WebView, shared token/two-column native design (fixture or actual scoped data), pinned packages, separate Next routes, accessibility and honest disabled states.
+PASS Phase3 source contract: 75 models, Decimal fields, composite seller FK, RLS and deferred ledger constraints, DB-clock expiry, independent local auth guards, native SecureStore and paired Prisma versions.
+PASS Phase4 source constraints: additive 77 models, publish check, scoped RLS, immutable audit, transactional revision/idempotency, distinct seller applicant, fixed audience BFF, explicit synthetic fixture and approved-only storefront.
+PASS Phase5 source contract: scoped actions, revisions, immutable inventory movement reuse, strict image, approved storefront RLS, protected BFF, actual UI paths
+PASS Phase6 source: actual public marketplace screens, scoped buyer RLS/ownership, exact money, stale and replay guards, native secure store and fixed local browser boundary, checkout state explicit
+PASS Phase7 source: exact pricing, quote hash/TTL, atomic reservation/order, idempotency, scoped order views, immutable audit and COD simulation-only UI
+PASS Phase8 source: default-off local simulation, raw HMAC replay/amount checks, immutable balanced ledger, refund caps/quantity/stock, strict role and order UI projections
+PASS Phase9 source: exact versioned commission snapshots, immutable balanced seller accrual/reversal/release and recovery, scoped withdrawal holds/approval/reconciliation, actual UI paths
+PASS Phase10 source: honest admin metrics, explicit role/participant resources, verified review/public projection, bounded marketing/settings/notifications and coupon guard
+PASS Phase11 source, full local QA and Android manifest proof checkpoints; not an APK/device or production release
+PASS Phase12 local preview source, reproducibility, 35 original requirements and real backup/restore QA evidence; no production/device claim.

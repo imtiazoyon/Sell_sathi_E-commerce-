@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+const s=p=>fs.readFileSync(p,'utf8');
+assert(s('scripts/preview-local.sh').includes('127.0.0.1')&&s('scripts/preview-local.sh').includes('MP_LOCAL_PAYMENTS=false')&&s('scripts/preview-local.sh').includes('marketpro-preview-XXXXXXXX')&&s('scripts/preview-local.sh').includes('unset MP_OWNER_URL MP_APP_URL'));
+assert(s('scripts/prepare-local.sh').includes('pnpm install --frozen-lockfile --ignore-scripts')&&s('scripts/prepare-local.sh').includes('CHECKPOINT_DISABLE=1'));
+assert(s('scripts/guard-local-source.sh').includes('com.salessathi.marketpro.dev')&&s('scripts/guard-local-source.sh').includes('Unexpected environment file'));
+assert(JSON.parse(s('tests/browser-tools/package.json')).dependencies['playwright']==='1.66.1'&&JSON.parse(s('tests/browser-tools/package.json')).dependencies['@sparticuz/chromium']==='158.0.1');
+assert(s('scripts/start-mobile-local.sh').includes('start --localhost --port 8081'));
+assert(s('tests/phase12-backup.mjs').includes('pg_dump')&&s('tests/phase12-backup.mjs').includes('pg_restore')&&s('tests/phase12-backup.mjs').includes('assert.deepEqual(await fingerprints(b),fingerprintsBefore)'));
+assert(s('qa/PHASE12-STANDALONE-BROWSER-QA.txt').includes('78 table count+content fingerprints match')&&s('qa/PHASE12-STANDALONE-BROWSER-QA.txt').includes('PASS local PostgreSQL/API test processes stopped'));
+assert(s('qa/PHASE12-FINAL-INTEGRATED-QA.txt').includes('78 table count+content fingerprints match')&&s('qa/PHASE12-FINAL-INTEGRATED-QA.txt').includes('PASS local PostgreSQL/API test processes stopped'));
+assert(s('qa/PHASE12-PREVIEW-SMOKE.txt').includes('PASS preview stopped; ephemeral synthetic data and runtime credentials removed'));
+assert(s('qa/PHASE12-NATIVE-PREVIEW-SMOKE.txt').includes('port 8081 reserved')&&s('qa/PHASE12-NATIVE-PREVIEW-SMOKE.txt').includes('PASS local service logs exclude generated fixture password'));
+assert(s('qa/phase12-clean-package-prepare-final.log').includes('CLEAN_PREPARE_EXIT=0')&&s('qa/PHASE12-CLEAN-PACKAGE-SMOKE.txt').includes('CLEAN_PREVIEW_EXIT=0'));
+assert(s('qa/PHASE12-FINAL-CLEAN-LAUNCH-QA.txt').includes('CLEAN_GUARD_PREVIEW_EXIT=0'));
+assert(s('qa/PHASE12-ANDROID-BUILD-SUMMARY.txt').includes('NOT BUILT'));
+assert.equal(s('docs/traceability-phase12.csv').trim().split(/\r?\n/).length,36);
+console.log('PASS Phase12 local preview source, reproducibility, 35 original requirements and real backup/restore QA evidence; no production/device claim.');

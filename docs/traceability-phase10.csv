@@ -1,0 +1,10 @@
+requirement,implementation,status
+Permission-scoped operator overview,exact currency local capture/refund/commission/order snapshots,local test
+Platform minimum order/audit and own scopes,read-only projections,local test
+Buyer/seller/admin participant support,revisioned threads and immutable role messages,local test
+Dispute lifecycle,own suborder linked support no auto refund,local test
+Verified reviews,delivered paid unfully-refunded moderation public,local test
+Private in-app notifications and profile,recipient RLS and own display name,local test
+Marketing settings,catalog verified target and typed safe text/whitelist,local test
+Coupons,enabled/date/scope/min/cap/revision checkout,local test
+Real marketing KYC provider and push,disabled or deferred,not implemented

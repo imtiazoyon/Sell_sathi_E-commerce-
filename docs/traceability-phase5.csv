@@ -1,0 +1,9 @@
+requirement,implementation,status
+Seller catalogue and variants,apps/api/src/catalog.ts + Seller catalog workspace,local QA
+Stock revisions and movement,SQL migration 004 + inventory expected stock transaction,local QA
+Admin moderated listing,exact audited submit and scoped decision,local QA
+Categories and brand,admin taxonomy & category revision/brand create,local QA partial brand edit not implemented
+Images,canonical bounded synthetic PNG metadata / preview,local fixture only
+Public discovery search,approved published active RLS + filters/keyset,local QA
+Customer app catalog/cart,Phase6,not started
+Checkout oversell and reservations,Phase7,not started

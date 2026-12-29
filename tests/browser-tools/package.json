@@ -1,0 +1,1 @@
+{"name":"marketpro-standalone-browser-qa","version":"0.0.1","private":true,"packageManager":"pnpm@11.25.0","dependencies":{"playwright":"1.66.1","@sparticuz/chromium":"158.0.1"}}

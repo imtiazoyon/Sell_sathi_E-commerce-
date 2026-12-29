@@ -1,0 +1,9 @@
+requirement,implementation,status
+Server-authoritative per-seller exact quote,checkout.ts and synthetic SQL rule fixtures,local actual PG/HTTP + browser tested
+Discount tax shipping snapshots and no unsupported FX,exact arithmetic and configured zones,local tested
+Quote TTL replacement/resume reserve/release,Quote and StockReservation + global/order locks,local tested lazy cleanup only
+Parent and seller suborder creation,atomic confirm with immutable snapshots and movements,local tested
+Final-unit concurrent buyers and purchase,actual PostgreSQL and HTTP races,local tested
+Buyer and seller history/partial cancellation,role-owned DTOs + audited state engine and actual screens,local tested
+Real paid checkout/refunds,Phase8 provider simulation/adapter gate,not implemented in phase7
+Physical delivery and actual shipping prices,external/provider and legal configuration,not implemented

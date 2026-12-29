@@ -1,0 +1,1 @@
+PASS Phase4 source constraints: additive 77 models, publish check, scoped RLS, immutable audit, transactional revision/idempotency, distinct seller applicant, fixed audience BFF, explicit synthetic fixture and approved-only storefront.

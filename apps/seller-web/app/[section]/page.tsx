@@ -1,0 +1,4 @@
+import {notFound} from 'next/navigation';
+import {Shell,Page,sections,SellerOnboarding,CatalogWorkspace,SellerOrders,SellerFinance,SupportWorkspace} from '@marketpro/web-ui';
+export function generateStaticParams(){return sections('seller').map(s=>({section:s[0]}))}
+export default async function Route({params}:{params:Promise<{section:string}>}){const {section}=await params;if(!sections('seller').some(s=>s[0]===section))notFound();return <Shell role="seller" section={section}>{section==="onboarding"||section==="verification"||section==="profile"?<SellerOnboarding mode={section}/>:section==="products"||section==="inventory"?<CatalogWorkspace role="SELLER" mode={section}/>:section==="orders"?<SellerOrders/>:section==="dashboard"||section==="analytics"||section==="wallet"||section==="withdrawals"||section==="payouts"?<SellerFinance mode={section}/>:section==="support"?<SupportWorkspace role="SELLER"/>:<Page role="seller" section={section}/>}</Shell>}

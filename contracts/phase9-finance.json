@@ -1,0 +1,12 @@
+{
+ "status":"implemented-local-only",
+ "commissionBase":"MERCHANDISE_NET_SELLER_DISCOUNT_EXCL_TAX_SHIPPING",
+ "sellerOwner":["GET /v1/sellers/{sellerId}/finance","POST /v1/sellers/{sellerId}/finance/release/{sellerOrderId}","POST /v1/sellers/{sellerId}/withdrawals","POST /v1/sellers/{sellerId}/withdrawals/{id}/cancel"],
+ "adminCommissionManage":["GET /v1/admin/commission","POST /v1/admin/commission"],
+ "adminWithdrawalReview":["GET /v1/admin/withdrawals","POST /v1/admin/withdrawals/{id}/review"],
+ "adminReconciliation":["GET /v1/admin/reconciliation"],
+ "holdDays":7,
+ "ledger":"pending, available, held liabilities; recovery asset; derived exact strings, no editable balance",
+ "withdrawal":"LOCAL_DEMO_ONLY, UUID idempotency, expected revision/amount and current exact available snapshot, no real transfer",
+ "realPayout":false
+}

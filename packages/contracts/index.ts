@@ -1,0 +1,33 @@
+import {z} from 'zod';
+export const uuid=z.string().uuid();
+export const email=z.string().trim().toLowerCase().email().max(254);
+export const password=z.string().min(12).max(128);
+export const token=z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const audience=z.enum(['CUSTOMER','SELLER','ADMIN']);
+export const clientType=z.enum(['MOBILE','WEB']);
+export const Register=z.object({email,password,name:z.string().trim().min(1).max(80),locale:z.enum(['en','bn']).default('en'),consent:z.literal(true)}).strict();
+export const Login=z.object({email,password:z.string().min(1).max(128),audience,clientType}).strict();
+export const EmailAction=z.object({email}).strict();
+export const Verify=z.object({token}).strict();
+export const Reset=z.object({token,password}).strict();
+export const Refresh=z.object({audience,clientType,refreshToken:token.optional()}).strict();
+export const Logout=z.object({audience,clientType,refreshToken:token.optional()}).strict();
+export const ProfileUpdate=z.object({displayName:z.string().trim().min(1).max(80),locale:z.enum(['en','bn']),currencyCode:z.enum(['BDT','USD','GBP','EUR','AED'])}).strict();
+export const moneyString=z.string().regex(/^(0|[1-9][0-9]{0,19})$/);
+export type Audience=z.infer<typeof audience>;
+export type ClientType=z.infer<typeof clientType>;
+
+// Phase4 seller onboarding: deliberately synthetic local fixture fields only.
+const safeName=z.string().trim().min(2).max(80).refine(v=>!/[\u0000-\u001f<>]/.test(v));
+const safeDescription=z.string().trim().max(300).refine(v=>!/[\u0000-\u001f<>]/.test(v));
+const slug=z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/).refine(v=>!v.includes('--')&&!['admin','seller','support','login','api','marketpro','storefronts','catalog','account'].includes(v));
+const businessType=z.enum(['RETAIL','WHOLESALE','OTHER']);
+const country=z.string().regex(/^[A-Z]{2}$/);
+const revision=z.number().int().positive().max(2147483646);
+export const SellerRegister=z.object({email,password,name:safeName,consent:z.literal(true),synthetic:z.literal(true)}).strict();
+export const SellerApplication=z.object({businessName:safeName,businessType,country,slug,publicName:safeName,description:safeDescription,confirmed:z.literal(true),synthetic:z.literal(true)}).strict();
+export const SellerDocument=z.object({fixtureType:z.enum(['BUSINESS_REGISTRATION_TEST','IDENTITY_TEST']),expectedRevision:revision,confirmed:z.literal(true)}).strict();
+export const SellerResubmit=z.object({expectedRevision:revision,confirmed:z.literal(true)}).strict();
+export const SellerProfile=z.object({publicName:safeName,slug,description:safeDescription,published:z.boolean(),businessName:safeName.optional(),businessType:businessType.optional(),country:country.optional(),expectedRevision:revision,confirmed:z.literal(true)}).strict();
+export const SellerDecision=z.object({decision:z.enum(['APPROVE','REJECT','REQUEST_INFO','SUSPEND','REACTIVATE']),reasonCode:z.enum(['FIXTURE_REVIEWED','NEED_FIXTURE','INELIGIBLE_FIXTURE','POLICY_PAUSE','REACTIVATE_FIXTURE']),expectedRevision:revision,confirmed:z.literal(true)}).strict();
+export const SellerStatus=z.enum(['PENDING','MORE_INFO','APPROVED','REJECTED','SUSPENDED']);

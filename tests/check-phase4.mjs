@@ -1,0 +1,11 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const r=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
+const schema=r('packages/db/prisma/schema.prisma'),sql=r('packages/db/prisma/migrations/202612290003_seller_onboarding/migration.sql'),api=r('apps/api/src/seller.ts'),auth=r('apps/api/src/auth.ts'),proxy=r('packages/web-ui/api-proxy.ts');
+assert.equal((schema.match(/^model /gm)||[]).length,77);assert(schema.includes('model SellerApplicant')&&schema.includes('model SellerReviewEvent'));
+assert(sql.includes('seller_publish_approved')&&sql.includes('seller_review_immutable')&&sql.includes('seller_review_scope'));
+assert(api.includes('pg_advisory_xact_lock')&&api.includes('payloadHash')&&api.includes('FOR UPDATE')&&api.includes('stale(s.revision')&&api.includes('APPROVED_LOCAL_FIXTURE'));
+assert(api.includes("status:'APPROVED',storefrontPublished:true")&&api.includes("storefrontPublished:false")&&api.includes("marketpro.admin_review"));
+assert(auth.includes('registerSeller')&&auth.includes('sellerApplicant.create'));
+assert(proxy.includes('v1/auth/seller/register')&&proxy.includes('idempotency-key')&&proxy.includes("aud!==role"));
+assert(r('packages/web-ui/seller-onboarding.tsx').includes('Never upload real identity/KYC documents'));
+console.log('PASS Phase4 source constraints: additive 77 models, publish check, scoped RLS, immutable audit, transactional revision/idempotency, distinct seller applicant, fixed audience BFF, explicit synthetic fixture and approved-only storefront.');

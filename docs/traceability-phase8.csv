@@ -1,0 +1,11 @@
+requirement,implementation,status
+Default-off local adapter and unknown external provider,MP_LOCAL_PAYMENTS and random runtime HMAC key,actual default-off HTTP 503 and external 404
+COD recording,delivered synthetic exact authoritative admin action,local actual PG/API tested
+Synthetic signed webhook,raw SHA256 HMAC timestamp constant-time verified event journal,local actual signed HTTP tested
+Exact amount/currency/order and replay,strict signatures and idempotent locked capture,local tested
+Payment ledger,immutable balanced platform clearing entries,local tested no actual seller wallet funds
+Partial paid cancellation/refund,original snapshots and cumulative quantity allocations,local actual PG/API tested
+Affected inventory restock and received return,admin explicit mode with immutable movement,local tested
+Buyer and scoped seller/admin UI,Expo and Next own order/payment and approval screens,actual Chromium tested
+bKash Nagad SSLCommerz international gateway,disabled documented only,no credentials or external provider verified
+Actual payment/settlement/refunds/merchant/legal,requires separate authorization,not implemented

@@ -1,0 +1,1 @@
+{"name":"@marketpro/contracts","version":"0.0.3","private":true,"main":"index.ts","types":"index.ts","dependencies":{"zod":"4.6.7"}}

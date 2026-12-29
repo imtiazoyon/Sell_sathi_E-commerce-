@@ -1,0 +1,13 @@
+requirement,phase3_evidence,status,remaining
+R03,Actual central Next API+Prisma and previous Expo/Next shells,foundation,Complete three-client real marketplace integration later
+R05,Auth register login verify resend recovery reset refresh logout and UI sign-in,local-tested,Real SMTP/social phone/physical mobile and admin MFA before launch
+R12,Normalized Seller SellerMember SellerVerification MediaObject models and synthetic status,foundation,Seller application/review/document upload Phase4
+R16,Composite seller relationships scoped access and RLS/role tests,local-tested,All future domain endpoints must use scoped repository/RLS and test each
+R19,Decimal ledger accounts journal entries deferred balance and immutable SQL,foundation,Actual commission posting holds withdrawals refunds reconciliation Phase8/9
+R21,Inventory reserved check and movement immutable schema,foundation,Atomic reservation and concurrent cart/order workflow Phase7
+R24,Actual PostgreSQL17 Prisma7 migrations seeds and local Next foundation,local-tested,Media/queue/observability/deployment later
+R25,75 normalized Prisma models composite FK/unique/index and SQL checks,local-tested,Schema evolution through reviewed migrations in later phases
+R26,Strict Zod validation scrypt hashed sessions rate limits CSRF bearer separation least privileges,local-tested,MFA production TLS/real device/session audit and security audit Phase11
+R27,Idempotency tables webhook model audit append-only and auth replay tests,foundation,Real signed payment/shipping webhooks later
+R28,Private file scope and no real PII dev sink,foundation,Actual privacy policy/retention/export/delete later
+R31,Sequential checkpoint only no live changes,complete-phase3,Phase4 seller onboarding
