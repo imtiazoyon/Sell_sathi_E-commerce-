@@ -1,0 +1,61 @@
+RUN tests/accounts.mjs
+RUN tests/chat-order-drafts.mjs
+RUN tests/backend.mjs
+PASS: delete with preserved orders, 500 catalog, private tables, separate roles/workspaces, order price, idempotency, stock reservation/cancel, stale edits, product add/hide, payment gate
+PASS: verified names, unconfirmed/anon denied, metadata-admin spoof denied, isolated buyer orders and idempotency, shared inventory, admin management, guest catalog changes, legacy demo isolated
+RUN tests/chat.mjs
+RUN tests/controller-ai-usage.mjs
+PASS chat order SQL: read-only proposal, multi-SKU, authenticated buyer-only confirmation, no spoof or replays, exact COD stock and fees/coupon use, stale/expired/superseded rejection, human priority and scheduled draft, no real transaction.
+RUN tests/controller-bulk-catalog.mjs
+PASS: verified account gate; same-name buyer isolation; admin reply; Bengali; whitespace/length; dedup; forged thread and direct-table denied; history pagination; rate limit
+RUN tests/controller-inbox.mjs
+PASS AI usage SQL: private aggregate only; secret writer & verified admin read; invalid modes/counters/limits denied; no data before first record; daily mode counts, UTC vs Dhaka and 7/30 range; no PII.
+RUN tests/controller-staff.mjs
+PASS Controller bulk catalog SQL: owner only, stale revision and stock, foreign workspace, full rollback, exact idempotency, new/hidden products, unchanged row, preserve variants/order price and audit.
+RUN tests/customer-ai-chat.mjs
+PASS Controller Inbox SQL: unread persistent per verified admin, monotonic and exact inbound-only watermark, buyer/anon/direct-table denial, same-name and cross-workspace isolation, scoped bounded order history with exact sample amounts and no PII, human timer unchanged.
+RUN tests/customer-ai-timer.mjs
+PASS staff account SQL: owner-only verified grants/revoke/update; revision and account-ID guards; separate read scopes, private data isolation, no old admin role elevation, email changes invalidate grant, staff activity and sanitized Market log.
+RUN tests/human-voice-calls.mjs
+PASS: secret disabled gate, authenticated buyer scope, cross-account/admin/anon denial, server AI attribution, duplicate request, AI-only history, human preemption
+RUN tests/module-structure.mjs
+PASS module compatibility singleton, asset paths and entrypoint versions
+RUN tests/phase1-fulfillment.mjs
+PASS: 120-second human window, no early AI, human cancels scheduled reply, cron works without buyer token, dedup and race guard, wrong secret and foreign thread denied
+RUN tests/phase2-addresses.mjs
+PASS human first, exclusive pickup, 10-second AI claim, reverse calling, privacy, metadata and no AI text messages.
+RUN tests/phase2-analytics.mjs
+PASS analytics: Dhaka date boundary, payment date (not creation), net coupon/fee separation, refund and legacy undated, active stock, top paid SKUs, empty and safe rendering.
+RUN tests/phase2-coupons.mjs
+PASS phase2 private saved addresses: verified buyer-only CRUD, validation, revision and exact retry, five-address cap, cross-buyer isolation, no seller/direct/anon access, copied checkout fee, preserved historical order and no address audit data.
+RUN tests/phase2-engagement.mjs
+PASS phase1 fee quote validation, legacy order compatibility, buyer isolation, stock/price checks, idempotent full COD lifecycle, manual tracking, buyer cancellation, return/refund, restock, auth, audit privacy and isolated database backup/restore.
+RUN tests/phase2-seo.mjs
+PASS: preview SEO metadata and noindex protection, no fake structured offers or sitemap.
+RUN tests/phase2-variants.mjs
+PASS phase2 sample coupons: admin CRUD/revision/idempotency, verified buyer quote, server pricing/fees/caps, scheduled active dates, per-buyer and global usage, no-coupon and online legacy, cancelled/returned/refund retention, RLS and private wrappers.
+RUN tests/session-storage.mjs
+PASS: durable session migration, reopened tab, logout tombstone, tab-only recovery credentials.
+PASS: shared refresh rotates once; delayed refresh cannot resurrect logged-out session.
+RUN tests/shared-ai-context.mjs
+PASS engagement private RLS, wishlist idempotency/isolated buyers, hidden product exclusions, owned delivered sample ratings only, invalid/duplicate review prevention, aggregate-only privacy, returned review exclusion, preserved illustrative ratings.
+RUN tests/text-reply-context.mjs
+PASS optional variant migration preserves 500 SKUs and historical orders, verified admin-only RPC, hidden/deleted isolation, case-insensitive unique options, request replay/revision and exact SKU stock/price/order snapshots.
+RUN tests/voice-call-records.mjs
+PASS fresh text replies without persistent memory until explicit opt-in; structured text->voice->text, verified call/IDs, live product facts, no free text, hidden filtering, scoped forget, unchecked isolation, RLS.
+RUN tests/voice-catalog-search.mjs
+PASS claimed-job-only compact catalog, current account store, no images, hidden or foreign products, optional memory and secret guard.
+PASS public catalog facts, Bangla aliases, suggestions with stock and budget limits, exact ID, no memory without opt-in, hidden rows, fresh edits and scoped authorization.
+PASS fresh text replies without persistent memory until explicit opt-in; structured text->voice->text, verified call/IDs, live product facts, no free text, hidden filtering, scoped forget, unchecked isolation, RLS.
+RUN tests/voice-demo-protocol.mjs
+PASS voice protocol PCM signed endian, proper media rates, token-only constrained WebSocket, audio filtering and interruption.
+PASS capture worklet 48k/44.1k/16k to 16 kHz 40 ms packets.
+PASS only the exact current-call hangup function is accepted.
+PASS catalog-only and bounded comparison lookup batches, optional memory separate.
+RUN tests/voice-idle.mjs
+PASS 7s caller silence, noise threshold, speech/response/playback/tool protection, explicit bounded wait, fresh speech, no unsupported tool, timeout outcome.
+RUN tests/voice-output.mjs
+PASS call metadata issuance, verified roles, server duration, idempotent end, account/thread isolation, admin demo not attached, abandoned/unknown duration, no text/AI job and no direct access.
+PASS explicit audio output classification, real sink selection, return to default and honest unsupported fallback.
+PASS public catalog facts, Bangla aliases, suggestions with stock and budget limits, exact ID, no memory without opt-in, hidden rows, fresh edits and scoped authorization.
+PASS fresh text replies without persistent memory until explicit opt-in; structured text->voice->text, verified call/IDs, live product facts, no free text, hidden filtering, scoped forget, unchecked isolation, RLS.

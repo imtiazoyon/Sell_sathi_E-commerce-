@@ -1,0 +1,44 @@
+PAGE buyer signalingstatechange new new new have-local-offer
+PAGE buyer icegatheringstatechange new new gathering have-local-offer
+PAGE buyer candidate true
+PAGE buyer candidate true
+PAGE buyer icegatheringstatechange new new complete have-local-offer
+PAGE buyer candidate false
+PAGE admin signalingstatechange new new new have-remote-offer
+PAGE admin signalingstatechange new new new stable
+PAGE admin icegatheringstatechange new new gathering stable
+PAGE admin iceconnectionstatechange new checking gathering stable
+PAGE admin candidate true
+PAGE admin connectionstatechange connecting checking gathering stable
+PAGE buyer iceconnectionstatechange new checking complete have-local-offer
+PAGE buyer connectionstatechange connecting checking complete have-local-offer
+PAGE admin iceconnectionstatechange connecting connected gathering stable
+PAGE admin icegatheringstatechange connecting connected complete stable
+PAGE admin candidate false
+PAGE buyer iceconnectionstatechange connecting connected complete have-local-offer
+PAGE buyer signalingstatechange connecting connected complete stable
+PAGE admin connectionstatechange connected connected complete stable
+PAGE buyer connectionstatechange connected connected complete stable
+PASS both human call UI paths: only Mute and End, device default, no forced route or output panel
+PAGE admin signalingstatechange new new new have-local-offer
+PAGE admin icegatheringstatechange new new gathering have-local-offer
+PAGE admin candidate true
+PAGE admin candidate true
+PAGE admin icegatheringstatechange new new complete have-local-offer
+PAGE admin candidate false
+PAGE buyer signalingstatechange new new new have-remote-offer
+PAGE buyer signalingstatechange new new new stable
+PAGE buyer icegatheringstatechange new new gathering stable
+PAGE buyer iceconnectionstatechange new checking gathering stable
+PAGE buyer candidate true
+PAGE admin iceconnectionstatechange new checking complete have-local-offer
+PAGE admin connectionstatechange connecting checking complete have-local-offer
+PAGE buyer connectionstatechange connecting checking gathering stable
+PAGE buyer iceconnectionstatechange connecting connected gathering stable
+PAGE buyer icegatheringstatechange connecting connected complete stable
+PAGE buyer candidate false
+PAGE admin iceconnectionstatechange connecting connected complete have-local-offer
+PAGE admin signalingstatechange connecting connected complete stable
+PAGE buyer connectionstatechange connected connected complete stable
+PAGE admin connectionstatechange connected connected complete stable
+PASS two real Chromium WebRTC paths with fake microphone RTP packets, direct HTML audio playback and local signal diagnostics, ringtone + ringback oscillator initiation, mute, remote end, reverse call, and timed AI callback without network provider.

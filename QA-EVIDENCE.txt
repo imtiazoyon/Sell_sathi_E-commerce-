@@ -1,0 +1,85 @@
+SalesSathi Market QA v0.1.20 test evidence summary
+
+Current public Market reference asset comparison (no private requests)
+index.html MATCH
+modules/inbox/chat.js MATCH
+modules/seller/admin.js MATCH
+modules/seller/product-editor.js MATCH
+modules/seller/coupons.js MATCH
+modules/seller/orders.js MATCH
+modules/seller/analytics.js MATCH
+modules/voice/human-call.js MATCH
+modules/voice/voice-demo.js MATCH
+
+Native JVM policy test outputs
+PASS: 10 private address validation/fee/selection scenario groups
+PASS: 10 voice token, consent/tool whitelist, PCM and idle/hold groups
+PASS: 8 native route/proximity/foreground lifecycle policy groups
+PASS: 11 auth policy scenario groups
+PASS: cart price, variants, quantities, hidden/missing items, single quick buy, ownership
+PASS: 12 catalog policy scenario groups
+PASS: 11 coupon/payment simulation/preview/idempotency scenario groups
+PASS: 8 draft eligibility, expiry, exact quote, provenance and confirmation scope groups
+EngagementPolicyTest: 8 groups passed
+PASS: 5 final integration role, catalog/cart and link/isolation fixtures
+PASS: 8 native call state, deadline, winner, scope and audio-only SDP groups
+PASS: 8 native Inbox policy groups
+PASS: 8 customer order/tracking/history/invoice scenario groups
+PASS: 10 product policy scenario groups
+PASS: 10 seller catalog revision, stock, validation, variant, photo and acknowledgement groups
+PASS: 10 seller Inbox filter, role payload, watermark, priority and conversation alert groups
+PASS: 11 seller fulfillment eligibility, transition, payment/refund, stale and payload groups
+PASS: 9 seller role, snapshot, date, payment, money, refund and stock groups
+PASS: 11 seller coupon/settings/quick action policy groups
+
+Isolated Market SQL and pure-function suites
+PASS market accounts
+PASS market backend
+PASS market chat-order-drafts
+PASS market chat
+PASS market controller-ai-usage
+PASS market controller-bulk-catalog
+PASS market controller-inbox
+PASS market controller-staff
+PASS market customer-ai-chat
+PASS market customer-ai-timer
+PASS market module-structure
+PASS market human-voice-calls
+PASS market phase1-fulfillment
+PASS market phase2-analytics
+PASS market phase2-addresses
+PASS market phase2-engagement
+PASS market phase2-seo
+PASS market phase2-coupons
+PASS market session-storage
+PASS market shared-ai-context
+PASS market phase2-variants
+PASS market voice-call-records
+PASS market text-reply-context
+PASS market voice-demo-protocol
+PASS market voice-idle
+PASS market voice-output
+PASS market voice-catalog-search
+
+Existing mocked Worker tests
+PASS worker brain-pilot
+PASS worker chat-order-draft-worker
+PASS worker controller-ai-instructions-worker
+PASS worker controller-ai-usage-worker
+PASS worker human-voice-route-worker
+PASS worker shared-context-worker
+PASS worker text-reply-speed
+PASS worker voice-catalog-worker
+PASS worker voice-demo-worker
+
+Non-deployed candidate fixtures
+PASS native route feature gate, no browser/cookie/CORS, strict auth/JSON, verified user, rate guards, shared claim/human/duplicate flow, grounded reply and preserved web origin.
+PASS native voice endpoint feature gate, strict consent/route/verified buyer claim, record binding, token one-use, optional memory, fresh catalog validation/rate, no CORS, preserved browser origin.
+PASS isolated SQL candidate: admin-only, exact stale snapshot comparison, actor-bound replay, legacy unchanged, buyer/anon/unverified denied.
+
+Synthetic reference web entry-point tests (not Android runtime)
+PASS reference browser product-scroll-browser
+PASS reference browser chat-browser
+PASS reference browser human-voice-browser
+
+Physical Android tests NOT RUN. No actual live private records or provider calls were made.

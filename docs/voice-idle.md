@@ -1,4 +1,0 @@
-# AI voice inactivity
-The browser measures silence locally from PCM energy, without audio recording or a new provider stream. Once a connected AI call is waiting for the caller, seven seconds of quiet ends the call, releases microphone/socket and records the existing timeout outcome. It does not apply to human-to-human calls. AI audio playback, model response grace (bounded to 20 seconds), blocked catalog tools and a deliberate 30-second wait requested by the caller are exempt; a new caller utterance cancels the wait, and model cannot extend a wait repeatedly without new detected voice. The existing five-minute hard cap remains. Audio energy is not perfect speech recognition on a noisy physical phone; actual device testing remains necessary.
-
-The client advertises `idlePolicy: silence-v1` when requesting a token. Old clients continue to receive the previous setup without the hold tool. Ship the Controller Worker first, confirm it is live, then the Market client.

@@ -1,0 +1,79 @@
+--- a/worker/index.mjs
++++ b/worker/index.mjs
+@@ -42,24 +42,35 @@
+ function customerResponse(body,status=200){
+  return Response.json(body,{status,headers:{'Access-Control-Allow-Origin':MARKET_ORIGIN,'Vary':'Origin','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ }
+-async function voiceDemoRoute(req,env,fetcher){
+- if(req.headers.get('Origin')!==MARKET_ORIGIN)return json({error:'Origin denied'},403);
+- if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':MARKET_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600','Vary':'Origin'}});
+- if(req.method!=='POST')return customerResponse({error:'Method not allowed'},405);
+- if(req.headers.has('X-Market-Authorization'))return customerResponse({error:'Invalid credentials'},400);
++function nativeVoiceGuard(req,env){
++ if(env.NATIVE_VOICE_ENABLED!=='true')return json({error:'Native voice unavailable'},503);
++ if(req.headers.has('Origin')||req.headers.has('Cookie')||req.headers.has('Sec-Fetch-Site')||req.headers.has('Sec-Fetch-Mode'))return json({error:'Native credential route only'},403);
++ return null;
++}
++async function voiceDemoRoute(req,env,fetcher,native=false){
++ const reply=native?json:customerResponse;
++ if(native){const denied=nativeVoiceGuard(req,env);if(denied)return denied;}
++ if(!native&&req.headers.get('Origin')!==MARKET_ORIGIN)return json({error:'Origin denied'},403);
++ if(!native&&req.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':MARKET_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600','Vary':'Origin'}});
++ if(req.method!=='POST')return reply({error:'Method not allowed'},405);
++ if(req.headers.has('X-Market-Authorization'))return reply({error:'Invalid credentials'},400);
+  try{
+   const body=JSON.parse(await readLimited(req,1024));
++  if(native){if(!body||body.adult!==true||!uuid(body.routeId)||!uuid(body.deviceId)||body.catalogPolicy!=='catalog-v2'||body.idlePolicy!=='silence-v1')return reply({error:'Verified adult routed consent required'},400);delete body.adult;}
++
+   const result=await mintVoiceDemo({env,authorization:req.headers.get('Authorization'),body,verifyUser:token=>db('market','/auth/v1/user',token,null,fetcher),claimRoute:(id,device)=>db('market','/rest/v1/rpc/market_human_call_ai',req.headers.get('Authorization'),{p_id:id,p_device:device,p_secret:env.CUSTOMER_AI_WRITE_SECRET},fetcher),claimShared:(id,device)=>db('market','/rest/v1/rpc/market_shared_voice_claim',req.headers.get('Authorization'),{p_call:id,p_device:device,p_secret:env.CUSTOMER_AI_WRITE_SECRET},fetcher),issueCall:id=>db('market','/rest/v1/rpc/market_voice_call_issue',req.headers.get('Authorization'),{p_call:id,p_secret:env.CUSTOMER_AI_WRITE_SECRET},(url,opts)=>fetcher(url,{...opts,signal:AbortSignal.timeout(2500)})),fetcher});
+-  return customerResponse(result.body,result.status);
+- }catch(e){return customerResponse({error:'Invalid voice demo request.'},e.status===413?413:400);}
++  if(native&&result.status===200&&result.body.callId!==body.routeId)return reply({error:"Call record unavailable"},503);return reply(result.body,result.status);
++ }catch(e){return reply({error:'Invalid voice demo request.'},e.status===413?413:400);}
+ }
+ // Voice tools accept only structured public-catalog queries or verified IDs/topics.
+ // The SQL guard validates the current buyer, exact opted-in AI call, route and device.
+-async function voiceContextRoute(req,env,fetcher){
+- if(req.headers.get('Origin')!==MARKET_ORIGIN)return json({error:'Origin denied'},403);
+- if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':MARKET_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600','Vary':'Origin'}});
+- if(req.method!=='POST')return customerResponse({error:'Method not allowed'},405);
+- if(!['true','verified'].includes(env.VOICE_DEMO_ENABLED)||!env.AGENT_LIMITER||!/^[0-9a-f]{64}$/.test(env.CUSTOMER_AI_WRITE_SECRET||''))return customerResponse({error:'Voice context unavailable'},503);
++async function voiceContextRoute(req,env,fetcher,native=false){
++ const reply=native?json:customerResponse;
++ if(native){const denied=nativeVoiceGuard(req,env);if(denied)return denied;}
++ if(!native&&req.headers.get('Origin')!==MARKET_ORIGIN)return json({error:'Origin denied'},403);
++ if(!native&&req.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':MARKET_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600','Vary':'Origin'}});
++ if(req.method!=='POST')return reply({error:'Method not allowed'},405);
++ if(!['true','verified'].includes(env.VOICE_DEMO_ENABLED)||!env.AGENT_LIMITER||!/^[0-9a-f]{64}$/.test(env.CUSTOMER_AI_WRITE_SECRET||''))return reply({error:'Voice context unavailable'},503);
+  try{
+   const token=bearer(req.headers.get('Authorization'));
+   if(req.headers.has('X-Market-Authorization'))throw fail(400,'Invalid credentials');
+@@ -73,15 +84,15 @@
+   if(a.action==='catalog'){
+    const products=await db('market','/rest/v1/rpc/market_voice_catalog_search',token,{...args,p_query:a.query,p_mode:a.mode,p_max_price:a.maxPrice},(url,o)=>fetcher(url,{...o,signal:AbortSignal.timeout(5000)}));
+    if(!Array.isArray(products))throw fail(503,'Catalog unavailable');
+-   return customerResponse({products:catalogVoiceProducts(products)});
++   return reply({products:catalogVoiceProducts(products)});
+   }
+   if(a.action==='search'){
+    const products=await db('market','/rest/v1/rpc/market_shared_voice_search',token,{...args,p_query:a.query},fetcher);
+-   return customerResponse({products:publicVoiceProducts(products)});
++   return reply({products:publicVoiceProducts(products)});
+   }
+   const saved=await db('market','/rest/v1/rpc/market_shared_voice_remember',token,{...args,p_ids:a.productIds,p_topic:a.topic},fetcher);
+-  return customerResponse({saved:!!saved?.saved});
+- }catch(e){return customerResponse({error:'Voice context unavailable'},Number.isInteger(e.status)?e.status:400);}
++  return reply({saved:!!saved?.saved});
++ }catch(e){return reply({error:'Voice context unavailable'},Number.isInteger(e.status)?e.status:400);}
+ }
+ async function textReplyContext(id,fetcher){
+  const result=await scheduledRpc('market_text_reply_context',id,fetcher,AbortSignal.timeout(10000));
+@@ -163,6 +174,8 @@
+  return {async scheduled(_event,env,ctx){await Promise.all([processDue(env,fetcher,ctx),expireHumanCalls(env,fetcher),...(new Date().getUTCMinutes()===0?[expireShared(env,fetcher)]:[])])},async fetch(req,env,ctx){
+   const path=new URL(req.url).pathname;
+   if(!path.startsWith('/api/agent/'))return env.ASSETS.fetch(req);
++  if(path==='/api/agent/voice-demo-native')return voiceDemoRoute(req,env,fetcher,true);
++  if(path==='/api/agent/voice-context-native')return voiceContextRoute(req,env,fetcher,true);
+   if(path==='/api/agent/voice-demo')return voiceDemoRoute(req,env,fetcher);
+   if(path==='/api/agent/voice-context')return voiceContextRoute(req,env,fetcher);
+   if(path==='/api/agent/customer')return customerRoute(req,env,fetcher,ctx);

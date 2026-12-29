@@ -1,0 +1,61 @@
+--- a/worker/index.mjs
++++ b/worker/index.mjs
+@@ -93,11 +93,15 @@
+  const c=safeContext(result.sharedContext);
+  try{await scheduledRpc('market_shared_text_save',{...id,p_reply:done.id,p_ids:c.product_ids,p_topic:c.topic},fetcher,AbortSignal.timeout(2500));}catch{}
+ }
+-async function customerRoute(req,env,fetcher,ctx){
+- if(req.headers.get('Origin')!==MARKET_ORIGIN)return json({error:'Origin denied'},403);
+- if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':MARKET_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600','Vary':'Origin'}});
+- if(req.method!=='POST')return customerResponse({error:'Method not allowed'},405);
+- if(env.AI_DEMO_ENABLED!=='true'||env.CUSTOMER_AI_ENABLED!=='true'||!env.AI||!env.AGENT_LIMITER||!(/^[0-9a-f]{64}$/.test(env.CUSTOMER_AI_WRITE_SECRET||'')))return customerResponse({error:'AI support is not available. Human support remains available.'},503);
++async function customerRoute(req,env,fetcher,ctx,native=false){
++ const reply=native?json:customerResponse;
++ if(native){
++  if(env.NATIVE_CUSTOMER_AI_ENABLED!=='true')return json({error:'Native immediate AI unavailable'},503);
++  if(req.headers.has('Origin')||req.headers.has('Cookie')||req.headers.has('Sec-Fetch-Site')||req.headers.has('Sec-Fetch-Mode'))return json({error:'Native credential route only'},403);
++ }else if(req.headers.get('Origin')!==MARKET_ORIGIN)return json({error:'Origin denied'},403);
++ if(!native&&req.method==='OPTIONS')return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':MARKET_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600','Vary':'Origin'}});
++ if(req.method!=='POST')return reply({error:'Method not allowed'},405);
++ if(env.AI_DEMO_ENABLED!=='true'||env.CUSTOMER_AI_ENABLED!=='true'||!env.AI||!env.AGENT_LIMITER||!(/^[0-9a-f]{64}$/.test(env.CUSTOMER_AI_WRITE_SECRET||'')))return reply({error:'AI support is not available. Human support remains available.'},503);
+  let usage;
+  try{
+   const token=bearer(req.headers.get('Authorization'));
+@@ -105,9 +109,14 @@
+   const raw=await readLimited(req,2048);let b;try{b=JSON.parse(raw)}catch{throw fail(400,'Invalid JSON')}
+   if(!b||!uuid(b.threadId)||!Number.isSafeInteger(b.messageId)||b.messageId<1||Object.keys(b).some(k=>!['threadId','messageId'].includes(k)))throw fail(400,'Invalid message');
+   const id={p_thread:b.threadId,p_message:b.messageId,p_secret:env.CUSTOMER_AI_WRITE_SECRET};
++  if(native){
++   const user=await db('market','/auth/v1/user',token,null,fetcher);
++   if(!uuid(user?.id)||!user?.email_confirmed_at||typeof user.email!=='string')throw fail(403,'Verified buyer required');
++   if(!(await env.AGENT_LIMITER.limit({key:'native-customer:'+user.id})).success)throw fail(429,'AI demo limit reached');
++  }
+   if(!(await env.AGENT_LIMITER.limit({key:'customer-thread:'+b.threadId})).success)throw fail(429,'AI demo limit reached');
+   const claim=await db('market','/rest/v1/rpc/market_ai_claim',token,id,fetcher);
+-  if(!claim?.claimed)return customerResponse({saved:false,reason:claim?.deferred?'human-priority':'already-handled'});
++  if(!claim?.claimed)return reply({saved:false,reason:claim?.deferred?'human-priority':'already-handled'});
+   usage=usageAttempt('customer_immediate',env,(p,signal)=>scheduledRpc('controller_ai_usage_record',p,fetcher,signal),ctx);
+   const {products,sharedContext}=await textReplyContext(id,fetcher);
+   const result=await converse({provider:params=>usage.provider(MODEL,params),mode:'customer',sharedContext,message:claim.message,history:Array.isArray(claim.history)?claim.history:[],market:{products},main:{products:[]},instructions:claim.ai_instructions});
+@@ -115,11 +124,11 @@
+   const done=await db('market',result.orderDraft?'/rest/v1/rpc/market_ai_complete_order':'/rest/v1/rpc/market_ai_complete',token,{...id,p_reply:result.reply,...(result.orderDraft?{p_items:result.orderDraft}:{})},fetcher);
+   await saveShared(id,done,result,fetcher);
+   await usage.finish(done?.saved?'succeeded':'not_saved',{draft:!!done?.saved&&!!result.orderDraft});
+-  return customerResponse({saved:!!done?.saved,id:done?.id??null});
++  return reply({saved:!!done?.saved,id:done?.id??null});
+  }catch(e){
+   await usage?.finish('failed');
+   const status=Number.isInteger(e.status)&&e.status>=400&&e.status<=599?e.status:503;
+-  return customerResponse({error:status===429?'AI demo limit reached. Human support remains available.':'AI support could not reply. Your message is still in the Inbox.'},status);
++  return reply({error:status===429?'AI demo limit reached. Human support remains available.':'AI support could not reply. Your message is still in the Inbox.'},status);
+  }
+ }
+ 
+@@ -165,6 +174,7 @@
+   if(!path.startsWith('/api/agent/'))return env.ASSETS.fetch(req);
+   if(path==='/api/agent/voice-demo')return voiceDemoRoute(req,env,fetcher);
+   if(path==='/api/agent/voice-context')return voiceContextRoute(req,env,fetcher);
++  if(path==='/api/agent/customer-native')return customerRoute(req,env,fetcher,ctx,true);
+   if(path==='/api/agent/customer')return customerRoute(req,env,fetcher,ctx);
+   if(path!=='/api/agent/chat')return json({error:'Not found'},404);
+   if(req.method!=='POST')return json({error:'Method not allowed'},405);

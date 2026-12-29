@@ -1,0 +1,6 @@
+<resources>
+ <color name="market_orange">#EF651C</color><color name="market_deep">#D94B0E</color><color name="market_nav">#ED5C18</color>
+ <color name="market_ink">#192638</color><color name="market_muted">#657184</color><color name="market_bg">#F5F6F8</color>
+ <color name="market_line">#E5E7EB</color><color name="market_white">#FFFFFF</color><color name="market_green">#168352</color>
+ <color name="market_secondary">#FFF0E5</color><color name="market_testbar">#172437</color><color name="market_danger">#A91D2F</color>
+</resources>

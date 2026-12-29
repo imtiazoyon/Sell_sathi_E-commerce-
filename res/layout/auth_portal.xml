@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical"
+ android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/auth_card" android:padding="23dp">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="18dp">
+  <TextView android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:text="S" android:textStyle="bold" android:textSize="25sp" android:textColor="@color/market_white" android:background="@drawable/auth_mark"/>
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="10dp" android:text="SALESSATHI MARKET" android:letterSpacing=".12" android:textStyle="bold" android:textSize="11sp" android:textColor="@color/market_deep"/>
+ </LinearLayout>
+ <TextView android:id="@+id/auth_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/market_ink" android:textSize="26sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/auth_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/market_muted" android:textSize="14sp" android:layout_marginTop="8dp" android:layout_marginBottom="18dp"/>
+ <LinearLayout android:id="@+id/auth_fields" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+</LinearLayout>

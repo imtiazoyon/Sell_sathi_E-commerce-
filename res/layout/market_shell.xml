@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/market_root"
+ android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/market_bg">
+ <TextView android:id="@+id/preview_banner" android:layout_width="match_parent" android:layout_height="wrap_content"
+ android:background="@color/market_testbar" android:text="SALESSATHI MARKET · QA PREVIEW" android:textColor="#E7EDF5"
+ android:textSize="11sp" android:letterSpacing=".06" android:gravity="center" android:textStyle="bold" android:padding="7dp"/>
+ <LinearLayout android:id="@+id/top_header" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"
+ android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="9dp" android:paddingBottom="10dp" android:background="@drawable/market_header"/>
+ <ProgressBar android:id="@+id/market_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp"
+ android:indeterminate="true" android:indeterminateTint="@color/market_orange" android:visibility="gone"/>
+ <ScrollView android:id="@+id/market_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+  <LinearLayout android:id="@+id/market_content" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="12dp" android:paddingBottom="18dp"/>
+ </ScrollView>
+ <TextView android:id="@+id/market_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone"
+ android:background="@color/market_testbar" android:textColor="#FFFFFF" android:textSize="13sp" android:padding="10dp" android:accessibilityLiveRegion="polite"/>
+ <LinearLayout android:id="@+id/bottom_nav" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+ android:gravity="center_vertical" android:paddingTop="4dp" android:paddingBottom="4dp" android:paddingStart="3dp" android:paddingEnd="3dp" android:background="@color/market_white"/>
+</LinearLayout>

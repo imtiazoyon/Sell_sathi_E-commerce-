@@ -1,0 +1,15 @@
+package com.salessathi.market.qa;
+import org.json.*;
+import java.util.*;
+final class SellerOrderPolicy{
+ static boolean eligible(JSONObject o,String action,Boolean restock){if(o==null||EngagementPolicy.positive(o.opt("id"))<1)return false;int v=o.optInt("fulfillment_version",-1);String s=OrderPolicy.status(o);boolean paid=Boolean.TRUE.equals(o.opt("paid"));if(v==0){if(restock!=null)return false;return "confirm".equals(action)&&"pending".equals(s)||"pay".equals(action)&&"confirmed".equals(s)&&!paid||"cancel".equals(action)&&Arrays.asList("pending","confirmed").contains(s);}
+  if(v!=1)return false;if("receive_return".equals(action))return restock!=null&&Arrays.asList("return_requested","shipped").contains(s);if(restock!=null)return false;
+  switch(action){case "confirm":return "pending".equals(s);case "pack":return "confirmed".equals(s);case "ship":return "packed".equals(s);case "deliver":return "shipped".equals(s);case "pay":return "delivered".equals(s)&&!paid;case "cancel":return Arrays.asList("pending","confirmed","packed").contains(s);case "refund_preview":return "returned".equals(s)&&"pending_preview".equals(o.optString("refund_status"));default:return false;}
+ }
+ static String target(JSONObject o,String action){switch(action){case "confirm":return "confirmed";case "pack":return "packed";case "ship":return "shipped";case "deliver":return "delivered";case "cancel":return "cancelled";case "receive_return":return "returned";default:return OrderPolicy.status(o);}}
+ static boolean same(JSONObject old,JSONObject fresh){return old!=null&&fresh!=null&&old.optLong("id")>0&&old.optLong("id")==fresh.optLong("id")&&old.optInt("fulfillment_version",-1)==fresh.optInt("fulfillment_version",-2)&&OrderPolicy.status(old).equals(OrderPolicy.status(fresh))&&old.optBoolean("paid")==fresh.optBoolean("paid")&&OrderPolicy.str(old,"refund_status").equals(OrderPolicy.str(fresh,"refund_status"));}
+ static JSONObject params(long id,String action,Boolean restock)throws JSONException{if(id<1||("receive_return".equals(action)!=(restock!=null)))throw new IllegalArgumentException("Invalid action");JSONObject p=new JSONObject().put("order_id",id);if(restock!=null)p.put("restock",restock);return p;}
+ static boolean ack(JSONObject old,String action,JSONObject response){return old!=null&&response!=null&&response.optLong("order_id")==old.optLong("id")&&action.equals(response.optString("action"))&&(old.optInt("fulfillment_version")==0||target(old,action).equals(response.optString("fulfillment_status")));}
+ static boolean attention(JSONObject o){return o.optInt("fulfillment_version")==1&&Arrays.asList("pending","return_requested").contains(OrderPolicy.status(o));}
+ static boolean filter(JSONObject o,String mode){String s=OrderPolicy.status(o);switch(mode){case "pending":return "pending".equals(s);case "progress":return Arrays.asList("confirmed","packed","shipped","delivered").contains(s);case "closed":return Arrays.asList("cancelled","returned","return_requested").contains(s);default:return true;}}
+}
