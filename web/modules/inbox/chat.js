@@ -1,3 +1,4 @@
+import {openGeminiTextTest,closeGeminiTextTest,handleGeminiTextSubmit} from './gemini-text-test.js';
 import {calls} from '../voice/calling.js';
 import {callDuration,validCallId} from '../voice/call-records.js';
 import {closeVoiceDemo} from '../voice/voice-demo.js';
@@ -21,7 +22,7 @@ const initials=n=>String(n||'S').trim().split(/\s+/).map(x=>Array.from(x)[0]||''
 const selectedThread=()=>chat.threads.find(t=>t.id===chat.selected);
 const accountReady=()=>!!owner();
 function stopTimer(){if(chat.timer!==null)clearInterval(chat.timer);chat.timer=null;}
-export function stopChat(){closeVoiceDemo();stopTimer();chat=fresh();chat.version=++nextVersion;}
+export function stopChat(){closeGeminiTextTest();closeVoiceDemo();stopTimer();chat=fresh();chat.version=++nextVersion;}
 function ensureOwner(){const key=owner();if(chat.owner!==key){stopChat();chat.owner=key;}}
 function status(s){const el=byId('chat-status');if(el)el.textContent=s;}
 
@@ -134,7 +135,7 @@ export function chatView(){
   state.productQuestion=null;
  }
  const admin=state.role==='admin', selected=!!chat.selected, thread=selectedThread(),name=admin?(thread?.buyer_name||'Customer'):'SalesSathi Support';
- const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div>'+'<button class="chat-voice-demo" data-human-call aria-label="Voice call" title="Voice call"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg></button>'+'<button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="'+(admin?2000:1200)+'" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send message" type="submit">➤</button></form><small class="chat-safety">'+(admin?'Your replies are labelled Human.':'SalesSathi AI may answer automatically. If a human is helping, AI waits 2 minutes for their reply. Don’t share private information, addresses, passwords or payment details.')+'</small></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
+ const conversation=(!admin||selected)?'<section class="chat-conversation"><div class="chat-head"><button class="chat-round" data-chat-back aria-label="Back">←</button><div class="chat-person"><span class="chat-avatar">'+esc(initials(name))+'</span><div><strong>'+esc(name)+'</strong><small id="chat-status">Connecting…</small></div></div>'+'<button class="chat-voice-demo" data-human-call aria-label="Voice call" title="Voice call"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg></button>'+'<button class="chat-round" data-chat-refresh aria-label="Refresh conversation">↻</button></div><div class="chat-stream" id="chat-stream" role="log" aria-live="polite">'+messagesMarkup()+'</div><div class="chat-composer-wrap"><div class="chat-emojis" id="chat-emojis" hidden>'+['😀','😊','👍','❤️','🙏','🎉','✅','👋'].map(x=>'<button type="button" data-chat-emoji="'+x+'">'+x+'</button>').join('')+'</div><form class="chat-composer" data-form="market-chat"><button type="button" class="chat-emoji" data-chat-emoji-toggle aria-label="Emoji">☺</button><textarea id="chat-message" name="message" rows="1" maxlength="'+(admin?2000:1200)+'" placeholder="Message" aria-label="Message" required>'+esc(chat.drafts.get(draftKey())||'')+'</textarea><button class="chat-send" aria-label="Send message" type="submit">➤</button></form><small class="chat-safety">'+(admin?'Your replies are labelled Human.':'SalesSathi AI may answer automatically. If a human is helping, AI waits 2 minutes for their reply. Don’t share private information, addresses, passwords or payment details.')+'</small><button type="button" class="quiet" data-gemini-text-test>Gemini Text Test</button></div></section>':'<section class="chat-placeholder"><span>💬</span><h2>Your Inbox</h2><p>Select a customer to open the conversation.</p></section>';
  return '<div class="chat-shell '+(admin?'chat-admin':'chat-buyer')+(admin&&selected?' chat-selected':'')+'">'+(admin?'<aside class="chat-sidebar"><div class="chat-sidebar-head"><button class="chat-round" data-chat-exit aria-label="Back to dashboard">←</button><div><h1>Inbox</h1><p>Customer conversations</p><button class="chat-voice-demo" data-voice-demo-open aria-label="AI call demo" title="AI Call Demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg></button></div>'+(selected?'':'<button class="chat-round" data-chat-refresh aria-label="Refresh Inbox">↻</button>')+'</div><div class="chat-thread-list" id="chat-threads">'+listMarkup()+'</div></aside>':'')+conversation+'</div>';
 }
 function saveDraft(){const el=byId('chat-message');if(el)chat.drafts.set(draftKey(),el.value);}
@@ -152,6 +153,7 @@ async function older(){
  merge(result.messages);chat.loadedOlder=true;chat.hasMore=!!result.has_more;paint({older:true});
 }
 export function handleChatClick(d){
+ if(d.geminiTextTest!==undefined){if(active())openGeminiTextTest();return true;}
  if(d.humanCall!==undefined){calls.dial(chat.selected);return true;}
  if(d.reviewChatDraft!==undefined){const m=chat.messages.find(x=>x.sender_role==='ai'&&String(x.id)===String(d.reviewChatDraft));startChatOrder(m?.order_draft);return true;}
  if(d.chatThread){openThread(d.chatThread);return true;}
@@ -170,6 +172,7 @@ export function handleChatClick(d){
 }
 export function handleChatInput(e){if(e.target.id==='chat-message'&&active())saveDraft();}
 export function handleChatSubmit(f,d){
+ if(handleGeminiTextSubmit(f,d))return true;
  if(f.dataset.form!=='market-chat')return false;
  const text=String(d.get('message')||'').trim(), thread=chat.selected, version=chat.version;
  const askAI=state.role==='buyer';
