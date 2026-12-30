@@ -1,23 +1,10 @@
 import {state} from '../core/state.js';
-import {esc,money} from '../core/ui.js';
+import {esc} from '../core/ui.js';
 import {rpc} from '../core/api.js';
 
 // Raw label. Escape at the HTML rendering boundary.
 import {variantLabel} from './catalog-model.js';
 export {variantLabel};
-
-export function variantOptions(p) {
-  if (!p?.active || !p.variant_family) return '';
-  const sameFamily=x=>x.active===true && x.variant_family &&
-    x.variant_family.toLowerCase()===p.variant_family.toLowerCase();
-  const choices=state.data.products.filter(sameFamily).sort((a,b)=>a.id-b.id);
-  return '<fieldset class="variant-choices"><legend>Choose size / color</legend><p class="muted">'+esc(p.variant_family)+' · Each option has its own price and stock.</p><div class="row">'+
-    choices.map(x=>{
-      const label=[x.variant_size?'Size: '+x.variant_size:'',x.variant_color?'Color: '+x.variant_color:''].filter(Boolean).join(' · ');
-      const selected=x.id===p.id;
-      return '<button type="button" class="'+(selected?'primary':'secondary')+'" data-variant-sku="'+esc(x.id)+'" aria-pressed="'+selected+'"'+(selected?' disabled':'')+'>'+esc(label)+' · '+money(x.price)+' · '+(x.stock>0?'Stock '+esc(x.stock):'Sold out')+'</button>';
-    }).join('')+'</div><small>Selected SKU #'+esc(p.id)+'</small></fieldset>';
-}
 
 // Separate save command to avoid silently saving unrelated price or stock edits.
 export function variantEditor(p, form='product-variant') {

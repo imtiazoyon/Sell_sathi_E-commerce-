@@ -1,3 +1,4 @@
+import {mountCheckoutLines,unmountCheckoutLines} from '../storefront/typed/catalog-react.js';
 import {confirmChatOrder,clearChatOrder} from '../inbox/chat-order.js';
 import {savedAddressPicker} from './saved-addresses.js';
 import {state,persist} from '../core/state.js';
@@ -27,9 +28,11 @@ export function checkoutView(){
  field('postal','Postal code (optional)','inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')+
  field('notes','Delivery instructions (optional)','maxlength="200"')+
  '</div><h2>2. Payment method</h2>'+(chatDraft?'<input type="hidden" name="payment_method" value="cod_preview"><p>Sample cash on delivery only</p>':'<label class="checkout-radio"><input type="radio" name="payment_method" value="cod_preview" required '+(values().payment_method!=='online_preview'?'checked':'')+'> Cash on delivery <small>Preview only</small></label><label class="checkout-radio"><input type="radio" name="payment_method" value="online_preview" required '+(values().payment_method==='online_preview'?'checked':'')+'> Online payment simulation <small>No gateway connection</small></label><div class="checkout-simulation" id="checkoutSimulation" '+(values().payment_method==='online_preview'?'':'hidden')+'><label>Simulate payment result<select name="simulation_result"><option value="approved">Approved (simulation)</option><option value="declined">Declined (simulation)</option><option value="cancelled">Cancelled (simulation)</option></select></label><small>No payment credentials or money are used.</small></div>')+'</section>'+
- '<aside class="panel checkout-summary"><h2>3. Order summary</h2>'+lines.map(i=>'<div class="checkout-line"><span>'+esc(i.title)+(i.variant_family?'<small class="muted"> · '+esc([i.variant_size,i.variant_color].filter(Boolean).join(' / '))+'</small>':'')+' × '+i.quantity+'</span><b>'+money(i.price*i.quantity)+'</b></div>').join('')+
+ '<aside class="panel checkout-summary"><h2>3. Order summary</h2>'+'<div data-react-checkout-lines></div>'+
  checkoutCouponMarkup(lines,online)+'<div class="checkout-line"><span>Item subtotal</span><b>'+money(total)+'</b></div><div class="checkout-line" id="checkoutDiscountLine" '+(discount?'':'hidden')+'><span>Sample coupon discount</span><b id="checkoutDiscount">−'+money(discount)+'</b></div><div class="checkout-line"><span>Demo delivery fee</span><span id="checkoutFee">'+(fee===null?'Select district':money(fee))+'</span></div><div class="checkout-line checkout-total"><b>Preview total</b><b id="checkoutTotal" data-subtotal="'+total+'">'+(fee===null?'Select district':money(total+fee-discount))+'</b></div><small class="muted">Illustrative rates: Dhaka district ৳60; other districts ৳120. Online simulation excludes delivery fee. No money or shipment.</small><label class="checkout-radio"><input name="preview_ack" type="checkbox" required> I understand this creates a preview order only. No payment or shipment.</label><a href="./policies.html" target="_blank" rel="noopener noreferrer">Demo terms, privacy & return policy</a><button class="primary checkout-place" type="submit" '+(cfg().maintenance?'disabled':'')+'>'+(chatDraft?'Confirm sample COD order':'Place preview order')+'</button></aside></form>';
 }
+export {unmountCheckoutLines};
+export function mountCheckoutReview(){const host=document.querySelector('[data-react-checkout-lines]');if(host)mountCheckoutLines(host,items());}
 export function handleCheckoutSubmit(form,data){
  if(form.dataset.form!=='delivery-checkout')return false;
  if(!form.reportValidity())return true;

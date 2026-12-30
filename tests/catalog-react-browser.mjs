@@ -50,6 +50,9 @@ try{
   await main.locator('.imagebtn').first().click();
   await page.locator('#modal').waitFor();
   assert.equal(await page.locator('[data-related-products] .card').count(),8);
+  assert.equal(await page.locator('[data-add-detail]').isDisabled(),true);
+  assert.equal(await page.locator('[data-buy-detail]').isDisabled(),true);
+  assert.equal(await page.locator('[data-modal-close-slot] [data-close]').count(),1);
   await page.locator('[data-related-products] .imagebtn').first().click();
   assert.equal(await page.locator('[data-related-products] .card').count(),8);
   await page.locator('[data-close]').click();await page.locator('#modal').waitFor({state:'hidden'});

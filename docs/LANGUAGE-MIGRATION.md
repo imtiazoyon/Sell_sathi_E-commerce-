@@ -26,3 +26,36 @@ Stage 2 builds on the exact stage-1 commit `0c12df75778730a9728ceb1eef1f4e38eefd
 - `npm ci && npm run build:typed && npm run test:migration` verifies build outputs and fixture contracts. Run `npm run test:migration:browser` with the local Chromium toolchain as needed.
 - React is pinned to 19.3.1; TypeScript remains 5.9.3; the generated browser bundle is intentionally not committed. Build it before serving the development preview.
 - Remaining UI: the product detail body, authentication screens, cart/checkout/orders, inbox, seller tools and call UI are still legacy JS views. The session orchestration and RPC business logic also retain JS adapters. Do not claim the entire Market or Controller has been converted.
+
+## Stage 7 — product details, variant quantity, cart and checkout lines
+
+The product details dialog, related product cards, variant buttons, quantity
+price, cart and checkout item lines now render as real React components from
+the shared `src/ui/catalog.tsx` bundle. The existing design/classes and
+delegated events are retained. React owns separate storefront, detail, cart
+and checkout-line roots; closing or switching the dialog first restores the
+existing close control, then unmounts the detail. The review/wishlist fetcher
+continues to own one stable engagement island, retaining the original
+account/role/epoch checks. The checkout address, coupon, confirmation and
+seller variant editor are still legacy UI and server-authoritative.
+
+`src/catalog/shopping.ts` is the strict selection policy with a standalone
+generated browser module. It validates exact visible SKU, numeric id,
+quantity, current stock, unique variant selection, recovered local cart,
+and stale quick-buy price. An unavailable item remains removable instead of
+silently being checked out. Its canonical checkout lines preserve exact
+server price/variant fields; a frozen AI draft remains separate from cart
+and quick buy. Existing sample COD / coupon / online simulation RPCs still
+recompute and validate all quotes. No new server write or paid provider has
+been introduced. Mock browser and disposable local SQL fixtures are the
+test boundary; no live orders, payment, or delivery.
+
+The expanded saved-address browser regression also reproduced a pre-existing
+loading bug on the untouched Stage 2 checkout. Reading identical stored
+credentials allocated a new session object each time, invalidating the private
+address cache identity during its own fetch. The typed session helper now
+reuses the object only when all credential, expiry and recovery fields match;
+actual account/token changes and logout still invalidate caches. This fix is
+development-only alongside the migration. The older product-link fixture now
+returns empty synthetic call metadata for the current background call polling,
+without contacting a voice service.

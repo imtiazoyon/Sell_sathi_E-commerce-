@@ -43,7 +43,7 @@ function reviewForm(id,data){
     '<label>Feedback topic<select name="feedback">'+Object.entries(feedbackLabels).map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join('')+'</select></label>'+
     '<p class="muted">Your rating and selected topic will be public without your name or order number. No real delivery or payment is represented.</p><button class="primary">Submit demo review</button></form>';
 }
-// Product detail invokes this after showModal() puts engagementPanel(p) in the DOM.
+// Product detail invokes this after showModal() mounts the stable React engagement island.
 // Node identity + epoch/role/email prevent late responses writing private data into a different view/account.
 export async function mountEngagement(id){
   const node=panel(id);if(!node)return;

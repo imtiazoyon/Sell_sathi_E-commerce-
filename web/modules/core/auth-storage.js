@@ -10,6 +10,13 @@ export function asSessionEnvelope(value) {
     return { access_token: candidate.access_token, refresh_token: candidate.refresh_token, expires_at: candidate.expires_at,
         ...(candidate.recovery === undefined ? {} : { recovery: candidate.recovery }) };
 }
+// An unchanged storage read must not create a new in-memory owner identity.
+// Private view caches intentionally invalidate on real token/session changes.
+export function reuseSession(current, next) {
+    if (current && next && current.access_token === next.access_token && current.refresh_token === next.refresh_token && current.expires_at === next.expires_at && !!current.recovery === !!next.recovery)
+        return current;
+    return next;
+}
 function decodeStored(value) {
     try {
         return asSessionEnvelope(JSON.parse(value || 'null'));

@@ -29,6 +29,9 @@ globalThis.fetch=async (_url,req)=>{
 };
 const [a,b]=await Promise.all([import('../web/modules/core/account-session.js?tab=a'),import('../web/modules/core/account-session.js?tab=b')]);
 assert.deepEqual(await Promise.all([a.currentAccess(),b.currentAccess()]),['new','new']);assert.equal(calls,1);
+const stable=a.session;
+assert.equal(await a.currentAccess(),'new');assert.strictEqual(a.session,stable,'unchanged session keeps private view cache owner');
+writeStored(key,{...stable,access_token:'changed'});assert.equal(await a.currentAccess(),'changed');assert.notStrictEqual(a.session,stable,'real credential change invalidates private cache');
 writeStored(key,{access_token:'old',refresh_token:'old-refresh',expires_at:0});
 let released;globalThis.fetch=()=>new Promise(r=>{released=r});
 const pending=a.currentAccess();while(!released)await new Promise(r=>setTimeout(r,1));

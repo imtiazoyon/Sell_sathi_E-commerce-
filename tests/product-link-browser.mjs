@@ -46,7 +46,14 @@ async function context(viewport){
    await route.fulfill({status:400,json:{}});return;
   }
   if(url.pathname.startsWith('/rest/v1/rpc/')){
-   const n=url.pathname.split('/').at(-1);assert(Object.hasOwn(names,n),n);
+   const n=url.pathname.split('/').at(-1);
+   // This product-link fixture has no calls. The current browser polls its
+   // call inbox and reads empty call-history metadata alongside text messages.
+   if(['market_human_call_poll','market_human_call_history','market_voice_call_records'].includes(n)){
+    assert(issued.has((req.headers().authorization||'').replace('Bearer ','')));
+    return route.fulfill({status:200,json:n==='market_human_call_poll'?null:[]});
+   }
+   assert(Object.hasOwn(names,n),n);
    try{await route.fulfill({status:200,json:await rpc(n,req.postDataJSON(),issued.get((req.headers().authorization||'').replace('Bearer ','')))});}
    catch(e){await route.fulfill({status:403,json:{message:e.message}});}return;
   }

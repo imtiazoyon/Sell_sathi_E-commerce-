@@ -1,4 +1,4 @@
-import {readStored,writeStored,lockRefresh,watchAccount,subject} from './auth-storage.js';
+import {readStored,writeStored,lockRefresh,watchAccount,subject,reuseSession} from './auth-storage.js';
 import { BASE, KEY, STORE } from '../config.js';
 import {requestJson,textField} from './http-json.js';
 const SESSION = STORE + '-account';
@@ -8,7 +8,7 @@ export class AuthError extends Error {
 }
 function load() { try { return readStored(SESSION); } catch { return null; } }
 export let session = load();
-function checked(value){const a=subject(session?.access_token||''),b=subject(value?.access_token||'');if(a&&b&&a!==b){location.reload();throw new AuthError('Account changed.','invalid_session',401);}return value;}
+function checked(value){const a=subject(session?.access_token||''),b=subject(value?.access_token||'');if(a&&b&&a!==b){location.reload();throw new AuthError('Account changed.','invalid_session',401);}return reuseSession(session,value);}
 watchAccount(SESSION);
 let refreshPromise = null;
 function cleanSession(data, recovery=false) {

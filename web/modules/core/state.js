@@ -1,3 +1,4 @@
+import {readCart} from '../storefront/shopping-model.js';
 import { STORE } from '../config.js';
 // Shared in-memory state and existing sessionStorage format; only this module initializes state.
 let legacy = {};
@@ -6,7 +7,7 @@ try {
 } catch {}
 let cart = {};
 try {
-  cart = JSON.parse(sessionStorage.getItem(STORE + '-cart') || '{}');
+  cart = readCart(JSON.parse(sessionStorage.getItem(STORE + '-cart') || '{}'));
 } catch {}
 // Legacy workspace access is no longer used by the storefront. Only remove
 // browser-local capability data, not its database records or verified account session.
