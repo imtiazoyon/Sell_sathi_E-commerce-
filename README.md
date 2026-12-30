@@ -1,5 +1,7 @@
 # SalesSathi Market - Native Android QA v0.1.21
 
+> **Migration development branch (stage 1):** mixed Java/Kotlin, existing XML; see [Migration build and scope](docs/LANGUAGE-MIGRATION.md). Prior QA reports and delivered APK links refer to the immutable baseline, not this uninstalled candidate.
+
 Independent native Java/XML customer and seller app for the existing single-store Market.
 This is the audio-hotfix QA source, not the production web branch. No deployment configuration is included.
 
