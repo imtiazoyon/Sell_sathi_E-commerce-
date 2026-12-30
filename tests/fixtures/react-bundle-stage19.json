@@ -1,0 +1,163 @@
+{
+  "raw": 1896778,
+  "gzip": 588993,
+  "records": [
+    {
+      "p": "storefront/typed/catalog-react.js",
+      "size": 240496,
+      "gz": 74126,
+      "keys": [
+        "CheckoutLines",
+        "Storefront",
+        "mountCart",
+        "mountProductDetail",
+        "mountStorefront",
+        "unmountCart",
+        "unmountProductDetail",
+        "unmountStorefront"
+      ]
+    },
+    {
+      "p": "inbox/typed/inbox-react.js",
+      "size": 236443,
+      "gz": 73656,
+      "keys": [
+        "OrderDraftCard",
+        "decodeCalls",
+        "decodeHistory",
+        "decodeMessage",
+        "decodeSend",
+        "decodeThreads",
+        "draftPresentation",
+        "mergeMessages",
+        "messageParts",
+        "outgoing",
+        "paintInbox",
+        "timeline",
+        "unmountInbox"
+      ]
+    },
+    {
+      "p": "customer/typed/checkout-react.js",
+      "size": 240273,
+      "gz": 74396,
+      "keys": [
+        "addressChange",
+        "addressDraft",
+        "addressFields",
+        "addressLabel",
+        "addressReceipt",
+        "captureCheckout",
+        "checkoutSubmission",
+        "couponCode",
+        "couponFingerprint",
+        "decodeCouponQuote",
+        "decodeSavedAddresses",
+        "deliveryFee",
+        "districts",
+        "formDraft",
+        "mountAddressView",
+        "orderReceipt",
+        "paintCheckout",
+        "previewTotal",
+        "readAddressForm",
+        "unmountAddressView",
+        "unmountCheckoutPage",
+        "validateAddress"
+      ]
+    },
+    {
+      "p": "customer/typed/account-react.js",
+      "size": 238176,
+      "gz": 73908,
+      "keys": [
+        "accountIdentity",
+        "authSubmission",
+        "authTask",
+        "decodeOrders",
+        "itemCaption",
+        "orderActions",
+        "orderAmount",
+        "orderLabel",
+        "orderState",
+        "orderTime",
+        "paintAccount",
+        "paintLogin",
+        "paintOrders",
+        "unmountAccount",
+        "unmountOrders"
+      ]
+    },
+    {
+      "p": "seller/typed/seller-react.js",
+      "size": 238438,
+      "gz": 74129,
+      "keys": [
+        "exactProductRevision",
+        "paintEditor",
+        "paintSeller",
+        "photoAllowed",
+        "productFields",
+        "productReceipt",
+        "sellerMetrics",
+        "sellerProduct",
+        "sellerProducts",
+        "sellerSearch",
+        "sellerTab",
+        "unmountEditor",
+        "unmountSeller",
+        "variantFamilies",
+        "variantReceipt",
+        "variantRequest"
+      ]
+    },
+    {
+      "p": "storefront/typed/engagement-react.js",
+      "size": 231111,
+      "gz": 71692,
+      "keys": [
+        "decodePersonal",
+        "decodeRatings",
+        "decodeWishlist",
+        "engagementReceipt",
+        "paintEngagement",
+        "paintWishlist",
+        "productId",
+        "reviewRequest",
+        "unmountEngagementPanel",
+        "unmountWishlistView",
+        "wishlistRequest"
+      ]
+    },
+    {
+      "p": "seller/typed/analytics-react.js",
+      "size": 227924,
+      "gz": 70594,
+      "keys": [
+        "paintAnalytics",
+        "unmountAnalytics"
+      ]
+    },
+    {
+      "p": "seller/typed/seller-tools-react.js",
+      "size": 243917,
+      "gz": 76492,
+      "keys": [
+        "agentMessages",
+        "agentReceipt",
+        "auditRows",
+        "baseCfg",
+        "couponReceipt",
+        "couponSave",
+        "decodeCoupons",
+        "evaluateCommand",
+        "newCoupon",
+        "paintTools",
+        "settingsReceipt",
+        "settingsSave",
+        "unmountSellerTools",
+        "websiteConfig"
+      ]
+    }
+  ]
+}
