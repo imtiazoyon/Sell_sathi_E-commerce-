@@ -6,3 +6,6 @@ dist/
 
 # Migration-generated build workspace
 .typed-build/
+
+# Generated React bundle; run npm run build:typed
+web/modules/storefront/typed/catalog-react.js

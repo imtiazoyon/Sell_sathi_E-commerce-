@@ -3,10 +3,8 @@ import {esc,money} from '../core/ui.js';
 import {rpc} from '../core/api.js';
 
 // Raw label. Escape at the HTML rendering boundary.
-export function variantLabel(p) {
-  if (!p?.variant_family) return '';
-  return [p.variant_family,p.variant_size?'Size: '+p.variant_size:'',p.variant_color?'Color: '+p.variant_color:''].filter(Boolean).join(' · ');
-}
+import {variantLabel} from './catalog-model.js';
+export {variantLabel};
 
 export function variantOptions(p) {
   if (!p?.active || !p.variant_family) return '';

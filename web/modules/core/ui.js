@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { unmountRelated } from '../storefront/typed/catalog-react.js';
 export const $ = (id) => document.getElementById(id);
 
 export const app = $('app');
@@ -55,6 +56,7 @@ export function showModal(content, view = '') {
   const close = modal.querySelector('.modal-close');
   if (close && close.parentElement !== modal) modal.insertBefore(close, modalBody);
   modal.dataset.view = view;
+  unmountRelated();
   modalBody.innerHTML = content;
   const slot = modalBody.querySelector('[data-modal-close-slot]');
   if (close && slot) slot.append(close);
@@ -72,6 +74,7 @@ export function closeModal(transition=false) {
   modal.close();
 }
 modal.addEventListener('close',()=>{
+ if(!modal.open)unmountRelated();
   if(suppressCloseHistory){suppressCloseHistory=false;return;}
   if(history.state?.marketModal)history.back();
 });

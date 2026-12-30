@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {requestJson,textField} from '../web/modules/core/http-json.js';
+import {buildCatalogModel,publicProducts,safeImg,variantLabel} from '../web/modules/storefront/catalog-model.js';
+const base={id:1,title:'Synthetic notebook',category:'stationery',description:'Paper',active:true,price:120,stock:12,rating:4.5,discount:5,image:'',variant_family:'Notebook',variant_size:'A5',variant_color:'Green'};
+const other={...base,id:2,title:'Synthetic pen',price:25,stock:0,rating:3.9,variant_family:'',variant_size:'',variant_color:''};
+const invalid={...base,id:'1" onclick="bad',price:1};
+assert.equal(publicProducts([base,other,invalid,{...base,active:false},{...base,id:3,price:null},{...base,id:4,price:0},{...base,id:5,price:1.5},null]).length,2);
+assert.equal(publicProducts([base,base]).length,1);
+assert.equal(safeImg('javascript:alert(1)'),'');
+assert.equal(safeImg('https://cdn.dummyjson.com/product-images/synthetic.webp?x=1'),'');
+assert.equal(safeImg('https://cdn.dummyjson.com/product-images/synthetic.webp'),'https://cdn.dummyjson.com/product-images/synthetic.webp');
+assert.equal(variantLabel(base),'Notebook · Size: A5 · Color: Green');
+const q={q:'',cat:'',sort:'price-low',limit:1};
+const model=buildCatalogModel([base,other],q);
+assert.deepEqual(model.rows.map(p=>p.id),[2,1]);assert.equal(model.shown.length,1);assert.equal(model.remaining,1);
+assert.deepEqual(buildCatalogModel([base,other],{...q,q:'green'}).rows.map(p=>p.id),[1]);
+assert.deepEqual(buildCatalogModel([base,other],{...q,cat:'unknown'}).rows,[]);
+const mock=async(url,init)=>{
+ assert.equal(url,'https://fixture.invalid/rest/v1/rpc/test');
+ assert.equal(init.cache,'no-store');assert.equal(init.method,'POST');
+ assert.equal(init.headers.apikey,'publishable-synthetic');assert.equal(init.headers.Authorization,'Bearer synthetic');
+ assert.deepEqual(JSON.parse(init.body),{sample:1});return {ok:true,status:200,json:async()=>[base]};
+};
+const response=await requestJson({url:'https://fixture.invalid/rest/v1/rpc/test',key:'publishable-synthetic',access:'synthetic',method:'POST',payload:{sample:1}},mock);
+assert.equal(response.ok,true);assert.equal(publicProducts(response.value).length,1);
+const anonymous=await requestJson({url:'https://fixture.invalid/auth/v1/token',key:'publishable-synthetic',access:null,method:'POST',payload:null},async(_u,init)=>{
+ assert(!('Authorization'in init.headers));assert(!('body'in init));return {ok:false,status:401,json:async()=>({message:'Test failure',error_code:'invalid_credentials'})};
+});
+assert.equal(anonymous.status,401);assert.equal(textField(anonymous.value,'msg','message'),'Test failure');assert.equal(textField({message:{}},'message'),undefined);
+console.log('PASS strict catalog validation, image allowlist, search/sort/limit, variant label, typed mock Auth/RPC boundary; no hosted calls.');

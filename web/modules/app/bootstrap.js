@@ -4,6 +4,7 @@ import {app,run,requestRender,toast} from '../core/ui.js';
 import {resetLocal} from '../customer/auth.js';
 import {rpc,refresh} from '../core/api.js';
 import {linkedProduct,routePage} from './router.js';
+import {unmountStorefront} from '../storefront/catalog.js';
 
 export function restoreSession(){
   const redirectResult=handleRedirect();
@@ -16,7 +17,7 @@ export function restoreSession(){
         requestRender();
       } catch (e) {
         if(!session){resetLocal();state.page='login';requestRender();toast('Session expired. Please sign in.');}
-        else{app.innerHTML='<div class="panel"><h2>Connection unavailable</h2><p>Your sign-in is saved. Retry when connected.</p><button data-session-retry>Retry</button></div>';app.querySelector('[data-session-retry]').onclick=restoreSession;}
+        else{unmountStorefront();app.innerHTML='<div class="panel"><h2>Connection unavailable</h2><p>Your sign-in is saved. Retry when connected.</p><button data-session-retry>Retry</button></div>';app.querySelector('[data-session-retry]').onclick=restoreSession;}
       }
     });
   else
@@ -26,6 +27,7 @@ export function restoreSession(){
         requestRender();
         if(redirectResult==='error')toast('Email link expired or invalid. Please request a new one.');
       } catch (e) {
+        unmountStorefront();
         app.innerHTML =
           '<div class="panel"><h2>Store unavailable</h2><p>Check your connection and refresh.</p><button data-nav="store">Retry</button></div>';
         throw e;

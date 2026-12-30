@@ -1,5 +1,6 @@
 import {readStored,writeStored,lockRefresh,watchAccount,subject} from './auth-storage.js';
 import { BASE, KEY, STORE } from '../config.js';
+import {requestJson,textField} from './http-json.js';
 const SESSION = STORE + '-account';
 const redirect = () => location.origin + location.pathname;
 export class AuthError extends Error {
@@ -21,10 +22,9 @@ export function saveSession(value) {
   writeStored(SESSION,value);
 }
 async function authRequest(path, data, access=null, method='POST') {
-  const r = await fetch(BASE+'/auth/v1/'+path,{method,cache:'no-store',headers:{apikey:KEY,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},...(data===null?{}:{body:JSON.stringify(data)})});
-  const j=await r.json().catch(()=>null);
-  if (!r.ok) throw new AuthError(j?.msg||j?.message||'Authentication unavailable. Try again.',j?.error_code||j?.code||'',r.status);
-  return j;
+  const r=await requestJson({url:BASE+'/auth/v1/'+path,key:KEY,access,method,payload:data});
+  if(!r.ok)throw new AuthError(textField(r.value,'msg','message')||'Authentication unavailable. Try again.',textField(r.value,'error_code','code')||'',r.status);
+  return r.value;
 }
 export function friendly(e) {
   if (e.code==='email_not_confirmed') return 'Verify your email first. Check your inbox and spam folder.';

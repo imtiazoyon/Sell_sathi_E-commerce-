@@ -1,23 +1,14 @@
 import { BASE, KEY } from '../config.js';
+import {requestJson,textField} from './http-json.js';
 import { state } from './state.js';
 import { session, currentAccess } from './account-session.js';
 import { toast, requestRender } from './ui.js';
 export async function rpc(n, args, account = false, retried=false) {
   const access = account ? await currentAccess(retried) : null;
-  const r = await fetch(BASE + '/rest/v1/rpc/' + n, {
-    method: 'POST',
-    headers: {
-      apikey: KEY,
-      ...(access ? { Authorization: 'Bearer '+access } : {}),
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(args),
-    cache: 'no-store',
-  });
-  const j = await r.json().catch(() => null);
+  const r = await requestJson({url:BASE+'/rest/v1/rpc/'+n,key:KEY,access,method:'POST',payload:args});
   if(account&&!retried&&r.status===401)return rpc(n,args,account,true);
-  if (!r.ok) throw new Error((j?.message || 'Connection unavailable').replace(/^Demo /,'Account '));
-  return j;
+  if (!r.ok) throw new Error((textField(r.value,'message') || 'Connection unavailable').replace(/^Demo /,'Account '));
+  return r.value;
 }
 
 export async function refresh() {

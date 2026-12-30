@@ -135,7 +135,7 @@ try{
  assert(Date.now()-ready>=6500,'must not cut early');assert.equal(await dialog.locator('[data-voice-live-controls]').isHidden(),true);
  await dialog.getByText(/Call record saved/).waitFor({timeout:12000});
  const first=await rpc('market_voice_call_records',{p_thread:null},accounts.get('buyer@example.invalid'));
- assert.equal(first[0].outcome,'timeout');assert(first[0].duration_seconds>=7&&first[0].duration_seconds<=10);assert(voiceAudio>0);
+ assert.equal(first[0].outcome,'timeout');assert(first[0].duration_seconds>=7&&first[0].duration_seconds<=10,'fixture duration '+first[0].duration_seconds+'s (expected 7–10s)');assert(voiceAudio>0);
  await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});
  // Emulate a mobile OS interrupting WebAudio during the human-to-AI handoff.
  voiceMode='longReply';voiceAudio=0;

@@ -5,7 +5,7 @@ import {$, app, run, requestRender, closeModal, toast} from '../core/ui.js';
 import {state} from '../core/state.js';
 import {session} from '../core/account-session.js';
 import {loginView, accountView} from '../customer/auth.js';
-import {storeView} from '../storefront/catalog.js';
+import {storeView,unmountStorefront} from '../storefront/catalog.js';
 import {checkoutView} from '../customer/checkout.js';
 import {cartView,clearQuickBuy} from '../customer/cart.js';
 import {adminView} from '../seller/admin.js';
@@ -64,17 +64,19 @@ export function render() {
   document.querySelector('.inbox-head').hidden=state.role==='admin'&&state.page==='admin';
   $('cartCount').textContent = Object.values(state.cart).reduce((a, b) => a + b, 0);
   if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {
+    unmountStorefront();
     app.innerHTML = loginView();
     return;
   }
-  if (state.page === 'store') {app.innerHTML = storeView();showLinkedProduct();}
+  if (state.page !== 'store') unmountStorefront();
+  if (state.page === 'store') {storeView();showLinkedProduct();}
   else if (state.page === 'account') {app.innerHTML = accountView();void mountSavedAddresses();}
   else if(state.page==='wishlist'){app.innerHTML=wishlistView();void mountWishlist();}
   else if (state.page === 'checkout') {app.innerHTML = state.role === 'buyer' ? checkoutView() : loginView();void mountSavedAddresses();}
   else if (state.page === 'cart') app.innerHTML = state.role === 'buyer' ? cartView() : loginView();
   else if (state.page === 'admin') app.innerHTML = adminView();
   else if (state.page === 'chat') {app.innerHTML=chatView();activateChat();}
-  else app.innerHTML = storeView();
+  else storeView();
 }
 
 export function nav(p) {

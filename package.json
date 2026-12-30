@@ -10,13 +10,20 @@
     "typecheck": "tsc -p tsconfig.migration.json --noEmit",
     "build:typed": "node scripts/build-typed.mjs",
     "check:typed": "node scripts/build-typed.mjs --check",
-    "test:migration": "npm run typecheck && npm run check:typed && node tests/voice-demo-protocol.mjs && node tests/voice-idle.mjs && node tests/voice-output.mjs && node tests/module-structure.mjs",
-    "test:migration:browser": "node tests/voice-idle-browser.mjs"
+    "test:migration": "npm run typecheck && npm run check:typed && node tests/voice-demo-protocol.mjs && node tests/voice-idle.mjs && node tests/voice-output.mjs && node tests/module-structure.mjs && node tests/typed-http-catalog.mjs && node tests/session-storage.mjs",
+    "test:migration:browser": "node tests/catalog-react-browser.mjs && node tests/product-scroll-browser.mjs && node tests/accounts-browser.mjs && node tests/phase2-variants-browser.mjs && node tests/voice-idle-browser.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
-    "typescript": "5.9.3",
+    "@sparticuz/chromium": "158.0.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "playwright": "1.66.1",
-    "@sparticuz/chromium": "158.0.1"
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }
