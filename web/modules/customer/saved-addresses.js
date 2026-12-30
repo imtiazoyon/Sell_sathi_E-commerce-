@@ -28,7 +28,6 @@ function syncOwner(){
  return true;
 }
 const current=(token,identity)=>!!identity&&epoch===token&&owner===identity&&scope()===identity;
-export function savedAddressPanel(){return buyer()?'<div data-saved-address-panel-host></div>':'';}
 function capture(form){
  if(!editor||!buyer()||owner!==scope())return;
  const d=new FormData(form);

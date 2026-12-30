@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {authTask,authSubmission,accountIdentity,decodeOrders,orderActions,orderAmount,itemCaption} from '../web/modules/customer/typed/account-react.js';
+const f=new FormData();f.set('email','buyer@example.invalid');f.set('password','synthetic-password');f.set('confirm','synthetic-password');f.set('name','  নতুন ক্রেতা  ');f.set('role','admin');
+assert(authTask('account-register'));assert(!authTask('admin'));assert.deepEqual(authSubmission('account-register',f,false),{task:'account-register',name:'নতুন ক্রেতা',email:'buyer@example.invalid',password:'synthetic-password'});
+assert.throws(()=>authSubmission('account-register',f,true));assert.throws(()=>authSubmission('account-reset',f,false));assert.deepEqual(authSubmission('account-reset',f,true),{task:'account-reset',password:'synthetic-password'});
+f.set('confirm','different');assert.throws(()=>authSubmission('account-reset',f,true),/match/);assert.throws(()=>authSubmission('account-register',f,false),/match/);
+assert.deepEqual(accountIdentity({role:'buyer',email:'buyer@example.invalid',name:'Buyer'},'buyer'),{role:'buyer',email:'buyer@example.invalid',name:'Buyer'});assert.equal(accountIdentity({role:'buyer',email:'buyer@example.invalid',name:'Buyer'},'admin'),null);
+const item={product_id:42,title:'<SKU>',quantity:2,price:250,variant_family:'Shirt',variant_size:'L',variant_color:'Red'};
+const row={id:1,status:'confirmed',fulfillment_version:1,fulfillment_status:'delivered',paid:true,total:500,discount_amount:50,delivery_fee:120,items:[item],buyer_name:'Buyer 1',owner_id:'private',fulfillment_events:[{event:'delivered',at:'2026-12-30T06:00:00Z'}],delivery_address:{name:'Demo',phone:'01000000000',secret:'private'}};
+const [buyer]=decodeOrders([row],'buyer'),[admin]=decodeOrders([row],'admin');
+assert.equal(orderAmount(buyer),570);assert.equal(itemCaption(buyer.items[0]),'<SKU> · Shirt · Size: L · Color: Red · SKU #42');assert.equal(buyer.buyer_name,'');assert.equal(admin.buyer_name,'Buyer 1');assert(!('owner_id' in buyer));assert(!('secret' in buyer.delivery_address));
+const actions=(o,r)=>orderActions(o,r).map(a=>a.action);
+assert.deepEqual(actions(buyer,'buyer'),['invoice','request_return']);assert.deepEqual(actions(admin,'admin'),['invoice']);assert(actions({...admin,fulfillment_status:'shipped'},'admin').includes('receive_return'));assert(!actions({...buyer,fulfillment_status:'shipped'},'buyer').includes('receive_return'));
+assert.deepEqual(actions({...buyer,status:'pending',fulfillment_version:0},'buyer'),['invoice']);assert.equal(decodeOrders([row,row],'buyer'),null);assert.equal(decodeOrders([{...row,id:'<bad>'}],'buyer'),null);assert.equal(decodeOrders([{...row,fulfillment_status:'unknown'}],'buyer'),null);
+console.log('PASS typed auth validation, recovery lock, private order projection, role/action matrix, amounts and variant snapshot.');

@@ -3,7 +3,6 @@ import {analyticsView,itemNet,handleAnalyticsClick} from './analytics.js';
 import { state } from '../core/state.js';
 import { money, pretty, esc, requestRender } from '../core/ui.js';
 import { pic,variantLabel } from '../storefront/products.js';
-import { orderList } from './orders.js';
 import { agentView } from './agent.js';
 import { maintenanceView } from './settings.js';
 export function metrics() {
@@ -93,7 +92,7 @@ export function adminView() {
         (rows.length > state.adminLimit ? '<button data-adminmore>Load more</button>' : '') +
         '</div>'
       : state.adminTab === 'orders'
-        ? '<div class="panel"><div class="section-head"><h2>Orders</h2><button data-refresh>Refresh orders</button></div>' + orderList(true) + '</div>'
+        ? '<div class="panel"><div class="section-head"><h2>Orders</h2><button data-refresh>Refresh orders</button></div><div data-seller-orders-host></div></div>'
         : state.adminTab === 'analytics' ? analyticsView(state.data) : state.adminTab === 'coupons' ? couponAdminView() : state.adminTab === 'agent'
           ? agentView()
           : maintenanceView())

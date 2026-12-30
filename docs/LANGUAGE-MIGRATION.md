@@ -134,3 +134,10 @@ isolated SQL database and synthetic accounts. None contacts a real payment,
 customer, courier or provider. The generated React bundle is not committed;
 production and signed APKs remain unchanged. Auth and order-list presentation
 and seller administration remain for later slices.
+
+### Stage 16 — Market authentication, account and order views
+- Actual React customer sign-in/register/recover/resend/reset forms and account view; password-eye wrapper is React-owned so the legacy mask observer cannot relocate managed nodes. Password fields are uncontrolled and masked by default/submission; no password values are retained in the view model or stored.
+- Typed authentication form projection rejects inconsistent recovery mode, invalid length/confirmation and client-supplied role. Existing provider and verified SQL membership checks remain unchanged.
+- Shared React order list for the account and Seller Center with typed order, item, fulfillment, tracking and address projections, preview-only invoices, role/state-specific action matrix, and selected-order-only export. No new database schema, grants, payment, fulfillment or auth provider changes.
+- Account generation, token subject, email and role guard order mutations and polling; stale or malformed snapshots do not enable order controls. Existing SQL remains the authority for ownership, idempotency and fulfillment.
+- Local tests use synthetic auth and isolated SQL only. No actual email, shipment, payment, production deployment or hosted account access.

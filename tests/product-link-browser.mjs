@@ -68,7 +68,7 @@ const idle=p=>p.locator('body[aria-busy=true]').waitFor({state:'hidden'});
 async function login(page,role,email){
  await page.goto(origin+'/');await page.locator('[data-product]').first().waitFor();
  await page.locator('.inbox-head').click();
- const form=page.locator('[data-form=account-login]');await form.locator('[name=email]').fill(email);await form.locator('[name=password]').fill('synthetic-password');await form.locator('button').click();
+ const form=page.locator('[data-form=account-login]');await form.locator('[name=email]').fill(email);await form.locator('[name=password]').fill('synthetic-password');await form.locator('button[type=submit]').click();
  await idle(page);await page.locator('.chat-shell').waitFor();
 }
 async function send(p,body){await p.locator('#chat-message').fill(body);await p.locator('.chat-send').click();await idle(p);await p.locator('.chat-text').filter({hasText:body}).last().waitFor();}
@@ -90,7 +90,7 @@ try{
  await buyer.goto(origin+'/?product=9999');await buyer.locator('#toast').filter({hasText:'no longer available'}).waitFor();await idle(buyer);assert.equal(await buyer.locator('#modal[open]').count(),0);
  const guest=await context({width:320,height:800});await guest.goto(target);await idle(guest);await guest.locator('#modal[open] #modalBody h2').waitFor();assert.equal(await guest.locator('#modalBody h2').first().innerText(),'Synthetic product 42');assert.equal(await guest.locator('#modalBody [data-add-detail]').isDisabled(),true);
  await guest.locator('#modalBody [data-nav="login"]').click();await guest.locator('[data-form="account-login"]').waitFor();assert.equal(await guest.locator('#modal[open]').count(),0);
- const form=guest.locator('[data-form=account-login]');await form.locator('[name=email]').fill('buyer2@example.invalid');await form.locator('[name=password]').fill('synthetic-password');await form.locator('button').click();await idle(guest);await guest.locator('#modal[open] #modalBody h2').waitFor();assert.equal(await guest.locator('#modalBody h2').first().innerText(),'Synthetic product 42');assert.equal(await guest.locator('#modalBody [data-add-detail]').isEnabled(),true);
+ const form=guest.locator('[data-form=account-login]');await form.locator('[name=email]').fill('buyer2@example.invalid');await form.locator('[name=password]').fill('synthetic-password');await form.locator('button[type=submit]').click();await idle(guest);await guest.locator('#modal[open] #modalBody h2').waitFor();assert.equal(await guest.locator('#modalBody h2').first().innerText(),'Synthetic product 42');assert.equal(await guest.locator('#modalBody [data-add-detail]').isEnabled(),true);
  assert.equal((await rpc('account_snapshot',{},accounts.get('buyer2@example.invalid'))).orders.length,0);
  const priorMessages=(await db.query('select count(*)::int n from commerce_lab.chat_messages')).rows[0].n;
  await guest.locator('.product-support').click();await guest.locator('#chat-message').waitFor();
