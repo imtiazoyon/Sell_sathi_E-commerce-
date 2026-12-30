@@ -49,6 +49,8 @@ for(const [from,to] of [
  ['.typed-build/core/auth-storage.js','web/modules/core/auth-storage.js'],
  ['.typed-build/core/http-json.js','web/modules/core/http-json.js'],
  ...['account-session-runtime','api-runtime','router-runtime','bootstrap-runtime','events-runtime'].map(name=>['.typed-build/core/'+name+'.js','web/modules/core/'+name+'.js']),
- ...['agent-runtime','settings-runtime','product-editor-runtime','scope-runtime'].map(name=>['.typed-build/seller/'+name+'.js','web/modules/seller/'+name+'.js']),
+ ...['agent-runtime','settings-runtime','product-editor-runtime','scope-runtime','coupons-runtime','orders-runtime','admin-runtime','analytics-runtime'].map(name=>['.typed-build/seller/'+name+'.js','web/modules/seller/'+name+'.js']),
+ ['.typed-build/seller/variant-runtime.js','web/modules/storefront/variant-runtime.js'],
+ ['.typed-build/core/order-polling-runtime.js','web/modules/core/order-polling-runtime.js'],
  ['.typed-build/seller/analytics.js','web/modules/seller/typed/analytics-model.js'],
 ])publish(from,to);

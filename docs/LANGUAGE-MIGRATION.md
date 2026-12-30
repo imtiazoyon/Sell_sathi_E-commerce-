@@ -174,3 +174,7 @@ and seller administration remain for later slices.
 ### Stage 52 — seller runtime
 - Strict TypeScript now coordinates seller identity/scope, product editor and JPEG photo validation, website settings and deterministic Quick Actions Agent. Existing React components and verified server authority stay unchanged; generation, role, approval, revision and receipt checks protect mutations.
 - Offline build and migration suites, direct delayed-approval/scope test, broad isolated browser scenario, variant CRUD, coupon checkout and Inbox regressions pass. The tests use synthetic accounts and local SQL, with no provider or hosted data access.
+
+### Stage 54 — coupons, orders and remaining seller navigation
+- Strict TypeScript owns sample coupon quote/fingerprint/cache and seller administration, exact variant save and request key, order controls/inert invoice download, scoped order polling and seller tab/navigation/analytics. Existing server-authoritative checkout, permissions and React view components retained.
+- Full migration tests, broad synthetic browser/isolated SQL, variants, sample coupon, saved addresses and Inbox regression pass. No real payment, customer data, production or authentication change.

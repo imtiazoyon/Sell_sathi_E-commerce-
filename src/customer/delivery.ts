@@ -71,7 +71,7 @@ export function checkoutSubmission(data:FormData,ai:boolean){
 }
 export type CouponQuote={coupon_code:string;coupon_revision:number;discount_amount:number;subtotal:number};
 export function couponCode(v:unknown):string{return string(v).trim().toUpperCase()}
-export function couponFingerprint(lines:CheckoutLine[]):string{
+export function couponFingerprint(lines:Omit<CheckoutLine,'title'>[]):string{
  return JSON.stringify(lines.map(i=>({id:i.id,quantity:i.quantity,price:i.price,variant_family:i.variant_family??null,variant_size:i.variant_size??null,variant_color:i.variant_color??null})).sort((a,b)=>a.id-b.id));
 }
 export function decodeCouponQuote(raw:unknown,code:string,subtotal:number):CouponQuote{
