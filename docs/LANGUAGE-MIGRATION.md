@@ -165,3 +165,8 @@ and seller administration remain for later slices.
 ### Stage 48 — actual Market auth, saved addresses and delegated events
 - Strict TypeScript owns authentication form behavior, private saved address scope, selection and checkout copy, and delegated app event dispatch. Existing React views and exact server contracts remain in place. Recovery-only password actions, role isolation, stale-account and detached-control guards remain explicit.
 - Offline strict build and unit tests, synthetic registration/session restore/reset browser flow, private address browser isolation, storefront, Inbox and coupon/checkout browser checks pass. No hosted authentication, real customer data or live deployment.
+
+### Stage 49 — storefront runtime
+- Strict TypeScript coordinates the existing catalog React root, query filters, sort, pagination, product detail, modal scroll isolation and product link copy. The product detail remains an exact SKU.
+- Verified review and wishlist interactions retain eligible-order checks, same-account route scope, and stale/detached UI guards. Browser module entry points only compose dependencies into typed runtime.
+- Strict build, storefront and detail scroll at 320/390/1280px, isolated SQL review/wishlist, variant admin/buyer, deep-link and Inbox regression tests pass. No production deployment or hosted record changes.

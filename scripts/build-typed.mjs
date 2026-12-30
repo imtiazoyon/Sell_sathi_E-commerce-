@@ -44,6 +44,7 @@ for(const [from,to] of [
  ['.typed-build/shopping-model.js','web/modules/storefront/shopping-model.js'],
  ...['chat-runtime','chat-order-runtime','gemini-text-test-runtime'].map(name=>['.typed-build/inbox/'+name+'.js','web/modules/inbox/'+name+'.js']),
  ...['cart-runtime','checkout-runtime','auth-runtime','saved-address-runtime'].map(name=>['.typed-build/customer/'+name+'.js','web/modules/customer/'+name+'.js']),
+ ...['catalog-runtime','products-runtime','engagement-runtime'].map(name=>['.typed-build/catalog/'+name+'.js','web/modules/storefront/'+name+'.js']),
  ['.typed-build/catalog/model.js','web/modules/storefront/catalog-model.js'],
  ['.typed-build/core/auth-storage.js','web/modules/core/auth-storage.js'],
  ['.typed-build/core/http-json.js','web/modules/core/http-json.js'],
