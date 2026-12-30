@@ -141,3 +141,8 @@ and seller administration remain for later slices.
 - Shared React order list for the account and Seller Center with typed order, item, fulfillment, tracking and address projections, preview-only invoices, role/state-specific action matrix, and selected-order-only export. No new database schema, grants, payment, fulfillment or auth provider changes.
 - Account generation, token subject, email and role guard order mutations and polling; stale or malformed snapshots do not enable order controls. Existing SQL remains the authority for ownership, idempotency and fulfillment.
 - Local tests use synthetic auth and isolated SQL only. No actual email, shipment, payment, production deployment or hosted account access.
+
+### Stage 17 — Market seller catalog and editor
+- Seller Center shell, tab navigation, summary metrics, searchable paginated catalog (including hidden SKUs), product add/edit and separate variant form now mount actual React components. Analytics/coupons/agent/maintenance continue in isolated legacy panels until their respective migration; the seller order panel uses the Stage 16 React order list.
+- Strict TypeScript seller product/revision projection, typed editor form, variant request/receipt validation, photo limits and safe image display, account-generation and seller-role checks. Modal roots unmount before parent replacement or close; asynchronous photo previews ignore stale readers. Existing JPEG compression and server-authoritative revision/stock, hidden SKU, deletion and photo limits are retained.
+- No new database actions, schema, grants, hosting or provider calls. The SQL is still authoritative; explicit confirmation is required for hiding/showing/deleting an item and stale edits must be reopened.

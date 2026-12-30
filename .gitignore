@@ -12,3 +12,4 @@ web/modules/storefront/typed/catalog-react.js
 web/modules/inbox/typed/inbox-react.js
 web/modules/customer/typed/checkout-react.js
 web/modules/customer/typed/account-react.js
+web/modules/seller/typed/seller-react.js

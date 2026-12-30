@@ -5,7 +5,7 @@ import {detailModel} from './shopping-model.js';
 import {mountEngagement} from './engagement.js';
 import { state } from '../core/state.js';
 import { esc, showModal, modal,toast } from '../core/ui.js';
-export {variantLabel,variantEditor,saveVariant} from './variants.js';
+export {variantLabel,saveVariant} from './variants.js';
 export function product(id) {
   return state.data.products.find((p) => Number(p.id) === Number(id));
 }

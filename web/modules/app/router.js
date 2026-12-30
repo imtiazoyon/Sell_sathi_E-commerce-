@@ -10,7 +10,7 @@ import {storeView,unmountStorefront} from '../storefront/catalog.js';
 import {mountCheckoutReview,unmountCheckoutPage} from '../customer/checkout.js';
 import {cartView,clearQuickBuy,unmountCart} from '../customer/cart.js';
 import {mountSellerOrders,unmountOrders} from '../seller/orders.js';
-import {adminView} from '../seller/admin.js';
+import {adminView,unmountSeller} from '../seller/admin.js';
 import {rpc} from '../core/api.js';
 import {product, detail} from '../storefront/products.js';
 import {mountChat, activateChat, stopChat} from '../inbox/chat.js';
@@ -69,11 +69,12 @@ export function render() {
   unmountOrders();
   if(state.page!=='checkout'||state.role!=='buyer'||!session||session.recovery)unmountCheckoutPage();
   if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {
-    unmountStorefront();unmountCart();
+    unmountStorefront();unmountCart();unmountSeller();
     loginView(app);
     return;
   }
   if(state.page!=='account')unmountAccount();
+  if(state.page!=='admin')unmountSeller();
   if (state.page !== 'store') unmountStorefront();
   if(state.page!=='cart'||state.role!=='buyer')unmountCart();
   if (state.page === 'store') {storeView();showLinkedProduct();}
@@ -81,7 +82,7 @@ export function render() {
   else if(state.page==='wishlist'){app.innerHTML=wishlistView();void mountWishlist();}
   else if (state.page === 'checkout') {if(state.role==='buyer')mountCheckoutReview();else loginView(app);void mountSavedAddresses();}
   else if (state.page === 'cart') {if(state.role==='buyer')cartView();else loginView(app);}
-  else if (state.page === 'admin') {app.innerHTML = adminView();mountSellerOrders();}
+  else if (state.page === 'admin') {adminView(app);mountSellerOrders();}
   else if (state.page === 'chat') {mountChat();activateChat();}
   else storeView();
 }

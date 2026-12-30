@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import {unmountEditor} from '../seller/typed/seller-react.js';
 import { unmountProductDetail } from '../storefront/typed/catalog-react.js';
 export const $ = (id) => document.getElementById(id);
 
@@ -56,7 +57,7 @@ export function showModal(content, view = '', mount = null) {
   const close = modal.querySelector('.modal-close');
   if (close && close.parentElement !== modal) modal.insertBefore(close, modalBody);
   modal.dataset.view = view;
-  unmountProductDetail();
+  unmountProductDetail();unmountEditor();
   modalBody.innerHTML = content;
   if(typeof mount==='function')mount(modalBody);
   const slot = modalBody.querySelector('[data-modal-close-slot]');
@@ -75,7 +76,7 @@ export function closeModal(transition=false) {
   modal.close();
 }
 modal.addEventListener('close',()=>{
- if(!modal.open){const close=modal.querySelector('.modal-close');if(close&&close.parentElement!==modal)modal.insertBefore(close,modalBody);unmountProductDetail();modal.onscroll=null;}
+ if(!modal.open){const close=modal.querySelector('.modal-close');if(close&&close.parentElement!==modal)modal.insertBefore(close,modalBody);unmountProductDetail();unmountEditor();modal.onscroll=null;}
   if(suppressCloseHistory){suppressCloseHistory=false;return;}
   if(history.state?.marketModal)history.back();
 });
