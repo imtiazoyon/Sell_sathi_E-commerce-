@@ -10,6 +10,7 @@ import {storeView,unmountStorefront} from '../storefront/catalog.js';
 import {mountCheckoutReview,unmountCheckoutPage} from '../customer/checkout.js';
 import {cartView,clearQuickBuy,unmountCart} from '../customer/cart.js';
 import {mountSellerOrders,unmountOrders} from '../seller/orders.js';
+import {unmountSellerTools} from '../seller/typed/seller-tools-react.js';
 import {unmountAnalytics} from '../seller/analytics.js';
 import {adminView,unmountSeller} from '../seller/admin.js';
 import {rpc} from '../core/api.js';
@@ -67,7 +68,7 @@ export function render() {
   document.querySelector('.inbox-head').hidden=state.role==='admin'&&state.page==='admin';
   $('cartCount').textContent = cartCount(state.cart);
   unmountSavedAddresses();
-  unmountOrders();unmountAnalytics();
+  unmountOrders();unmountAnalytics();unmountSellerTools();
   if(state.page!=='wishlist')unmountWishlist();
   if(state.page!=='checkout'||state.role!=='buyer'||!session||session.recovery)unmountCheckoutPage();
   if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {

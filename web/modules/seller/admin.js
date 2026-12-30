@@ -10,10 +10,8 @@ export {unmountSeller};
 export function adminView(host){
  const scope=sellerScope(),tab=sellerTab(state.adminTab)?state.adminTab:'products';
  paintSeller(host,{authorized:!!scope,tab,query:state.adminQ,limit:state.adminLimit,products:scope?sellerProducts(state.data.products):[],orders:scope?state.data.orders:[]},scope||'denied');
- // Existing coupons/agent/settings remain isolated legacy panels
- // until their own conversion; the React seller shell does not parse HTML.
- const panel=host.querySelector('[data-seller-legacy-panel]');
- if(scope&&panel){if(tab==='analytics')analyticsView(panel,state.data);else panel.innerHTML=tab==='coupons'?couponAdminView():tab==='agent'?agentView():maintenanceView();}
+ const panel=host.querySelector('[data-seller-tools-host]');
+ if(scope&&panel){if(tab==='analytics')analyticsView(panel,state.data);else if(tab==='coupons')couponAdminView(panel);else if(tab==='agent')agentView(panel);else maintenanceView(panel);}
 }
 export function handleAdminClick(e, d) {
   if(!sellerScope()||state.page!=='admin')return false;

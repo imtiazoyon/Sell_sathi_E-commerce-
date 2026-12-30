@@ -16,3 +16,4 @@ web/modules/seller/typed/seller-react.js
 web/modules/storefront/typed/engagement-react.js
 web/modules/seller/typed/analytics-react.js
 web/modules/seller/typed/analytics-model.js
+web/modules/seller/typed/seller-tools-react.js

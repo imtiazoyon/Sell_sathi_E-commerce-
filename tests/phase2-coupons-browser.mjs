@@ -146,6 +146,10 @@ try {
   await click('[data-nav=login]');await login('admin@example.invalid');
   await click('[data-admin=coupons]');await page.getByText('No coupons yet.').waitFor();
   await fill('[data-form=coupon-save] [name=code]','TEST10');
+  await fill('[data-form=coupon-save] [name=value]','101');
+  await click('[data-form=coupon-save] button[type=submit]');
+  await page.getByText('Coupon values or dates are outside allowed limits.').waitFor();
+  assert.equal((await rpc('account_coupons',{},admin)).length,0);
   await fill('[data-form=coupon-save] [name=value]','10');
   await fill('[data-form=coupon-save] [name=max_uses]','2');
   await fill('[data-form=coupon-save] [name=per_buyer_limit]','1');
@@ -153,6 +157,11 @@ try {
   await page.getByText('TEST10 · 10%',{exact:true}).waitFor();
   await click('[data-edit-coupon="TEST10"]');
   assert.equal(await page.locator('[data-form=coupon-save] [name=code]').inputValue(),'TEST10');
+  assert.equal(await page.locator('[data-form=coupon-save] [name=revision]').inputValue(),'1');
+  await click('[data-form=coupon-save] button[type=submit]');
+  await page.getByText('Sample coupon saved.').waitFor();
+  assert.equal((await rpc('account_coupons',{},admin)).find(x=>x.code==='TEST10').revision,2);
+  await click('[data-edit-coupon="TEST10"]');
   await click('[data-new-coupon]');
   await click('[data-nav=account]');await click('[data-logout]');await login('buyer@example.invalid');
   assert.equal(await page.locator('[data-admin=coupons]').count(),0);
