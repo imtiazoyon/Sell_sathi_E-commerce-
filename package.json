@@ -6,9 +6,17 @@
     "test": "npm run test:db && npm run test:unit",
     "test:db": "node tests/backend.mjs && node tests/accounts.mjs && node tests/chat.mjs && node tests/customer-ai-chat.mjs && node tests/customer-ai-timer.mjs && node tests/phase1-fulfillment.mjs && node tests/phase2-variants.mjs && node tests/phase2-engagement.mjs && node tests/phase2-addresses.mjs && node tests/phase2-coupons.mjs && node tests/chat-order-drafts.mjs && node tests/controller-inbox.mjs && node tests/controller-staff.mjs && node tests/controller-bulk-catalog.mjs && node tests/controller-ai-usage.mjs && node tests/voice-call-records.mjs && node tests/human-voice-calls.mjs",
     "test:unit": "node tests/phase2-analytics.mjs && node tests/phase2-seo.mjs && node tests/module-structure.mjs && node tests/voice-demo-protocol.mjs && node tests/voice-output.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/accounts-browser.mjs && node tests/chat-browser.mjs && node tests/product-link-browser.mjs && node tests/product-scroll-browser.mjs && node tests/phase2-variants-browser.mjs && node tests/phase2-engagement-browser.mjs && node tests/phase2-addresses-browser.mjs && node tests/phase2-coupons-browser.mjs && node tests/human-voice-browser.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/accounts-browser.mjs && node tests/chat-browser.mjs && node tests/product-link-browser.mjs && node tests/product-scroll-browser.mjs && node tests/phase2-variants-browser.mjs && node tests/phase2-engagement-browser.mjs && node tests/phase2-addresses-browser.mjs && node tests/phase2-coupons-browser.mjs && node tests/human-voice-browser.mjs",
+    "typecheck": "tsc -p tsconfig.migration.json --noEmit",
+    "build:typed": "node scripts/build-typed.mjs",
+    "check:typed": "node scripts/build-typed.mjs --check",
+    "test:migration": "npm run typecheck && npm run check:typed && node tests/voice-demo-protocol.mjs && node tests/voice-idle.mjs && node tests/voice-output.mjs && node tests/module-structure.mjs",
+    "test:migration:browser": "node tests/voice-idle-browser.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.4"
+    "@electric-sql/pglite": "0.6.4",
+    "typescript": "5.9.3",
+    "playwright": "1.66.1",
+    "@sparticuz/chromium": "158.0.1"
   }
 }
