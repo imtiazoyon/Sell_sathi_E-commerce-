@@ -51,3 +51,32 @@ enable native AI. An added Java interoperability suite is exercised against
 both the preceding Stage 4 compiled Java policies and the Kotlin version,
 with the existing full JVM regression suite and unsigned APK build.
 No test asserts real phone/audio, signing, payment or provider connectivity.
+
+## Stage 13 — remaining buyer-order and seller policies
+
+Seven remaining pure Java policy implementations now use Kotlin objects:
+`InboxPolicy`, `OrderPolicy`, `SellerPolicy`, `SellerCatalogPolicy`,
+`SellerInboxPolicy`, `SellerOrderPolicy`, and `SellerSettingsPolicy`.
+Java-facing static names, method descriptors, JSON checked exceptions,
+arrays, sets and nested mutable accounting fields are retained. Java callers
+and XML screens continue to work without a second rendering or policy path.
+
+The conversion preserves exact receipt and UUID validation, private call
+metadata, ordering and trusted active-SKU links, historic sample COD
+invoice and totals, revision/expected-stock comparisons, variant/size/photo
+limits, visible inbound read watermark, five Inbox filters, action eligibility,
+explicit return restock choice, exact order receipts, bounded coupon dates and
+usage limits, Java trim semantics, Bangla digits, and Dhaka dated analytics.
+The seller accounting structures retain unknown-date isolation, separate
+delivery/discount/refund values and the existing low-stock/top-sales sort.
+Native AI remains default-off; no provider or customer data was accessed.
+
+The added `SellerPolicyInteropTest.java` is exercised against both the
+preceding Stage 8 compiled classes and the new Kotlin classes. JVM field and
+method descriptors for all seven policies and the three nested Seller
+analytics classes were checked against Stage 8. The complete existing JVM
+suite and a clean unsigned SDK 35 build with pinned Kotlin/R8 tooling remain
+the acceptance gates. No signing, installation, hardware/microphone test,
+payment, courier, backend migration or production change is part of this slice.
+Runtime transport, Activity, audio and WebRTC classes remain Java until their
+own coordinated conversion.
