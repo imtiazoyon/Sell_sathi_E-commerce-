@@ -170,3 +170,7 @@ and seller administration remain for later slices.
 - Strict TypeScript coordinates the existing catalog React root, query filters, sort, pagination, product detail, modal scroll isolation and product link copy. The product detail remains an exact SKU.
 - Verified review and wishlist interactions retain eligible-order checks, same-account route scope, and stale/detached UI guards. Browser module entry points only compose dependencies into typed runtime.
 - Strict build, storefront and detail scroll at 320/390/1280px, isolated SQL review/wishlist, variant admin/buyer, deep-link and Inbox regression tests pass. No production deployment or hosted record changes.
+
+### Stage 52 — seller runtime
+- Strict TypeScript now coordinates seller identity/scope, product editor and JPEG photo validation, website settings and deterministic Quick Actions Agent. Existing React components and verified server authority stay unchanged; generation, role, approval, revision and receipt checks protect mutations.
+- Offline build and migration suites, direct delayed-approval/scope test, broad isolated browser scenario, variant CRUD, coupon checkout and Inbox regressions pass. The tests use synthetic accounts and local SQL, with no provider or hosted data access.
