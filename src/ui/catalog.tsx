@@ -53,7 +53,7 @@ type DetailProps={model:NonNullable<ReturnType<typeof detailModel>>;role:Role;ma
 // Existing asynchronous engagement module owns only this stable island. No
 // HTML from the provider or customer is injected by the React view.
 const EngagementHost=memo(function EngagementHost({id}:{id:number}){
- return <section className="panel engagement" data-engagement-product={id}><h3>Verified demo order reviews</h3><p className="muted">Loading ratings and available actions…</p></section>;
+ return <section className="panel engagement" data-engagement-product={id}/>;
 });
 function ProductDetail({model,role,maintenance,cart}:DetailProps){
  const {product:p,choices,related}=model,available=p.stock>0,enabled=role==='buyer'&&available;

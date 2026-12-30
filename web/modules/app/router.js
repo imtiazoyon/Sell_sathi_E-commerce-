@@ -10,11 +10,12 @@ import {storeView,unmountStorefront} from '../storefront/catalog.js';
 import {mountCheckoutReview,unmountCheckoutPage} from '../customer/checkout.js';
 import {cartView,clearQuickBuy,unmountCart} from '../customer/cart.js';
 import {mountSellerOrders,unmountOrders} from '../seller/orders.js';
+import {unmountAnalytics} from '../seller/analytics.js';
 import {adminView,unmountSeller} from '../seller/admin.js';
 import {rpc} from '../core/api.js';
 import {product, detail} from '../storefront/products.js';
 import {mountChat, activateChat, stopChat} from '../inbox/chat.js';
-import {wishlistView,mountWishlist} from '../storefront/engagement.js';
+import {wishlistView,mountWishlist,unmountWishlist} from '../storefront/engagement.js';
 import {mountSavedAddresses,unmountSavedAddresses} from '../customer/saved-addresses.js';
 
 const productParams=new URLSearchParams(location.search).getAll('product');
@@ -66,10 +67,11 @@ export function render() {
   document.querySelector('.inbox-head').hidden=state.role==='admin'&&state.page==='admin';
   $('cartCount').textContent = cartCount(state.cart);
   unmountSavedAddresses();
-  unmountOrders();
+  unmountOrders();unmountAnalytics();
+  if(state.page!=='wishlist')unmountWishlist();
   if(state.page!=='checkout'||state.role!=='buyer'||!session||session.recovery)unmountCheckoutPage();
   if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {
-    unmountStorefront();unmountCart();unmountSeller();
+    unmountStorefront();unmountCart();unmountSeller();unmountWishlist();
     loginView(app);
     return;
   }
@@ -79,7 +81,7 @@ export function render() {
   if(state.page!=='cart'||state.role!=='buyer')unmountCart();
   if (state.page === 'store') {storeView();showLinkedProduct();}
   else if (state.page === 'account') {accountView(app);void mountSavedAddresses();}
-  else if(state.page==='wishlist'){app.innerHTML=wishlistView();void mountWishlist();}
+  else if(state.page==='wishlist'){wishlistView(app);void mountWishlist();}
   else if (state.page === 'checkout') {if(state.role==='buyer')mountCheckoutReview();else loginView(app);void mountSavedAddresses();}
   else if (state.page === 'cart') {if(state.role==='buyer')cartView();else loginView(app);}
   else if (state.page === 'admin') {adminView(app);mountSellerOrders();}

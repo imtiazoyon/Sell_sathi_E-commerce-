@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {buildAnalytics,analyticsView,itemNet,amountDue} from '../web/modules/analytics.js';
+import {buildAnalytics,itemNet,amountDue} from '../web/modules/analytics.js';
 const now='2026-12-26T01:00:00Z';
 const base={id:1,status:'confirmed',fulfillment_version:1,fulfillment_status:'delivered',created_at:'2026-12-22T12:00:00Z',paid:true,total:500,delivery_fee:120,discount_amount:50,items:[{product_id:3,title:'<SKU>',price:250,quantity:2}],fulfillment_events:[{event:'cod_recorded_preview',at:'2026-12-25T19:00:00Z'}]};
 const refunded={...base,id:2,status:'cancelled',fulfillment_status:'returned',paid:false,refund_status:'refunded_preview',fulfillment_events:[{event:'refund_recorded_preview',at:'2026-12-25T19:00:00Z'}]};
@@ -9,5 +9,5 @@ assert.equal(a.from,'2026-12-20');assert.equal(a.to,'2026-12-26');assert.equal(a
 assert.equal(a.net,450);assert.equal(a.gross,500);assert.equal(a.discounts,50);assert.equal(a.delivery,120);assert.equal(a.collected,570);assert.equal(a.refunds,570);assert.equal(a.refundPending,570);assert.equal(a.returned,2);assert.equal(a.top[0].units,2);assert.equal(a.top[0].gross,500);assert.equal(a.low.length,1);assert.equal(a.low[0].sold,2);assert.equal(a.series[6].merchandise,450);assert.equal(a.series[6].refund,570);
 assert.equal(itemNet(base),450);assert.equal(amountDue(base),570);assert.equal(buildAnalytics(snapshot,90,now).datedPaid,2);
 assert.equal(buildAnalytics({orders:[],products:[]},30,now).orderCount,0);
-const html=analyticsView(snapshot);assert(!html.includes('<SKU>'));assert(html.includes('&lt;SKU&gt;')||html.includes('No dated, paid product sales'));assert(html.includes('Not a demand forecast'));
+assert.equal(a.top[0].title,'<SKU>');assert.equal(a.invalidRows,0);const malformed=buildAnalytics({orders:[{status:'pending',total:'invalid'}],products:[{id:1,active:true,stock:'invalid'}]},7,now);assert.equal(malformed.invalidRows,1);assert.equal(malformed.orderCount,0);assert.deepEqual(malformed.low,[]);
 console.log('PASS analytics: Dhaka date boundary, payment date (not creation), net coupon/fee separation, refund and legacy undated, active stock, top paid SKUs, empty and safe rendering.');

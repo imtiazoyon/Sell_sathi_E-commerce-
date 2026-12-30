@@ -29,14 +29,16 @@ const o=await act('buyer','checkout',{items:[{id:1,quantity:1,price:501}],delive
 for(const action of ['confirm','pack','ship','deliver'])await act('admin',action,{order_id:o.order_id});
 
 const config=read('web/modules/config.js').replace(/export const BASE = '[^']+';/,"export const BASE = '"+origin+"';").replace(/export const KEY = '[^']+';/,"export const KEY = 'synthetic';");
+let holdPersonal=false,releasePersonal=null,personalPending=null;
 const html='<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/engagement.css"><body><main id="app"></main><dialog id="modal"><div id="modalBody"></div></dialog><div id="toast" hidden></div><button id="open-wishlist">Wishlist</button><button id="open-product">Product</button><button id="switch-account">Switch buyer</button><script type="module" src="/fixture.mjs"></script></body></html>';
 const fixture=`
 import {state} from './modules/state.js';
 import {saveSession} from './modules/account-session.js';
-import {engagementPanel,mountEngagement,wishlistView,mountWishlist,resetEngagement,handleEngagementClick,handleEngagementSubmit} from './modules/engagement.js';
+import {mountEngagement,wishlistView,mountWishlist,unmountWishlist,resetEngagement,handleEngagementClick,handleEngagementSubmit} from './modules/engagement.js';
+import {unmountEngagementPanel} from './modules/storefront/typed/engagement-react.js';
 const buyer=who=>{resetEngagement(); saveSession({access_token:who+'-fixture-token',refresh_token:'fixture',expires_at:Date.now()/1000+3600,recovery:false});state.role='buyer';state.data.email=who+'@example.invalid';};
-const product=()=>{state.page='store';document.getElementById('app').innerHTML=engagementPanel({id:1,active:true});void mountEngagement(1);};
-const wishlist=()=>{state.page='wishlist';document.getElementById('app').innerHTML=wishlistView();void mountWishlist();};
+const product=()=>{state.page='store';unmountWishlist();unmountEngagementPanel();const host=document.createElement('section');host.className='panel engagement';host.dataset.engagementProduct='1';document.getElementById('app').replaceChildren(host);void mountEngagement(1);};
+const wishlist=()=>{state.page='wishlist';unmountEngagementPanel();wishlistView(document.getElementById('app'));void mountWishlist();};
 const initial=new URLSearchParams(location.search).get('who');
 if(initial==='buyer')buyer('buyer');
 document.getElementById('open-wishlist').onclick=wishlist;
@@ -53,7 +55,14 @@ try{
   const req=route.request(),url=new URL(req.url());if(url.origin!==origin){await route.abort();return;}
   if(url.pathname.startsWith('/rest/v1/rpc/')){
    const n=url.pathname.split('/').at(-1);assert(Object.hasOwn(names,n),n);
-   try{await route.fulfill({status:200,json:await rpc(n,req.postDataJSON(),tokens.get((req.headers().authorization||'').replace('Bearer ','')))});}
+   try{
+     const token=(req.headers().authorization||'').replace('Bearer ','');
+     const result=await rpc(n,req.postDataJSON(),tokens.get(token));
+     if(holdPersonal&&n==='market_engagement_state'&&token==='buyer-fixture-token'){
+      holdPersonal=false;const gate=new Promise(resolve=>{releasePersonal=resolve});personalPending();await gate;
+     }
+     await route.fulfill({status:200,json:result});
+    }
    catch(e){await route.fulfill({status:403,json:{message:e.message}});}return;
   }
   const f=url.pathname.slice(1);if(!f){await route.fulfill({status:200,body:html,contentType:'text/html'});return;}
@@ -70,7 +79,11 @@ try{
  assert.equal(await p.locator('[data-form=demo-review]').count(),0);
  await p.locator('#open-wishlist').click();await p.getByText('Product 1',{exact:true}).waitFor();await fit();assert.equal(await p.locator('[data-product="1"]').count(),1);
  await p.getByRole('button',{name:'View product'}).click();await p.getByRole('button',{name:'♥ Saved in wishlist · Remove'}).waitFor();
+ // Hold a genuine buyer-only RPC response while switching accounts.
+ holdPersonal=true;const pending=new Promise(resolve=>{personalPending=resolve});
+ await p.locator('#open-product').click();await pending;
  await p.locator('#switch-account').click();await p.getByText('No saved products yet.',{exact:false}).waitFor();
+ releasePersonal();
  await p.locator('#open-product').click();await p.getByRole('button',{name:'♡ Save to wishlist'}).waitFor();assert.equal(await p.locator('[data-form=demo-review]').count(),0);
  await context.close();
  console.log('PASS isolated 320px browser engagement: wishlist save/list/exact SKU, rating submit/aggregate, switch-account isolation, other buyer cannot review; no horizontal overflow/page errors.');

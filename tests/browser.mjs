@@ -243,6 +243,17 @@ try {
   }
   assert(await page.getByText('DEMO-'+c+' · SalesSathi demo courier',{exact:false}).isVisible());
   await click(sel('pay'));assert.equal((await snap()).orders.find(x=>x.id===c).paid,true);
+  // Real React analytics on authorized local SQL snapshot, including range changes.
+  await click('[data-admin=analytics]');
+  await page.getByRole('heading',{name:'Market analytics'}).waitFor();
+  assert.equal(await page.locator('.analytics-bar').count(),30);
+  await click('[data-analytics-days="7"]');assert.equal(await page.locator('.analytics-bar').count(),7);
+  assert.equal(await page.locator('[data-analytics-days="7"]').getAttribute('aria-pressed'),'true');
+  assert((await page.locator('.analytics-card').filter({hasText:'Net merchandise sales'}).innerText()).includes('৳501'));
+  assert(await page.getByText('Not a demand forecast',{exact:false}).isVisible());
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await click('[data-analytics-days="90"]');assert.equal(await page.locator('.analytics-bar').count(),90);
+  await click('[data-admin=orders]');
   const downloaded=page.waitForEvent('download');await click(sel('invoice'));const file=await downloaded;assert(file.suggestedFilename().includes('demo-invoice-'+c));
   const invoice=fs.readFileSync(await file.path(),'utf8');assert(invoice.includes('Demo total: ৳561')&&invoice.includes('Not a tax invoice')&&!invoice.includes('01700000000'));
   await signAs("buyer@example.invalid");await click('[data-nav=account]');await click(sel('request_return'));

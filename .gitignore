@@ -13,3 +13,6 @@ web/modules/inbox/typed/inbox-react.js
 web/modules/customer/typed/checkout-react.js
 web/modules/customer/typed/account-react.js
 web/modules/seller/typed/seller-react.js
+web/modules/storefront/typed/engagement-react.js
+web/modules/seller/typed/analytics-react.js
+web/modules/seller/typed/analytics-model.js

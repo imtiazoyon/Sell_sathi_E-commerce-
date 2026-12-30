@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {productId,decodeRatings,decodePersonal,decodeWishlist,wishlistRequest,reviewRequest,engagementReceipt} from '../web/modules/storefront/typed/engagement-react.js';
+assert.equal(productId('1'),1);assert.equal(productId(''),null);assert.equal(productId('2147483648'),null);
+assert.deepEqual(decodeRatings({count:0}),{count:0,average:null,feedback:{}});
+assert.deepEqual(decodeRatings({count:2,average:4.5,feedback:{quality:1,overall:1},buyer:'private'}),{count:2,average:4.5,feedback:{overall:1,quality:1}});
+assert.equal(decodeRatings({count:2,average:4.5,feedback:{quality:1}}),null);assert.equal(decodeRatings({count:1,average:6,feedback:{quality:1}}),null);
+assert.deepEqual(decodePersonal({saved:true,eligible_orders:[3],reviewed_count:1,owner_id:'private'}),{saved:true,eligible_orders:[3],reviewed_count:1});
+assert.equal(decodePersonal({saved:'true',eligible_orders:[3],reviewed_count:1}),null);assert.equal(decodePersonal({saved:true,eligible_orders:[3,3],reviewed_count:1}),null);
+const row={id:1,title:'<SKU>',price:500,stock:0,private:'ignored'};
+assert.deepEqual(decodeWishlist([row],[{id:1,variant_family:'Shirt',variant_size:'L'}]),[{id:1,title:'<SKU>',price:500,stock:0,variant:'Shirt · Size: L'}]);
+assert.equal(decodeWishlist([row,row],[]),null);assert.equal(decodeWishlist([{...row,price:-1}],[]),null);
+assert.deepEqual(wishlistRequest('1','false'),{p_product_id:1,p_saved:false});assert.throws(()=>wishlistRequest(1,'yes'));
+const f=new FormData();f.set('order_id','3');f.set('rating','5');f.set('feedback','quality');
+assert.deepEqual(reviewRequest(1,f,[3]),{p_product_id:1,p_order_id:3,p_rating:5,p_feedback:'quality'});assert.throws(()=>reviewRequest(1,f,[4]));f.set('feedback','free text');assert.throws(()=>reviewRequest(1,f,[3]));assert(engagementReceipt({product_id:1,saved:true},1,true));assert(!engagementReceipt({product_id:2,saved:true},1,true));
+console.log('PASS typed public aggregate, private review eligibility, exact SKU wishlist, receipt and feedback allowlist.');
