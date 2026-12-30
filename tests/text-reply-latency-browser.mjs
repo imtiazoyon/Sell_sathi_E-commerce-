@@ -48,7 +48,7 @@ const worker=createWorker(async (url,opts)=>{
  if(!Object.hasOwn(names,n))throw Error('Unexpected Worker route '+n);
  const u=issued.get((opts.headers.Authorization||'').replace('Bearer ','')),args=JSON.parse(opts.body);
  events.push(n);
- try{return Response.json(await rpc(n,args,u));}catch{return Response.json({error:'fixture denial'},{status:403});}
+ try{return Response.json(await rpc(n,args,u));}catch(e){console.error('Synthetic Worker RPC denial',n,e.message);return Response.json({error:'fixture denial'},{status:403});}
 });
 const env={AI_DEMO_ENABLED:'true',CUSTOMER_AI_ENABLED:'true',CUSTOMER_AI_WRITE_SECRET:recordSecret,AGENT_LIMITER:{limit:async()=>({success:true})},AI:{run:async()=>{modelCalls++;return {choices:[{message:{content:'Fixture AI suggestion'}}]}}}};
 async function context(viewport){
@@ -90,8 +90,10 @@ async function context(viewport){
   if(url.hostname==='sell-sathi.imtiazahmedoyon.workers.dev'&&url.pathname==='/api/agent/customer'){
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type'}});
    events.push('AI_START');
-   const reply=await worker.fetch(new Request(url.href,{method:'POST',headers:{...req.headers(),Origin:'https://salessathi-commerce-lab.imtiazahmedoyon.workers.dev'},body:req.postData()}),env);
+   const headers=new Headers(await req.allHeaders());headers.set('Origin','https://salessathi-commerce-lab.imtiazahmedoyon.workers.dev');
+   const reply=await worker.fetch(new Request(url.href,{method:'POST',headers,body:req.postData()}),env);
    events.push('AI_SAVED');
+   if(!reply.ok)console.error('Synthetic Worker response',reply.status,await reply.clone().text());
    return route.fulfill({status:reply.status,headers:{'Access-Control-Allow-Origin':origin,'Content-Type':'application/json'},body:await reply.text()});
   }
   if(url.hostname==='sell-sathi.imtiazahmedoyon.workers.dev'&&url.pathname==='/api/agent/voice-demo'){
@@ -163,4 +165,4 @@ try{
  await idle(buyer);
  assert.deepEqual(errors,[]);
  console.log('PASS actual browser, persisted message starts AI before inbox refresh, exact fact uses no provider, compact claimed catalog, reply painted before delayed call metadata.');
-}finally{await browser.close();await db.close();workletServer.close();}
+}catch(e){console.error('Synthetic event order',events,'model calls',modelCalls,'browser errors',errors);throw e;}finally{await browser.close();await db.close();workletServer.close();}

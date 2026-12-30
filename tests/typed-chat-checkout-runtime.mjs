@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {parseChatOrder,createChatOrder} from '../web/modules/inbox/chat-order-runtime.js';
+import {createCart} from '../web/modules/customer/cart-runtime.js';
+import * as shopping from '../web/modules/storefront/shopping-model.js';
+const now=Date.now(),item={id:1,title:'Fixture',quantity:2,price:25,variant_family:null,variant_size:null,variant_color:null};
+const draft={id:4,expires_at:new Date(now+60000).toISOString(),status:'pending',order_id:null,items:[{...item,secret:'not projected'}]};
+assert.deepEqual(parseChatOrder(draft,now).items,[item]);assert.equal(parseChatOrder({...draft,id:0},now),null);assert.equal(parseChatOrder({...draft,expires_at:new Date(now-1).toISOString()},now),null);assert.equal(parseChatOrder({...draft,items:[{...item,quantity:100}]},now),null);
+const state={role:'buyer',page:'chat',chatOrderDraft:null,checkoutDraft:null,quickBuy:null,cart:{},data:{products:[{id:1,title:'Fixture',category:'lab',description:'x',price:25,stock:3,active:true,rating:4,discount:0,image:''}]}};
+globalThis.window={scrollTo(){}};globalThis.document={getElementById:()=>null};let generation=1,sent=[],release;
+const order=createChatOrder({state,generation:()=>generation,rpc:async(n,args,auth,retry,guard)=>{sent.push(args);assert(guard());return new Promise(r=>release=r)},requestRender(){},toast(){},clearCheckoutCoupon(){}});
+order.startChatOrder(draft);assert.equal(state.page,'checkout');const request=order.confirmChatOrder(state.chatOrderDraft,{demo:true});generation++;order.clearChatOrder();release({order_id:1});await assert.rejects(()=>request,/draft is unavailable/);assert.equal(state.chatOrderDraft,null);
+const cart=createCart({state,persist(){},clearCheckoutCoupon(){},clearChatOrder(){},mountCart(){},toast(){},closeModal(){},requestRender(){},app:{},cfg:()=>({maintenance:false}),...shopping});
+assert(cart.addToCart('1',2));assert.equal(state.cart['1'],2);assert(!cart.addToCart('1',2));assert(!cart.addToCart('__proto__',1));state.role='admin';assert(!cart.addToCart(1,1));assert.equal(state.cart['1'],2);
+console.log('PASS typed AI draft projection and expiry, stale checkout scope, exact SKU and bounded cart stock');
