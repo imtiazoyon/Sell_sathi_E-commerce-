@@ -33,7 +33,7 @@ export function readProviderMessage(message,allowShared=false,allowIdle=false,al
   const item=part.inlineData??part.inline_data;
   if(!item)continue;
   const mime=item.mimeType??item.mime_type??'';
-  if(mime!=='audio/pcm;rate=24000'&&mime!=='audio/pcm')continue;
+  if(typeof mime!=='string'||!/^audio\/pcm(?:\s*;\s*rate\s*=\s*24000)?\s*$/i.test(mime))continue;
   audio.push(decodePcm(item.data));
  }
  const rawCalls=(message.toolCall??message.tool_call)?.functionCalls??(message.toolCall??message.tool_call)?.function_calls;

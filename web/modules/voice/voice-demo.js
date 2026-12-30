@@ -10,6 +10,7 @@ let dialog=null,call=null;
 const $=selector=>dialog?.querySelector(selector);
 const status=text=>{const e=$('[data-voice-status]');if(e)e.textContent=text;};
 const timeLabel=ms=>{const s=Math.max(0,Math.floor(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+const AUDIO_RECOVERY_MS=15000;
 const elapsed=c=>c?.connectedAt?Math.min(MAX_CALL_MS,Date.now()-c.connectedAt):0;
 const icon={...outputIcons,start:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></svg>'};
 function paint(){
@@ -21,6 +22,8 @@ function paint(){
  $('[data-voice-close]').textContent=dialog.dataset.ended==='true'?'Close':'×';
  $('[data-voice-close]').classList.toggle('voice-close-ended',dialog.dataset.ended==='true');
  $('[data-voice-default]').hidden=!ready;
+ const sound=$('[data-voice-audio-enable]');
+ if(sound)sound.hidden=!running||!call?.context||call.context.state==='running'||call.context.state==='closed';
  $('[data-voice-live-controls]').hidden=!running;
  $('[data-voice-start]').disabled=running||!$('[data-voice-consent]').checked;
  $('[data-voice-consent]').disabled=running;
@@ -38,13 +41,13 @@ function stopPlayback(c){
 function finish(message='Call ended.'){
  const c=call;call=null;
  if(c){
-  clearTimeout(c.connectTimer);clearTimeout(c.endDeadline);clearTimeout(c.endDrain);clearInterval(c.timer);c.abort.abort();
+  clearTimeout(c.connectTimer);clearTimeout(c.audioRecoveryTimer);clearTimeout(c.endDeadline);clearTimeout(c.endDrain);clearInterval(c.timer);c.abort.abort();
   if(dialog){dialog.dataset.ended='true';$('[data-voice-time]').textContent=timeLabel(elapsed(c));}
   if(c.socket){c.socket.onopen=c.socket.onmessage=c.socket.onerror=c.socket.onclose=null;try{c.socket.close(1000,'Demo ended');}catch{}}
   stopPlayback(c);if(c.node){c.node.port.onmessage=null;try{c.node.disconnect();}catch{}}
   try{c.source?.disconnect();}catch{}
   for(const track of c.stream?.getTracks()||[])track.stop();
-  if(c.context)void c.context.close().catch(()=>{});
+  if(c.context){c.context.onstatechange=null;void c.context.close().catch(()=>{});}
   c.routed?.done?.(!!c.ready);
   if(c.ready&&c.callId&&c.access&&c.logStart){
    const outcome=callOutcome(c,message);
@@ -72,8 +75,41 @@ export function closeVoiceDemo(){
  finish();
  if(dialog?.open)dialog.close();
 }
+function audioState(c){
+ if(call!==c||!c.context)return;
+ if(c.context.state==='running'){
+  const recovered=!!c.audioRecoveryTimer;clearTimeout(c.audioRecoveryTimer);c.audioRecoveryTimer=null;
+  if(recovered&&c.ready&&c.idleEnabled)c.idle.ready(performance.now());
+  if(c.ready&&!c.ending)status(c.muted?'Microphone muted.':'Connected · speak in Bangla');
+ }else if(c.context.state==='closed'){
+  finish('Call audio stopped. Try again.');return;
+ }else{
+  stopPlayback(c);
+  status('Call sound is paused. Tap Enable call sound.');
+  if(!c.audioRecoveryTimer)c.audioRecoveryTimer=setTimeout(()=>{if(call===c&&c.context.state!=='running')finish('Call sound could not start. Try again.');},AUDIO_RECOVERY_MS);
+ }
+ paint();
+}
+function resumeAudio(c){
+ if(call!==c||!c.context)return;
+ // resume() can remain pending until the next user activation on mobile.
+ // Never block the caller from ending or explicitly enabling sound.
+ audioState(c);
+ if(c.context.state!=='running'&&c.context.state!=='closed')void c.context.resume().then(()=>audioState(c),()=>audioState(c));
+}
+function waitForAudio(c){
+ if(c.context.state==='running')return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const done=()=>{c.context.removeEventListener('statechange',check);c.abort.signal.removeEventListener('abort',cancel);};
+  const check=()=>{if(c.context.state==='running'){done();resolve();}else if(c.context.state==='closed'){done();reject(Error('Audio ended.'));}};
+  const cancel=()=>{done();reject(Error('Call ended.'));};
+  c.context.addEventListener('statechange',check);
+  c.abort.signal.addEventListener('abort',cancel,{once:true});
+  if(c.abort.signal.aborted)cancel();else{resumeAudio(c);check();}
+ });
+}
 function playback(c,pcm){
- if(!pcm.length||!c.context||c.context.state==='closed')return;
+ if(!pcm.length||!c.context||c.context.state!=='running')return;
  // A bounded buffer prevents long stale playback on stalls; interruptions cancel playback.
  if(c.next-c.context.currentTime>8){finish('Audio connection is delayed. Try again.');return;}
  const buf=c.context.createBuffer(1,pcm.length,24000);buf.copyToChannel(pcm,0);
@@ -131,7 +167,7 @@ async function incoming(c,event){
   const m=readProviderMessage(JSON.parse(raw),!!c.shared,!!c.idleEnabled,!!c.catalog);if(!validSession(c))return;
   if(m.error||m.goAway){finish('Voice provider ended the demo. Please try later.');return;}
   if(m.ready&&!c.ready){c.ready=true;c.connectedAt=Date.now();if(c.idleEnabled)c.idle.ready(performance.now());
-   if(c.callId&&c.access)c.logStart=recordCallStart(c.callId,c.access).then(()=>true,()=>false);clearTimeout(c.connectTimer);status('Connected · speak in Bangla');paint();}
+   if(c.callId&&c.access)c.logStart=recordCallStart(c.callId,c.access).then(()=>true,()=>false);clearTimeout(c.connectTimer);status('Connected · speak in Bangla');audioState(c);paint();}
   if(m.interrupted){stopPlayback(c);c.idle.interrupted(performance.now());}
   if(m.audio.length||m.sharedRequest||m.catalogRequests)c.idle.provider(performance.now());
   for(const chunk of m.audio){if(!validSession(c))break;playback(c,chunk);}
@@ -150,9 +186,12 @@ async function start(routed=null){
  const c={account:state.data.email,abort:new AbortController(),stream:null,context:null,socket:null,source:null,node:null,sources:new Set(),next:0,muted:false,ready:false,expiresAt:Date.now()+MAX_CALL_MS};
  call=c;c.routed=routed;c.idle=createIdleGuard();c.idleEnabled=false;c.shared=!!routed?.shared&&state.role==='buyer';c.catalog=false;c.toolBusy=false;dialog.dataset.ended='false';paint();status('Requesting microphone permission…');$('[data-voice-time]').textContent='00:00';
  try{
-  c.context=routed?.context||new AudioContext();
-  await c.context.resume();
-  const stream=routed?.stream||await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  c.stream=routed?.stream||null; // own transferred mic immediately, including permission/recovery failures
+  c.context=routed?.context?.state==='closed'?new AudioContext():routed?.context||new AudioContext();
+  c.context.onstatechange=()=>audioState(c);
+  await waitForAudio(c);
+  if(!validSession(c))return;
+  const stream=c.stream||await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
   for(const t of stream.getAudioTracks())t.enabled=true;
   if(!validSession(c)){for(const track of stream.getTracks())track.stop();return;}
   c.stream=stream;
@@ -161,7 +200,7 @@ async function start(routed=null){
   c.source=c.context.createMediaStreamSource(stream);
   c.node=new AudioWorkletNode(c.context,'salessathi-voice-capture',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
   c.source.connect(c.node);c.node.connect(c.context.destination);
-  c.node.port.onmessage=e=>{if(validSession(c)&&c.ready&&!c.muted&&!c.ending&&!c.toolBusy){try{if(c.sources.size===0&&c.next<=c.context.currentTime)c.idle.frame(e.data,performance.now());send(c,audioFrame(e.data,16000));}catch{finish('Microphone format unavailable.');}}};
+  c.node.port.onmessage=e=>{if(validSession(c)&&c.context.state==='running'&&c.ready&&!c.muted&&!c.ending&&!c.toolBusy){try{if(c.sources.size===0&&c.next<=c.context.currentTime)c.idle.frame(e.data,performance.now());send(c,audioFrame(e.data,16000));}catch{finish('Microphone format unavailable.');}}};
   for(const track of stream.getAudioTracks())track.addEventListener('ended',()=>{if(call===c&&!c.ending)finish('Microphone stopped.');},{once:true});
   status('Connecting to Gemini demo…');
   const access=await currentAccess();if(!validSession(c))return;c.access=access;
@@ -180,7 +219,7 @@ async function start(routed=null){
   c.socket.onerror=()=>{if(call===c)finish('Voice connection failed. Check internet or free quota.');};
   c.socket.onclose=()=>{if(call===c)finish(c.ending?'AI ended the call.':'Call disconnected.');};
   c.connectTimer=setTimeout(()=>{if(call===c&&!c.ready)finish('Could not connect in time. Try again.');},Math.min(25_000,data.newSessionExpiresAt-Date.now()));
-  c.timer=setInterval(()=>{if(!validSession(c)){finish('Call ended safely.');return;}const remaining=c.expiresAt-Date.now();$('[data-voice-time]').textContent=timeLabel(elapsed(c));if(remaining<=0){finish('Five-minute demo limit reached.');return;}if(c.ready&&!c.ending&&c.idleEnabled&&c.idle.expired(performance.now(),{playing:c.sources.size>0||c.next>c.context.currentTime,toolBusy:c.toolBusy})){finish('৭ সেকেন্ড নীরব থাকায় AI call শেষ হয়েছে।');}},250);
+  c.timer=setInterval(()=>{if(!validSession(c)){finish('Call ended safely.');return;}const remaining=c.expiresAt-Date.now();$('[data-voice-time]').textContent=timeLabel(elapsed(c));if(remaining<=0){finish('Five-minute demo limit reached.');return;}if(c.ready&&!c.ending&&c.context.state==='running'&&c.idleEnabled&&c.idle.expired(performance.now(),{playing:c.sources.size>0||c.next>c.context.currentTime,toolBusy:c.toolBusy})){finish('৭ সেকেন্ড নীরব থাকায় AI call শেষ হয়েছে।');}},250);
  }catch(e){
   if(call===c)finish(e?.name==='NotAllowedError'?'Microphone permission denied. Allow it to start a call.':'Voice demo could not start. Check microphone and connection.');
  }
@@ -197,12 +236,13 @@ export function openVoiceDemo(routed=null){
  if(dialog?.open)return;
  if(!dialog){
   dialog=document.createElement('dialog');dialog.className='voice-demo-dialog';dialog.setAttribute('aria-labelledby','voice-demo-title');
-  dialog.innerHTML='<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">SALESSATHI CALL</span><button type="button" data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">AI Call · সর্বোচ্চ ৫ মিনিট</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-phone-status" data-voice-status role="status">Ready for a demo call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><button class="voice-start-call" data-voice-start disabled>'+icon.start+'<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>'+icon.mic+'</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>'+icon.end+'<span class="voice-control-label">End call</span></button></div></section><p class="ss-call-default" data-voice-default hidden>Audio · device default</p><div class="voice-phone-footer">AI call: ৭ সেকেন্ড নীরব থাকলে শেষ হবে। অপেক্ষা চাইলে বলুন “একটু অপেক্ষা করো।” • No audio or transcript saved by SalesSathi</div></div>';
+  dialog.innerHTML='<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">SALESSATHI CALL</span><button type="button" data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">AI Call · সর্বোচ্চ ৫ মিনিট</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-phone-status" data-voice-status role="status">Ready for a demo call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><button class="voice-start-call" data-voice-start disabled>'+icon.start+'<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>'+icon.mic+'</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>'+icon.end+'<span class="voice-control-label">End call</span></button></div></section><p class="ss-call-default" data-voice-default hidden>Audio · device default</p><button type="button" class="voice-start-call" data-voice-audio-enable hidden>Enable call sound</button><div class="voice-phone-footer">AI call: ৭ সেকেন্ড নীরব থাকলে শেষ হবে। অপেক্ষা চাইলে বলুন “একটু অপেক্ষা করো।” • No audio or transcript saved by SalesSathi</div></div>';
   document.body.append(dialog);
   dialog.querySelector('[data-voice-close]').addEventListener('click',closeVoiceDemo);
   dialog.querySelector('[data-voice-consent]').addEventListener('change',paint);
   dialog.querySelector('[data-voice-start]').addEventListener('click',()=>void start());
   dialog.querySelector('[data-voice-mute]').addEventListener('click',toggleMute);
+  dialog.querySelector('[data-voice-audio-enable]').addEventListener('click',()=>{if(call)resumeAudio(call);});
   dialog.querySelector('[data-voice-end]').addEventListener('click',()=>finish());
   dialog.addEventListener('cancel',e=>{e.preventDefault();closeVoiceDemo();});
   dialog.addEventListener('close',()=>{if(call)finish();});

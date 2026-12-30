@@ -48,9 +48,19 @@ async function rpc(n,args,id){
  queue=task.catch(()=>{});return task;
 }
 async function context(viewport){
- const ctx=await browser.newContext({viewport,permissions:['microphone']});
+ const ctx=await browser.newContext({viewport,permissions:['microphone'],serviceWorkers:'block'});
  await ctx.addInitScript(()=>{
   const original=navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+  const media=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia=async constraints=>{const stream=await media(constraints);window.testStream=stream;return stream;};
+  const close=AudioContext.prototype.close;
+  AudioContext.prototype.close=function(){(window.closedContexts??=new Set()).add(this);return close.call(this);};
+  const resume=AudioContext.prototype.resume;
+  AudioContext.prototype.resume=function(){window.testContext=this;if(window.blockAudio)return new Promise(()=>{});return resume.call(this);};
+  document.addEventListener('click',e=>{if(e.target.closest('[data-voice-audio-enable]'))window.blockAudio=false;},true);
+  const sourceStart=AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start=function(...args){if(this.buffer?.getChannelData(0).some(sample=>Math.abs(sample)>.01))window.playedSignal=(window.playedSignal||0)+1;return sourceStart.apply(this,args);};
+
   const sink=new WeakMap();
   Object.defineProperty(AudioContext.prototype,'sinkId',{configurable:true,get(){return sink.get(this)||'';}});
   AudioContext.prototype.setSinkId=async function(id){sink.set(this,id);(window.testAudioSinks??=[]).push(id);};
@@ -65,7 +75,7 @@ async function context(viewport){
     const a=data.realtimeInput.audio;assert.equal(a.mimeType,'audio/pcm;rate=16000');assert.equal(Buffer.from(a.data,'base64').length,1280);voiceAudio++;
     if(voiceMode==='farewell'&&!requestedHangup){requestedHangup=true;ws.send(JSON.stringify({toolCall:{functionCalls:[{id:'hangup-1',name:'end_demo_call',args:{}}]}}));}
     else if(voiceMode==='farewell'&&toolAck)voiceAfterHangup++;
-    else if(voiceMode==='longReply'&&voiceAudio===1)ws.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(24000*2*5).toString('base64')}}]},turnComplete:true}}));
+    else if(voiceMode==='longReply'&&voiceAudio===1)ws.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm; rate=24000',data:Buffer.from(Int16Array.from({length:24000*5},(_,i)=>Math.round(6000*Math.sin(i*2*Math.PI*440/24000))).buffer).toString('base64')}}]},turnComplete:true}}));
    }else if(data.realtimeInput?.audioStreamEnd)voiceEnd++;
    else if(data.toolResponse){assert.equal(voiceMode,'farewell');const f=data.toolResponse.functionResponses;assert.equal(f.length,1);assert.equal(f[0].id,'hangup-1');assert.equal(f[0].name,'end_demo_call');toolAck++;ws.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(4800).toString('base64')}}]},turnComplete:true}}));}
 
@@ -127,10 +137,33 @@ try{
  const first=await rpc('market_voice_call_records',{p_thread:null},accounts.get('buyer@example.invalid'));
  assert.equal(first[0].outcome,'timeout');assert(first[0].duration_seconds>=7&&first[0].duration_seconds<=10);assert(voiceAudio>0);
  await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});
- ready=await start('longReply');
+ // Emulate a mobile OS interrupting WebAudio during the human-to-AI handoff.
+ voiceMode='longReply';voiceAudio=0;
+ await buyer.locator('[data-human-call]').click();await buyer.locator('[data-ai-consent]').check();await buyer.locator('[data-human-start]').click();
+ await buyer.locator('[data-human-status]').getByText('Ringing…',{exact:true}).waitFor();
+ await buyer.evaluate(async()=>{window.blockAudio=true;await window.testContext.suspend();});
+ const requestsBefore=voiceRequests;
+ await dialog.locator('[data-voice-audio-enable]').waitFor({timeout:25000});
+ assert.equal(voiceRequests,requestsBefore,'do not consume a token before sound is unlocked');
+ await dialog.locator('[data-voice-audio-enable]').click();
+ await dialog.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
+ await buyer.waitForFunction(()=>window.playedSignal>0);
+ assert.equal(await dialog.locator('[data-voice-audio-enable]').isHidden(),true);
+ ready=Date.now();
  await buyer.waitForTimeout(8000);assert(await dialog.locator('[data-voice-live-controls]').isVisible(),'AI playback must protect from idle timeout');
  await dialog.getByText(/৭ সেকেন্ড নীরব থাকায় AI call শেষ হয়েছে/).waitFor({timeout:12000});
  assert(Date.now()-ready>=11000,'timer starts after audio drains');await dialog.getByText(/Call record saved/).waitFor({timeout:12000});
  assert.equal((await db.query('select count(*)::int n from commerce_lab.chat_messages')).rows[0].n,0);
- assert.deepEqual(errors,[]);console.log('PASS actual Chromium buyer AI call: 7s silent PCM hangup persists timeout summary; 5-second AI playback protected; no chat data written.');
+ // A suspended pre-connection call can also be cancelled without a token or a mic leak.
+ await dialog.locator('[data-voice-close]').click();await dialog.waitFor({state:'hidden'});
+ await buyer.locator('[data-human-call]').click();await buyer.locator('[data-ai-consent]').check();await buyer.locator('[data-human-start]').click();
+ await buyer.locator('[data-human-status]').getByText('Ringing…',{exact:true}).waitFor();
+ await buyer.evaluate(async()=>{window.blockAudio=true;await window.testContext.suspend();});
+ const cancelledBefore=voiceRequests;await dialog.locator('[data-voice-audio-enable]').waitFor({timeout:25000});
+ await buyer.evaluate(()=>{window.cancelContext=window.testContext;window.cancelStream=window.testStream;});
+ await dialog.locator('[data-voice-end]').click();
+ await dialog.getByText('Call ended.',{exact:true}).waitFor();
+ assert.equal(voiceRequests,cancelledBefore,'cancelled sound unlock never mints a token');
+ assert(await buyer.evaluate(()=>window.closedContexts?.has(window.cancelContext)&&window.cancelStream.getTracks().every(t=>t.readyState==='ended')),'cancellation stops the mic and requests closure of the transferred context');
+ assert.deepEqual(errors,[]);console.log('PASS actual Chromium buyer AI call: 7s silent PCM hangup persists timeout summary; stalled audio handoff recovers from explicit tap, nonzero PCM scheduled, 5-second AI playback protected; no chat data written.');
 }finally{await browser.close();await db.close();workletServer.close();fs.rmSync(temp,{recursive:true,force:true});}

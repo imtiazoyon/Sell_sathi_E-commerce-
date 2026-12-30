@@ -13,6 +13,7 @@ assert(voiceSocketURL('auth_tokens/test-fixture-key-12345').includes('BidiGenera
 assert(readProviderMessage({setupComplete:{}}).ready);
 const event=readProviderMessage({serverContent:{interrupted:true,modelTurn:{parts:[{text:'not displayed'},{inlineData:{mimeType:'audio/pcm;rate=24000',data}},{inlineData:{mimeType:'video/mp4',data}}]}}});
 assert(event.interrupted);assert.equal(event.audio.length,1);
+assert.equal(readProviderMessage({server_content:{model_turn:{parts:[{inline_data:{mime_type:'audio/pcm; rate=24000',data}},{inline_data:{mime_type:'audio/pcm;rate=16000',data}}]}}}).audio.length,1);
 assert(readProviderMessage({goAway:{}}).goAway);assert(readProviderMessage({error:{}}).error);
 console.log('PASS voice protocol PCM signed endian, proper media rates, token-only constrained WebSocket, audio filtering and interruption.');
 
