@@ -32,3 +32,22 @@ These are JVM tests, not a physical connectivity or microphone test.
 
 ## Next gates
 Convert pure policies and data classes first, then transport/session/repository, navigation, XML-backed screens, lifecycle and WebRTC audio with hardware tests. Native AI remains disabled until its separate safety/backend review. An unsigned build is not the installable, delivered QA app. Keep the existing package and signing compatibility until the final coordinated release.
+
+## Stage 8 — Market native shopping and identity policy
+
+Eight additional pure policy classes now use Kotlin objects while preserving
+the Java caller method names, JVM static APIs, constant fields and JSON
+exception signatures: AuthPolicy, AddressPolicy, EngagementPolicy,
+CatalogPolicy, ProductPolicy, CartPolicy, CheckoutPolicy and DraftPolicy.
+Their existing Java callers, XML, server authentication, native-device
+and call implementations have not been replaced by this stage.
+
+The Kotlin implementation retains Java String.trim boundaries, NFC catalog
+matching, Unicode code-point length, the same 64 districts and preview fees,
+exact variant/stock/quote selection, nullable JSON handling, mutable detached
+collections, role/owner checks, coupon and sample COD policy, and the
+frozen AI draft confirmation allowlist. It does not create an order or
+enable native AI. An added Java interoperability suite is exercised against
+both the preceding Stage 4 compiled Java policies and the Kotlin version,
+with the existing full JVM regression suite and unsigned APK build.
+No test asserts real phone/audio, signing, payment or provider connectivity.

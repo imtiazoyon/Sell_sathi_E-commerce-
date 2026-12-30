@@ -24,7 +24,7 @@ cp dependencies/LICENSE* build/pack/assets/
 "$B/aapt2" compile --dir res -o build/resources.zip
 "$B/aapt2" link -I "$P" --manifest AndroidManifest.xml --java build/generated -o build/base.apk build/resources.zip
 # Kotlin policy first, then the legacy Java Android screens against the compiled classes.
-"$K/bin/kotlinc" -jvm-target 1.8 -classpath "$P:build/webrtc/classes.jar:build/websocket.jar:build/slf4j.jar" -d build/classes $(find src -name '*.kt') src/com/salessathi/market/qa/{InboxPolicy,SellerSettingsPolicy,EngagementPolicy}.java
+"$K/bin/kotlinc" -jvm-target 1.8 -classpath "$P:build/webrtc/classes.jar:build/websocket.jar:build/slf4j.jar" -d build/classes $(find src -name '*.kt') src/com/salessathi/market/qa/{InboxPolicy,SellerSettingsPolicy}.java
 java -jar "$T/downloads/ecj.jar" -source 1.8 -target 1.8 -proc:none -bootclasspath "$B/core-lambda-stubs.jar:$P" -classpath "build/classes:$K/lib/kotlin-stdlib.jar:build/webrtc/classes.jar:build/websocket.jar:build/slf4j.jar" -encoding UTF-8 -d build/classes $(find src build/generated -name '*.java')
 (cd build/classes && zip -q -r ../classes.jar .)
 java -cp "$R8_JAR" com.android.tools.r8.D8 --lib "$P" --min-api 26 --output build/dex build/classes.jar "$K/lib/kotlin-stdlib.jar" build/webrtc/classes.jar build/websocket.jar build/slf4j.jar
