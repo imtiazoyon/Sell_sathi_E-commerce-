@@ -86,3 +86,8 @@ own coordinated conversion.
 - Kotlin keeps the Java-facing fields, methods and checked exception signatures. Existing Java UI and native call runtime continue to call it. The actual static API interop test verifies the allowlist, JSON/error behavior and disabled AI without contacting a provider.
 - The fresh unsigned Android 35 build passed the 23 JVM suites using final class output, DEX, permissions, four ABI, and zipalign checks. No production change, signing, installation or physical phone validation.
 - To run the policy/interop suites after an unsigned build, set JSON_JAR to the existing JSON test dependency, then run `bash tests/run-native-jvm.sh` with TOOLCHAIN and KOTLIN_HOME as in the build recipe.
+
+## Stage 47 — actual Android audio routing
+- Kotlin implements NativeAudioRoute, retaining the Java-facing API, confirmed earpiece gating for proximity, foreground active-call restrictions, modern device routing, honest legacy selection and cleanup.
+- Controller additionally migrates bounded JPEG photo compression; Market migrates local fixed-code call diagnostics. Existing WebRTC call state machine and XML remain unchanged; native AI remains disabled.
+- Fresh unsigned SDK35 APK, JVM tests including direct Kotlin route classification, original nonprivate JVM descriptor comparison, DEX, microphone/network permissions, four ABIs and zip alignment pass. Physical microphone, speaker/earpiece, proximity and image capture still require handset QA. No signing, installation or production change.
