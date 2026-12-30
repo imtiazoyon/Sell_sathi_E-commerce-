@@ -3,10 +3,11 @@ import {requestJson,textField} from './http-json.js';
 import { state } from './state.js';
 import { session, currentAccess } from './account-session.js';
 import { toast, requestRender } from './ui.js';
-export async function rpc(n, args, account = false, retried=false) {
+export async function rpc(n, args, account = false, retried=false, guard=null) {
   const access = account ? await currentAccess(retried) : null;
+  if(guard&&!guard())throw Error('Conversation changed.');
   const r = await requestJson({url:BASE+'/rest/v1/rpc/'+n,key:KEY,access,method:'POST',payload:args});
-  if(account&&!retried&&r.status===401)return rpc(n,args,account,true);
+  if(account&&!retried&&r.status===401)return rpc(n,args,account,true,guard);
   if (!r.ok) throw new Error((textField(r.value,'message') || 'Connection unavailable').replace(/^Demo /,'Account '));
   return r.value;
 }

@@ -59,3 +59,37 @@ actual account/token changes and logout still invalidate caches. This fix is
 development-only alongside the migration. The older product-link fixture now
 returns empty synthetic call metadata for the current background call polling,
 without contacting a voice service.
+
+## Stage 11 — Customer and seller Inbox
+
+The whole actual Inbox shell, sidebar, conversation header, message timeline,
+call summary, draft card and composer are React components in
+`src/ui/inbox.tsx`. The router mounts the root and the existing delegated
+controller still handles send, call, emoji, navigation, pagination, and explicit
+buyer checkout. Polling retains the same textarea element and the user's draft
+and focus. Older-message prepending preserves the visible scroll anchor;
+conversation switches reset and restore the appropriate draft. Leaving the
+Inbox unmounts the root before another view replaces the DOM.
+
+`src/inbox/model.ts` narrows unknown thread, text, send receipt, and call
+history values into typed records. React renders message text literally; only
+the exact recognized Market product URL in an AI reply becomes an anchor.
+The separate call timeline uses caller direction, including legacy buyer AI
+records; an ID appearing in both sources prefers the explicitly routed record.
+Invalid draft records and non-AI messages cannot produce a review action;
+only a buyer can review a valid unexpired pending sample draft. The existing
+server checkout validation and human-priority behavior are unchanged.
+Account generation and thread version guard pending reads and receipts even
+after a same-email sign-in; the chat RPC checks scope again after token
+acquisition and before retry. No raw voice or transcript storage was added.
+
+Use `npm run build:typed`, `npm run test:migration`, and
+`COMMERCE_CHROMIUM=/path/to/chromium npm run test:inbox:browser` for the local
+fixture checks. The React browser harness covers both roles, trusted links,
+literal text, call placement, buyer draft controls, polling/focus, older scroll
+anchor, thread switches, stale same-email responses and three viewport widths.
+Provider calls and account/call data are mocked or disposable local SQL.
+The generated React bundle is not committed. Remaining areas (auth/checkout
+screens, seller tools, and portions of call logic) still need migration.
+No production config, deployment, hosted record, provider setting, or APK
+was changed.

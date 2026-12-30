@@ -26,11 +26,11 @@ try{
     return route.fulfill({contentType:'text/javascript',body:`
 import {state} from './modules/core/state.js';
 import {saveSession} from './modules/core/account-session.js';
-import {chatView} from './modules/inbox/chat.js';
+import {mountChat} from './modules/inbox/chat.js';
 import {registerEvents} from './modules/app/events.js';
 saveSession({access_token:'market.fixture.token',refresh_token:'mock-refresh',expires_at:Date.now()/1000+3600});
 state.role='buyer';state.page='chat';state.data.email='fixture@example.invalid';
-document.getElementById('app').innerHTML=chatView();registerEvents();
+mountChat();registerEvents();
 `});
    }
    try{

@@ -8,6 +8,7 @@ export class AuthError extends Error {
 }
 function load() { try { return readStored(SESSION); } catch { return null; } }
 export let session = load();
+export let accountGeneration=0;
 function checked(value){const a=subject(session?.access_token||''),b=subject(value?.access_token||'');if(a&&b&&a!==b){location.reload();throw new AuthError('Account changed.','invalid_session',401);}return reuseSession(session,value);}
 watchAccount(SESSION);
 let refreshPromise = null;
@@ -17,7 +18,8 @@ function cleanSession(data, recovery=false) {
   if (!Number.isFinite(exp)) throw new AuthError('Invalid session.','invalid_session',400);
   return {access_token:data.access_token,refresh_token:data.refresh_token,expires_at:exp,recovery:!!recovery};
 }
-export function saveSession(value) {
+export function saveSession(value,refreshingSameAccount=false) {
+  if(!refreshingSameAccount)accountGeneration++;
   session=value;
   writeStored(SESSION,value);
 }
@@ -61,7 +63,7 @@ export async function currentAccess(force=false) {
       const before=checked(load());if(!before)throw new AuthError('Session ended.','invalid_session',401);if(before.refresh_token!==old.refresh_token){session=before;return session.access_token;}
       const j=await authRequest('token?grant_type=refresh_token',{refresh_token:old.refresh_token});
       const latest=checked(load());if(!latest)throw new AuthError('Session ended.','invalid_session',401);if(latest.refresh_token!==old.refresh_token){session=latest;return session.access_token;}
-      saveSession(cleanSession(j,old.recovery));
+      saveSession(cleanSession(j,old.recovery),true);
       return session.access_token;
     }catch(e){
       const latest=checked(load());if(latest&&latest.refresh_token!==old.refresh_token){session=latest;return session.access_token;}

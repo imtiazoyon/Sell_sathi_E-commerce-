@@ -12,7 +12,7 @@ import {cartView,clearQuickBuy,unmountCart} from '../customer/cart.js';
 import {adminView} from '../seller/admin.js';
 import {rpc} from '../core/api.js';
 import {product, detail} from '../storefront/products.js';
-import {chatView, activateChat, stopChat} from '../inbox/chat.js';
+import {mountChat, activateChat, stopChat} from '../inbox/chat.js';
 import {wishlistView,mountWishlist} from '../storefront/engagement.js';
 import {mountSavedAddresses} from '../customer/saved-addresses.js';
 
@@ -78,7 +78,7 @@ export function render() {
   else if (state.page === 'checkout') {app.innerHTML = state.role === 'buyer' ? checkoutView() : loginView();if(state.role==='buyer')mountCheckoutReview();void mountSavedAddresses();}
   else if (state.page === 'cart') {if(state.role==='buyer')cartView();else app.innerHTML=loginView();}
   else if (state.page === 'admin') app.innerHTML = adminView();
-  else if (state.page === 'chat') {app.innerHTML=chatView();activateChat();}
+  else if (state.page === 'chat') {mountChat();activateChat();}
   else storeView();
 }
 

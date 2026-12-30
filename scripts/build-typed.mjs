@@ -13,9 +13,9 @@ for(const name of ['idle-guard','protocol']){
  } else {mkdirSync(path.dirname(target),{recursive:true});copyFileSync(generated,target);}
 }
 
-await build({absWorkingDir:root,entryPoints:['src/ui/catalog.tsx'],bundle:true,format:'esm',platform:'browser',target:'es2022',jsx:'automatic',minify:true,legalComments:'inline',define:{'process.env.NODE_ENV':'"production"'},outfile:'.typed-build/catalog-react.js'});
+for(const name of ['catalog','inbox'])await build({absWorkingDir:root,entryPoints:['src/ui/'+name+'.tsx'],bundle:true,format:'esm',platform:'browser',target:'es2022',jsx:'automatic',minify:true,legalComments:'inline',define:{'process.env.NODE_ENV':'"production"'},outfile:'.typed-build/'+name+'-react.js'});
 await build({absWorkingDir:root,entryPoints:['src/catalog/shopping.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:'.typed-build/shopping-model.js'});
-for(const [from,to] of [['.typed-build/shopping-model.js','web/modules/storefront/shopping-model.js'],['.typed-build/catalog/model.js','web/modules/storefront/catalog-model.js'],['.typed-build/core/auth-storage.js','web/modules/core/auth-storage.js'],['.typed-build/core/http-json.js','web/modules/core/http-json.js'],['.typed-build/catalog-react.js','web/modules/storefront/typed/catalog-react.js']]){
+for(const [from,to] of [['.typed-build/shopping-model.js','web/modules/storefront/shopping-model.js'],['.typed-build/catalog/model.js','web/modules/storefront/catalog-model.js'],['.typed-build/core/auth-storage.js','web/modules/core/auth-storage.js'],['.typed-build/core/http-json.js','web/modules/core/http-json.js'],['.typed-build/catalog-react.js','web/modules/storefront/typed/catalog-react.js'],['.typed-build/inbox-react.js','web/modules/inbox/typed/inbox-react.js']]){
  const generated=path.join(root,from),target=path.join(root,to);
  if(process.argv.includes('--check')){if(!readFileSync(generated).equals(readFileSync(target)))throw Error('Generated module differs: '+to);}
  else{mkdirSync(path.dirname(target),{recursive:true});copyFileSync(generated,target);}
