@@ -178,3 +178,7 @@ and seller administration remain for later slices.
 ### Stage 54 — coupons, orders and remaining seller navigation
 - Strict TypeScript owns sample coupon quote/fingerprint/cache and seller administration, exact variant save and request key, order controls/inert invoice download, scoped order polling and seller tab/navigation/analytics. Existing server-authoritative checkout, permissions and React view components retained.
 - Full migration tests, broad synthetic browser/isolated SQL, variants, sample coupon, saved addresses and Inbox regression pass. No real payment, customer data, production or authentication change.
+
+### Stage 57 — core state, UI lifecycle and password eye
+- Strict TypeScript owns the shared state initialization (cart only, legacy capability removal), renderer, busy/toast, modal/scroll/history and password visibility observer. Existing React views retain their lifecycle and private authentication data do not enter cart storage.
+- Full strict suite, direct storage test, browser auth and password masking, detail scroll on three widths, full isolated browser/SQL, private addresses and Inbox tests pass. No actual hosted authentication or production changes.

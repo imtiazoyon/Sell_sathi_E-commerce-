@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createMarketState} from '../web/modules/core/state-runtime.js';
+import {readCart} from '../web/modules/storefront/shopping-model.js';
+const data=new Map([['fixture',JSON.stringify({token:'old-capability'})],['fixture-cart',JSON.stringify({'1':2})],['fixture-account','account-separate']]);
+const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+const {state,persist}=createMarketState({key:'fixture',storage:()=>storage,readCart});
+assert.deepEqual(state.cart,{});assert.equal(data.has('fixture'),false);assert.equal(data.has('fixture-cart'),false);assert.equal(data.get('fixture-account'),'account-separate');
+state.cart={'2':3};state.data.email='private-fixture';persist();assert.equal(data.get('fixture-cart'),'{"2":3}');assert(!data.has('fixture'));
+const restored=createMarketState({key:'fixture',storage:()=>storage,readCart});assert.deepEqual(restored.state.cart,{'2':3});assert.equal(restored.state.data.email,undefined);assert.equal(restored.state.role,null);
+assert.deepEqual(createMarketState({key:'fixture',storage:()=>{throw Error('denied')},readCart}).state.cart,{});
+console.log('PASS typed Market state singleton factory: obsolete capability removal, cart-only persistence, account isolation/storage denial.');
