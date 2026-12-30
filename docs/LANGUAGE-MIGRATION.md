@@ -80,3 +80,9 @@ the acceptance gates. No signing, installation, hardware/microphone test,
 payment, courier, backend migration or production change is part of this slice.
 Runtime transport, Activity, audio and WebRTC classes remain Java until their
 own coordinated conversion.
+
+## Stage 46 — native Market API and encrypted session
+- The actual Api transport, auth/refresh/logout, Android Keystore AES-GCM session and checkout reservation implementation are Kotlin. The original fixed Market project, public publishable key, exact RPC allowlist, HTTP limits and native AI default-off guard remain intact.
+- Kotlin keeps the Java-facing fields, methods and checked exception signatures. Existing Java UI and native call runtime continue to call it. The actual static API interop test verifies the allowlist, JSON/error behavior and disabled AI without contacting a provider.
+- The fresh unsigned Android 35 build passed the 23 JVM suites using final class output, DEX, permissions, four ABI, and zipalign checks. No production change, signing, installation or physical phone validation.
+- To run the policy/interop suites after an unsigned build, set JSON_JAR to the existing JSON test dependency, then run `bash tests/run-native-jvm.sh` with TOOLCHAIN and KOTLIN_HOME as in the build recipe.
