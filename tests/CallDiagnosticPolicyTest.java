@@ -15,6 +15,8 @@ final class CallDiagnosticPolicyTest {
   yes(!CallDiagnosticPolicy.candidate("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"),"empty network candidate rejected");
   yes(CallDiagnosticPolicy.code("MIC_INIT").equals("MIC_INIT")&&CallDiagnosticPolicy.code("secret@example.invalid").equals("CALLBACK_ERROR"),"fixed diagnostic codes, no arbitrary logs");
   yes(CallDiagnosticPolicy.status(true,true,true,true).contains("audibility not verified"),"no fake audibility");
+  yes(CallDiagnosticPolicy.code(null).equals("CALLBACK_ERROR")&&!CallDiagnosticPolicy.packets(null,"inbound-rtp"),"null guard");
+  yes(!CallDiagnosticPolicy.packets(m,"local-candidate")&&!CallDiagnosticPolicy.candidate(null),"unsupported stats not used");
   System.out.println("PASS call diagnostics: inbound/outbound audio only, zero/malformed counters, candidate presence, stage whitelist, honest audibility");
  }
 }

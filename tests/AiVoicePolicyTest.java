@@ -14,6 +14,12 @@ final class AiVoicePolicyTest{
   i=new AiVoicePolicy.Idle();i.ready(0);i.provider(1000);c(!i.expired(18000,true,false)&&!i.expired(22000,false,false)&&i.expired(29000,false,false),"AI audio protected");
   i=new AiVoicePolicy.Idle();i.ready(0);c(!i.hold(1000),"cannot hold without user");short[] voice={1000,1000};i.frame(voice,2,100);i.frame(voice,2,120);c(i.hold(200)&&!i.hold(300)&&!i.expired(30000,false,false)&&!i.expired(30200,false,false)&&i.expired(37200,false,false),"bounded hold once");
   i=new AiVoicePolicy.Idle();i.ready(0);i.frame(voice,2,100);i.frame(voice,2,120);c(!i.expired(18000,false,false),"await AI turn");i.complete(18000);i.expired(18000,false,false);c(i.expired(25000,false,false),"after turn");
+  c(!AiVoicePolicy.token(null,route,100)&&!AiVoicePolicy.args(null,true),"nullable JSON guards");
+  c(!AiVoicePolicy.args(new JSONObject(search.toString().replace("পানি","phone number")),false),"blocked personal-data query");
+  c(!AiVoicePolicy.args(new JSONObject(memory.toString().replace("[42]","[42,42]")),true),"duplicate product id rejected");
+  c(!AiVoicePolicy.args(new JSONObject(end.toString()).put("args",new JSONObject().put("unexpected",true)),false),"no extra end parameters");
+  c(!AiVoicePolicy.speech(new short[]{0,0},2)&&AiVoicePolicy.speech(voice,2),"speech threshold");
+  try { AiVoicePolicy.pcm(voice,3); throw new AssertionError("oversize PCM"); } catch(IllegalArgumentException expected) {}
   System.out.println("PASS: 10 voice token, consent/tool whitelist, PCM and idle/hold groups");
  }
 }

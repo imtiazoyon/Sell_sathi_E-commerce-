@@ -13,6 +13,9 @@ final class HumanCallPolicyTest{
   c(HumanCallPolicy.exact(r,id,thread)&&!HumanCallPolicy.exact(r,id,"wrong")&&!HumanCallPolicy.exact(r,"wrong",thread),"exact scoped response");
   JSONObject s=new JSONObject().put("type","offer").put("sdp","v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n");c(HumanCallPolicy.description(s,"offer")&&!HumanCallPolicy.description(s,"answer"),"audio SDP type");
   c(!HumanCallPolicy.description(new JSONObject(s.toString()).put("sdp","v=0\r\nm=video 9 UDP\r\n"),"offer")&&!HumanCallPolicy.description(new JSONObject(s.toString()).put("extra","x"),"offer"),"reject video or extra fields");
+  c(!HumanCallPolicy.row(null)&&!HumanCallPolicy.description(null,"offer")&&HumanCallPolicy.duration(null,"ring_until")==0,"null input guard");
+  c(!HumanCallPolicy.description(new JSONObject(s.toString()).put("sdp","v=0\nm=audio 9 x\nm=application 9 x"),"offer"),"application channel not permitted");
+  r.put("server_now","2026-01-01T00:00:20Z");c(HumanCallPolicy.duration(r,"ring_until")==0,"negative duration clipped");
   System.out.println("PASS: 8 native call state, deadline, winner, scope and audio-only SDP groups");
  }
 }
