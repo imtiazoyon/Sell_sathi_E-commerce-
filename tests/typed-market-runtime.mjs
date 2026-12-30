@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createAccountSession} from '../web/modules/core/account-session-runtime.js';
+import {createMarketApi,parseSnapshot} from '../web/modules/core/api-runtime.js';
+import {parsePage,parseProduct,restoredPage} from '../web/modules/core/router-runtime.js';
+const now=Date.now(),make=(access,refresh,expires=0)=>({access_token:access,refresh_token:refresh,expires_at:Math.floor(now/1000)+expires,recovery:false});
+let saved=make('fixture-old','refresh-old'),session,generation=0,requests=[],release,block=false,invalid=false,transient=false;
+const auth=createAccountSession({base:'https://fixture.invalid',key:'fixture',read:()=>saved,write:v=>saved=v,lock:async fn=>fn(),now:()=>now,redirect:()=> 'https://fixture.invalid/',reload:()=>{},changed:(s,g)=>{session=s;generation=g},fetcher:async(url,o)=>{requests.push([url,o]);if(block)return new Promise(r=>release=r);if(invalid)return Response.json({code:'invalid_grant'},{status:401});if(transient)return Response.json({message:'offline'},{status:503});return Response.json(make('fixture-new','refresh-new',3600));}});
+transient=true;await assert.rejects(()=>auth.currentAccess());assert.equal(saved.refresh_token,'refresh-old');transient=false;
+const before=requests.length;assert.equal(await auth.currentAccess(),'fixture-new');assert.equal(requests.length,before+1);assert.equal(generation,0);
+auth.saveSession(make('other','r2'));block=true;const late=auth.currentAccess();await new Promise(r=>setTimeout(r,0));auth.saveSession(make('third','r3',3600));release(Response.json(make('stale','r4',3600)));await assert.rejects(()=>late);assert.equal(saved.access_token,'third');block=false;
+auth.saveSession(make('bad','bad'));invalid=true;await assert.rejects(()=>auth.currentAccess());assert.equal(session,null);invalid=false;
+const snapshot={role:'buyer',email:'fixture@example.invalid',products:[],orders:[],audit:[]};assert.equal(parseSnapshot(snapshot).role,'buyer');assert.throws(()=>parseSnapshot({...snapshot,role:'owner'}));assert.throws(()=>parseSnapshot({...snapshot,orders:null}));
+let state={role:'buyer',data:snapshot,pendingReq:null},post=[],active=true,g=1,gate;
+const api=createMarketApi({base:'https://fixture.invalid',key:'fixture',state:()=>state,session:()=>active?{}:null,generation:()=>g,currentAccess:async()=> 'fixture',requestKey:()=> 'fixture-key',toast:()=>{},render:()=>{},fetcher:async(url,o)=>{post.push([url,JSON.parse(o.body)]);if(url.endsWith('account_snapshot'))return Response.json(snapshot);return new Promise(r=>gate=r)}});
+await api.refresh();const req=api.mutate('checkout',{x:1});await new Promise(r=>setTimeout(r,0));g++;state={role:'admin',data:{...snapshot,role:'admin'},pendingReq:null};gate(Response.json({ok:true}));await assert.rejects(()=>req,/Account or view changed/);assert.equal(state.pendingReq,null);
+assert.equal(parsePage('#page=chat'),'chat');assert.equal(parsePage('#page=unknown'),null);assert.equal(parseProduct('?product=42'),42);assert.equal(parseProduct('?product=42&product=43'),null);assert.equal(restoredPage('buyer','admin',null),'store');assert.equal(restoredPage('admin','cart',null),'admin');assert.equal(restoredPage('admin','admin',42),'store');
+console.log('PASS actual typed Market auth transient/invalid refresh, stale account protection, scoped API mutation, exact routes and deep links');

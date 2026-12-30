@@ -45,5 +45,6 @@ for(const [from,to] of [
  ['.typed-build/catalog/model.js','web/modules/storefront/catalog-model.js'],
  ['.typed-build/core/auth-storage.js','web/modules/core/auth-storage.js'],
  ['.typed-build/core/http-json.js','web/modules/core/http-json.js'],
+ ...['account-session-runtime','api-runtime','router-runtime','bootstrap-runtime'].map(name=>['.typed-build/core/'+name+'.js','web/modules/core/'+name+'.js']),
  ['.typed-build/seller/analytics.js','web/modules/seller/typed/analytics-model.js'],
 ])publish(from,to);
