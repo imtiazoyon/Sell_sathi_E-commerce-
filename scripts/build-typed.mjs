@@ -43,10 +43,10 @@ await build({absWorkingDir:root,entryPoints:['src/catalog/shopping.ts'],bundle:t
 for(const [from,to] of [
  ['.typed-build/shopping-model.js','web/modules/storefront/shopping-model.js'],
  ...['chat-runtime','chat-order-runtime','gemini-text-test-runtime'].map(name=>['.typed-build/inbox/'+name+'.js','web/modules/inbox/'+name+'.js']),
- ...['cart-runtime','checkout-runtime'].map(name=>['.typed-build/customer/'+name+'.js','web/modules/customer/'+name+'.js']),
+ ...['cart-runtime','checkout-runtime','auth-runtime','saved-address-runtime'].map(name=>['.typed-build/customer/'+name+'.js','web/modules/customer/'+name+'.js']),
  ['.typed-build/catalog/model.js','web/modules/storefront/catalog-model.js'],
  ['.typed-build/core/auth-storage.js','web/modules/core/auth-storage.js'],
  ['.typed-build/core/http-json.js','web/modules/core/http-json.js'],
- ...['account-session-runtime','api-runtime','router-runtime','bootstrap-runtime'].map(name=>['.typed-build/core/'+name+'.js','web/modules/core/'+name+'.js']),
+ ...['account-session-runtime','api-runtime','router-runtime','bootstrap-runtime','events-runtime'].map(name=>['.typed-build/core/'+name+'.js','web/modules/core/'+name+'.js']),
  ['.typed-build/seller/analytics.js','web/modules/seller/typed/analytics-model.js'],
 ])publish(from,to);
