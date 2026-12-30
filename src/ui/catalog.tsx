@@ -90,9 +90,6 @@ export function mountCart(host:HTMLElement,props:{products:unknown;cart:unknown;
  if(!cartRoot||host!==cartHost){unmountCart();cartRoot=createRoot(host);cartHost=host;}
  const root=cartRoot;flushSync(()=>root.render(<CartPage {...props}/>));
 }
-let checkoutRoot:Root|null=null;
-export function unmountCheckoutLines(){if(checkoutRoot){checkoutRoot.unmount();checkoutRoot=null;}}
-export function mountCheckoutLines(host:HTMLElement,lines:CheckoutLine[]){
- unmountCheckoutLines();checkoutRoot=createRoot(host);const root=checkoutRoot;
- flushSync(()=>root.render(<>{lines.map(i=><div className="checkout-line" key={i.id}><span>{i.title}{i.variant_family&&<small className="muted"> · {[i.variant_size,i.variant_color].filter(Boolean).join(' / ')}</small>} × {i.quantity}</span><b>{money(i.price*i.quantity)}</b></div>)}</>));
+export function CheckoutLines({lines}:{lines:CheckoutLine[]}){
+ return <>{lines.map(i=><div className="checkout-line" key={i.id}><span>{i.title}{i.variant_family&&<small className="muted"> · {[i.variant_size,i.variant_color].filter(Boolean).join(' / ')}</small>} × {i.quantity}</span><b>{money(i.price*i.quantity)}</b></div>)}</>;
 }

@@ -160,6 +160,12 @@ try {
   await fill(form+' [name=label]','Demo Travel');
   await page.locator(form+' [name=district]').selectOption('Sylhet');
   await fill(form+' [name=postal]','3100');
+  await page.locator(form+' [name=postal]').focus();
+  await page.evaluate(async()=>{(await import('/modules/core/ui.js')).requestRender();});
+  assert.equal(await page.locator(form+' [name=label]').inputValue(),'Demo Travel');
+  assert.equal(await page.locator(form+' [name=district]').inputValue(),'Sylhet');
+  assert.equal(await page.locator(form+' [name=postal]').inputValue(),'3100');
+  assert(await page.evaluate(()=>document.activeElement?.name==='postal'));
   await click(form+' button[type=submit]');
   await page.locator('.saved-address-card').getByText('Demo Travel',{exact:true}).waitFor();
   const selected=(await addresses())[0];assert.equal(selected.revision,2);
@@ -171,6 +177,10 @@ try {
   await page.locator('[data-address-use]').waitFor();
   assert.equal(await page.locator(check+' [name=name]').inputValue(),'');
   assert.equal(await page.locator(check+' [name=district]').inputValue(),'');
+  await fill(check+' [name=name]','Unsent manual draft');await page.locator(check+' [name=name]').focus();
+  await page.evaluate(async()=>{window.fixtureField=document.activeElement;(await import('/modules/core/ui.js')).requestRender();});
+  assert.equal(await page.locator(check+' [name=name]').inputValue(),'Unsent manual draft');
+  assert(await page.evaluate(()=>document.activeElement===window.fixtureField));
   await click('[data-address-use]');
   assert.equal(await page.locator(check+' [name=name]').inputValue(),fixture.name);
   assert.equal(await page.locator(check+' [name=phone]').inputValue(),fixture.phone);

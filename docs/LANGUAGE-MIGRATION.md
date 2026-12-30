@@ -93,3 +93,44 @@ The generated React bundle is not committed. Remaining areas (auth/checkout
 screens, seller tools, and portions of call logic) still need migration.
 No production config, deployment, hosted record, provider setting, or APK
 was changed.
+
+## Stage 15 — checkout, address editor and buyer coupon
+
+The whole delivery checkout now renders as React in `src/ui/checkout.tsx`.
+The existing CheckoutLines component is composed directly from the same
+Stage 7 source, with no parallel line renderer. The buyer-facing coupon
+block, account-only saved-address list/editor and optional checkout picker
+are React components. The router unmounts the address root before replacing
+its parent and unmounts the checkout root when leaving checkout or changing
+account context. Equivalent checkout renders keep the input DOM/focus and
+explicit form draft, while a different selection gets a new key and preview
+confirmation. Account-view refresh keeps the address editor draft and focused
+field. No saved address is selected automatically.
+
+`src/customer/delivery.ts` supplies the single frontend original 64-district
+allowlist, Dhaka/other sample fee rules, exact seven-field delivery payload,
+typed address records and revision receipts, date-independent sample
+payment method/explicit preview confirmation, coupon code/quote/line
+fingerprint and safe order receipt. It rejects invalid/foreign fields and
+projects only expected address fields. Existing SQL independently recomputes
+the fee, price, stock, coupon and order. AI-assisted drafts remain sample
+COD only, Buy Now stays separate from the cart, and a simulated declined or
+cancelled online payment creates no order. No gateway or actual shipment
+is connected.
+
+The transient address/coupon/checkout guards incorporate the explicit
+session generation and verified identity; account change or detached view
+cannot apply an old private response. The existing Stage 7 equivalent
+session-envelope reuse remains unchanged; a same-account token rotation
+does not erase the draft. Checkout/coupon/address requests recheck their
+scope after credential acquisition and response. Malformed order receipts
+do not clear the retry key. No address or payment information is added to
+browser storage or AI context. Existing server permissions and guarded RPC
+routes remain authoritative.
+
+Run `npm run build:typed`, `npm run test:migration`, and the local browser
+checkout/address/coupon/catalog/account/order-draft fixtures with the
+isolated SQL database and synthetic accounts. None contacts a real payment,
+customer, courier or provider. The generated React bundle is not committed;
+production and signed APKs remain unchanged. Auth and order-list presentation
+and seller administration remain for later slices.

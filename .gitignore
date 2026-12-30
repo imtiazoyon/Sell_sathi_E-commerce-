@@ -10,3 +10,4 @@ dist/
 # Generated React bundle; run npm run build:typed
 web/modules/storefront/typed/catalog-react.js
 web/modules/inbox/typed/inbox-react.js
+web/modules/customer/typed/checkout-react.js

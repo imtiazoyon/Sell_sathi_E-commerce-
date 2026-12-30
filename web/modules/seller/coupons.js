@@ -1,14 +1,17 @@
 // Sample coupons: only the server can quote or apply a discount. No payment gateway.
 import {currentCheckoutLines} from '../customer/checkout-lines.js';
 import {state} from '../core/state.js';
+import {session,accountGeneration} from '../core/account-session.js';
+import {subject} from '../core/auth-storage.js';
+import {couponFingerprint,couponCode,decodeCouponQuote,previewTotal} from '../customer/typed/checkout-react.js';
 import {rpc} from '../core/api.js';
 import {esc,money,run,toast,requestRender} from '../core/ui.js';
 
-const scope=()=>state.role&&state.data?.email ? state.role+':'+state.data.email : null;
-const codeOf=v=>String(v||'').trim().toUpperCase();
+const scope=()=>session&&!session.recovery&&state.role&&state.data?.email ? JSON.stringify([accountGeneration,subject(session.access_token),state.role,state.data.email]) : null;
+const codeOf=couponCode;
 const day=(add=0)=>new Date(Date.now()+(6+24*add)*3600000).toISOString().slice(0,10);
 const normalizeLine=i=>({id:Number(i.id),quantity:Number(i.quantity),price:Number(i.price),variant_family:i.variant_family??null,variant_size:i.variant_size??null,variant_color:i.variant_color??null});
-const fingerprint=lines=>JSON.stringify(lines.map(normalizeLine).sort((a,b)=>a.id-b.id));
+const fingerprint=couponFingerprint;
 let applied=null;
 const currentLines=()=>currentCheckoutLines().map(normalizeLine);
 function quoteFor(lines,rawCode=null){
@@ -19,10 +22,7 @@ function quoteFor(lines,rawCode=null){
 export function checkoutCouponDiscount(lines,online=false){
  return online?0:Number(quoteFor(lines)?.discount_amount||0);
 }
-export function checkoutCouponMarkup(lines,online=false){
- const q=quoteFor(lines);
- return '<section id="couponControls" '+(online?'hidden':'')+' aria-label="Sample COD coupon" style="margin:12px 0"><label for="checkoutCouponCode">Coupon code (optional, demo COD)</label><div class="row" style="flex-wrap:wrap;gap:8px"><input id="checkoutCouponCode" name="coupon_entry" autocomplete="off" maxlength="20" placeholder="Enter seller coupon" value="'+esc(q?.coupon_code||'')+'"><button type="button" data-apply-coupon>Apply</button><button type="button" data-remove-coupon '+(q?'':'hidden')+'>Remove</button></div><p id="checkoutCouponMessage" class="muted" aria-live="polite">'+(q?'Applied '+esc(q.coupon_code)+'. No actual payment.':'Seller-issued coupons apply to item subtotal, not delivery.')+'</p></section>';
-}
+export function checkoutCouponCode(lines){return quoteFor(lines)?.coupon_code||'';}
 export function updateCouponSummary(form){
  if(form?.dataset.form!=='delivery-checkout')return;
  const online=form.elements.payment_method.value==='online_preview',control=form.querySelector('#couponControls');
@@ -34,8 +34,8 @@ export function updateCouponSummary(form){
  if(row)row.hidden=online||!q;
  if(val)val.textContent='−'+money(discount);
  if(total){
-  const district=form.elements.district.value,fee=online?0:district?district==='Dhaka'?60:120:null;
-  total.textContent=fee===null?'Select district':money(Number(total.dataset.subtotal)+fee-discount);
+  const district=form.elements.district.value,{fee,total:due}=previewTotal(Number(total.dataset.subtotal),discount,district,online);
+  total.textContent=fee===null?'Select district':money(due);
  }
  const message=form.querySelector('#checkoutCouponMessage'),input=form.elements.coupon_entry,remove=form.querySelector('[data-remove-coupon]');
  if(message)message.textContent=q?'Applied '+q.coupon_code+'. No actual payment.':input?.value.trim()?'Apply coupon before placing the order.':'Seller-issued coupons apply to item subtotal, not delivery.';
@@ -57,17 +57,16 @@ function applyCheckoutCoupon(button){
  const form=button.closest('form');if(state.role!=='buyer'||form?.dataset.form!=='delivery-checkout')return;
  run(async()=>{
   if(form.elements.payment_method.value!=='cod_preview')throw Error('Coupons are for demo COD only.');
-  const raw=codeOf(form.elements.coupon_entry.value),lines=currentLines(),before=scope();
+  const raw=codeOf(form.elements.coupon_entry.value),lines=currentLines(),before=scope(),selection=fingerprint(lines);
   if(!/^[A-Z0-9][A-Z0-9_-]{2,19}$/.test(raw))throw Error('Enter a valid coupon code.');
   applied=null;updateCouponSummary(form);
+  const guard=()=>{try{return !!before&&before===scope()&&state.role==='buyer'&&state.page==='checkout'&&form.isConnected&&form.elements.payment_method.value==='cod_preview'&&codeOf(form.elements.coupon_entry.value)===raw&&fingerprint(currentLines())===selection;}catch{return false;}};
   try{
-   const q=await rpc('account_coupon_quote',{p_code:raw,p_items:lines},true);
-   if(before!==scope()||state.role!=='buyer'||!form.isConnected)return;
-   const subtotal=lines.reduce((t,i)=>t+i.price*i.quantity,0);
-   if(q?.coupon_code!==raw||!Number.isSafeInteger(q.coupon_revision)||q.coupon_revision<1||
-    !Number.isSafeInteger(q.discount_amount)||q.discount_amount<1||q.discount_amount>subtotal||q.subtotal!==subtotal)throw Error('Coupon quote unavailable.');
-   applied={scope:before,fingerprint:fingerprint(lines),quote:q};form.elements.coupon_entry.value=raw;updateCouponSummary(form);toast('Sample coupon applied.');
-  }catch(e){updateCouponSummary(form);throw e;}
+   const result=await rpc('account_coupon_quote',{p_code:raw,p_items:lines},true,false,guard);
+   if(!guard())return;
+   const q=decodeCouponQuote(result,raw,lines.reduce((t,i)=>t+i.price*i.quantity,0));
+   applied={scope:before,fingerprint:selection,quote:q};form.elements.coupon_entry.value=raw;updateCouponSummary(form);toast('Sample coupon applied.');
+  }catch(e){if(guard()){updateCouponSummary(form);throw e;}}
  });
 }
 

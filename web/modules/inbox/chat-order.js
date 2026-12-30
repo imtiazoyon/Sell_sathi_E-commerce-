@@ -18,11 +18,12 @@ export function startChatOrder(d){
  state.checkoutDraft=null;clearCheckoutCoupon();draftPending=null;
  state.page='checkout';requestRender();window.scrollTo(0,0);
 }
-export async function confirmChatOrder(d,form){
- if(state.role!=='buyer'||!d||state.chatOrderDraft!==d)throw Error('Order draft is unavailable.');
+export async function confirmChatOrder(d,form,guard=null,validateReceipt=null){
+ if(state.role!=='buyer'||!d||state.chatOrderDraft!==d||(guard&&!guard()))throw Error('Order draft is unavailable.');
  // Reuse attempt key after a network error; database also enforces one order per draft.
  const finger=JSON.stringify(['chat-order',d.id,form]);
  if(draftPending?.finger!==finger)draftPending={finger,key:crypto.randomUUID()};
- const result=await rpc('market_chat_order_confirm',{p_draft:d.id,p_form:form,p_key:draftPending.key},true);
+ const result=await rpc('market_chat_order_confirm',{p_draft:d.id,p_form:form,p_key:draftPending.key},true,false,guard);
+ if(validateReceipt)validateReceipt(result);
  draftPending=null;return result;
 }

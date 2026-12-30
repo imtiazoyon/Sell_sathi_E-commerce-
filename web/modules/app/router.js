@@ -7,14 +7,14 @@ import {state} from '../core/state.js';
 import {session} from '../core/account-session.js';
 import {loginView, accountView} from '../customer/auth.js';
 import {storeView,unmountStorefront} from '../storefront/catalog.js';
-import {checkoutView,mountCheckoutReview,unmountCheckoutLines} from '../customer/checkout.js';
+import {mountCheckoutReview,unmountCheckoutPage} from '../customer/checkout.js';
 import {cartView,clearQuickBuy,unmountCart} from '../customer/cart.js';
 import {adminView} from '../seller/admin.js';
 import {rpc} from '../core/api.js';
 import {product, detail} from '../storefront/products.js';
 import {mountChat, activateChat, stopChat} from '../inbox/chat.js';
 import {wishlistView,mountWishlist} from '../storefront/engagement.js';
-import {mountSavedAddresses} from '../customer/saved-addresses.js';
+import {mountSavedAddresses,unmountSavedAddresses} from '../customer/saved-addresses.js';
 
 const productParams=new URLSearchParams(location.search).getAll('product');
 export const linkedProduct=productParams.length===1&&/^[1-9]\d{0,15}$/.test(productParams[0])&&Number.isSafeInteger(Number(productParams[0]))?Number(productParams[0]):null;
@@ -64,7 +64,8 @@ export function render() {
   // Seller Center has its own explicit Inbox shortcut; keep only that shortcut there.
   document.querySelector('.inbox-head').hidden=state.role==='admin'&&state.page==='admin';
   $('cartCount').textContent = cartCount(state.cart);
-  unmountCheckoutLines();
+  unmountSavedAddresses();
+  if(state.page!=='checkout'||state.role!=='buyer'||!session||session.recovery)unmountCheckoutPage();
   if (session?.recovery || state.page === 'login' || (!state.role && state.page !== 'store')) {
     unmountStorefront();unmountCart();
     app.innerHTML = loginView();
@@ -75,7 +76,7 @@ export function render() {
   if (state.page === 'store') {storeView();showLinkedProduct();}
   else if (state.page === 'account') {app.innerHTML = accountView();void mountSavedAddresses();}
   else if(state.page==='wishlist'){app.innerHTML=wishlistView();void mountWishlist();}
-  else if (state.page === 'checkout') {app.innerHTML = state.role === 'buyer' ? checkoutView() : loginView();if(state.role==='buyer')mountCheckoutReview();void mountSavedAddresses();}
+  else if (state.page === 'checkout') {if(state.role==='buyer')mountCheckoutReview();else app.innerHTML=loginView();void mountSavedAddresses();}
   else if (state.page === 'cart') {if(state.role==='buyer')cartView();else app.innerHTML=loginView();}
   else if (state.page === 'admin') app.innerHTML = adminView();
   else if (state.page === 'chat') {mountChat();activateChat();}

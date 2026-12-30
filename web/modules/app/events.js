@@ -9,7 +9,7 @@ import {session} from '../core/account-session.js';
 import {handleAuthClick, handleAuthSubmit} from '../customer/auth.js';
 import {handleProductDetailClick,product} from '../storefront/products.js';
 import {handleCatalogClick, handleCatalogSubmit, handleCatalogChange} from '../storefront/catalog.js';
-import {handleCheckoutSubmit,handleCheckoutChange} from '../customer/checkout.js';
+import {handleCheckoutSubmit,handleCheckoutChange,handleCheckoutInput} from '../customer/checkout.js';
 import {handleCartClick,handleCartChange} from '../customer/cart.js';
 import {handleAdminClick, handleAdminSubmit} from '../seller/admin.js';
 import {refresh} from '../core/api.js';
@@ -75,6 +75,7 @@ export function registerEvents(){
   });
   document.addEventListener('input',handleChatInput);
   document.addEventListener('input',handleCouponInput);
+  document.addEventListener('input',handleCheckoutInput);
   document.addEventListener('change', (e) => {
     handleCatalogChange(e);
     handleCartChange(e);
