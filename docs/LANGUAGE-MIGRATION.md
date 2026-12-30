@@ -91,3 +91,7 @@ own coordinated conversion.
 - Kotlin implements NativeAudioRoute, retaining the Java-facing API, confirmed earpiece gating for proximity, foreground active-call restrictions, modern device routing, honest legacy selection and cleanup.
 - Controller additionally migrates bounded JPEG photo compression; Market migrates local fixed-code call diagnostics. Existing WebRTC call state machine and XML remain unchanged; native AI remains disabled.
 - Fresh unsigned SDK35 APK, JVM tests including direct Kotlin route classification, original nonprivate JVM descriptor comparison, DEX, microphone/network permissions, four ABIs and zip alignment pass. Physical microphone, speaker/earpiece, proximity and image capture still require handset QA. No signing, installation or production change.
+
+## Stage 55 — default-off native voice runtime
+- NativeAiVoice is a Kotlin implementation behind the unchanged explicit false approval gate and existing endpoint restrictions. Existing lifecycle, bounded provider frames/PCM queue, token, tool consent, call end, silence/hold, local buffers and privacy safeguards remain; temporary PCM is zeroed on failure paths too.
+- Full unsigned SDK35 build, JVM policy and API default-off tests, exact nonprivate JVM ABI, DEX, four ABIs, permissions and alignment pass. No live Gemini call, microphone capture, device install or signing was performed. Native AI stays disabled.
