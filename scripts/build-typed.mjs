@@ -13,7 +13,7 @@ function publish(from,to){
  else{mkdirSync(path.dirname(target),{recursive:true});copyFileSync(generated,target);}
 }
 execFileSync(process.execPath,[absolute('node_modules/typescript/bin/tsc'),'-p',absolute('tsconfig.migration.json')],{cwd:root,stdio:'inherit'});
-for(const name of ['idle-guard','protocol','human-call','audio-output','capture-worklet'])publish('.typed-build/voice/'+name+'.js','web/modules/voice/'+name+'.js');
+for(const name of ['idle-guard','protocol','human-call','audio-output','capture-worklet','voice-demo-runtime','call-records-runtime'])publish('.typed-build/voice/'+name+'.js','web/modules/voice/'+name+'.js');
 
 const features={
  catalog:'web/modules/storefront/typed/catalog-react.js',

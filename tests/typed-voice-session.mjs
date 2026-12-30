@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {parseVoiceSession} from '../web/modules/voice/voice-demo-runtime.js';
+import {createCallRecords} from '../web/modules/voice/call-records-runtime.js';
+const now=1000000,id=crypto.randomUUID(),data={token:'auth_tokens/synthetic-token-12345',callId:id,expiresAt:now+300000,newSessionExpiresAt:now+60000,setup:{model:'models/gemini-live-1',tools:[{functionDeclarations:[{name:'find_market_products'},{name:'wait_demo_call'}]}]}};
+const p=parseVoiceSession(data,now,true);assert.equal(p.callId,id);assert(p.catalog&&p.idleEnabled);assert(p.socketURL.startsWith('wss://generativelanguage.googleapis.com/'));assert(!parseVoiceSession(data,now,false).catalog);
+for(const patch of [{expiresAt:now},{expiresAt:now+301001},{newSessionExpiresAt:now},{token:'secret-key'},{setup:{model:'unexpected'}}])assert.throws(()=>parseVoiceSession({...data,...patch},now,true));
+const sent=[],fetcher=async(url,opts)=>{sent.push({url,opts});return {ok:true,json:async()=>({ok:true})}};
+const api=createCallRecords('https://fixture.invalid','fixture-key');await api.recordCallStart(id,'fixture-access',fetcher);await api.recordCallEnd(id,'fixture-access','timeout',fetcher);
+assert.equal(sent.length,2);assert.deepEqual(JSON.parse(sent[1].opts.body),{p_call:id,p_outcome:'timeout'});
+await assert.rejects(()=>api.recordCallStart('bad','fixture-access',fetcher));assert.equal(sent.length,2);
+console.log('PASS typed voice session expiry, constrained token, catalog opt-in, scoped record start/end and invalid ID rejection');
