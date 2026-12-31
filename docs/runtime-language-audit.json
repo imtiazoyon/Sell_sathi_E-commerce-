@@ -2,6 +2,7 @@
   "typedSourceCount": 56,
   "emitted": [
     "web/modules/core/account-session-runtime.js",
+    "web/modules/core/ai-provider.js",
     "web/modules/core/api-runtime.js",
     "web/modules/core/auth-storage.js",
     "web/modules/core/bootstrap-runtime.js",
@@ -17,7 +18,6 @@
     "web/modules/customer/saved-address-runtime.js",
     "web/modules/inbox/chat-order-runtime.js",
     "web/modules/inbox/chat-runtime.js",
-    "web/modules/inbox/gemini-text-test-runtime.js",
     "web/modules/seller/admin-runtime.js",
     "web/modules/seller/agent-runtime.js",
     "web/modules/seller/analytics-runtime.js",
@@ -75,7 +75,6 @@
     "web/modules/inbox/chat-order-card.js",
     "web/modules/inbox/chat-order.js",
     "web/modules/inbox/chat.js",
-    "web/modules/inbox/gemini-text-test.js",
     "web/modules/main.js",
     "web/modules/orders.js",
     "web/modules/products.js",

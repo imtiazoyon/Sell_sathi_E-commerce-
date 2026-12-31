@@ -1,11 +1,12 @@
+import {AI_TEXT_ENDPOINT,isProviderEnabled} from '../core/ai-provider.js';
 import type * as Model from '../inbox/model.js';
 import type {paintInbox as Paint} from '../ui/inbox.js';
 type Draft=Model.Draft;
 type Chat={owner:string|null;threads:Model.Thread[];selected:string|null;messages:Model.Message[];calls:Model.CallRecord[];hasMore:boolean;loadedOlder:boolean;loading:boolean;busy:boolean;pending:Map<string,string>;drafts:Map<string,string>;timer:number|null;version:number;lastPaint:boolean};
-type Port=Pick<typeof Model,'decodeThreads'|'decodeHistory'|'decodeSend'|'decodeCalls'|'mergeMessages'|'draftPresentation'>&{openGeminiTextTest:()=>void;closeGeminiTextTest:()=>void;handleGeminiTextSubmit:(form:HTMLFormElement,data:FormData)=>boolean;calls:{dial:(thread:string|null)=>void};closeVoiceDemo:()=>void;startChatOrder:(d:Draft|null)=>void;paintInbox:typeof Paint;unmountInbox:()=>void;state:{role:Model.Role|null;page:string;data:{email?:unknown};busy:boolean;productQuestion?:string|null};session:()=>{recovery?:boolean}|null;generation:()=>number;currentAccess:()=>Promise<string>;rpc:(name:string,args:Record<string,unknown>,account:boolean,retry:boolean,guard:()=>boolean)=>Promise<unknown>;app:HTMLElement;requestRender:()=>void;run:(job:()=>Promise<unknown>)=>unknown;toast:(s:string)=>void};
+type Port=Pick<typeof Model,'decodeThreads'|'decodeHistory'|'decodeSend'|'decodeCalls'|'mergeMessages'|'draftPresentation'>&{calls:{dial:(thread:string|null)=>void};closeVoiceDemo:()=>void;startChatOrder:(d:Draft|null)=>void;paintInbox:typeof Paint;unmountInbox:()=>void;state:{role:Model.Role|null;page:string;data:{email?:unknown};busy:boolean;productQuestion?:string|null};session:()=>{recovery?:boolean}|null;generation:()=>number;currentAccess:()=>Promise<string>;rpc:(name:string,args:Record<string,unknown>,account:boolean,retry:boolean,guard:()=>boolean)=>Promise<unknown>;app:HTMLElement;requestRender:()=>void;run:(job:()=>Promise<unknown>)=>unknown;toast:(s:string)=>void};
 const record=(v:unknown):Record<string,unknown>|null=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:null;
 export function createMarketChat(p:Port){
- const {openGeminiTextTest,closeGeminiTextTest,handleGeminiTextSubmit,calls,closeVoiceDemo,startChatOrder,paintInbox,unmountInbox,decodeThreads,decodeHistory,decodeSend,decodeCalls,mergeMessages,draftPresentation,state,currentAccess,rpc,app,requestRender,run,toast}=p;
+ const {calls,closeVoiceDemo,startChatOrder,paintInbox,unmountInbox,decodeThreads,decodeHistory,decodeSend,decodeCalls,mergeMessages,draftPresentation,state,currentAccess,rpc,app,requestRender,run,toast}=p;
  const fresh=():Chat=>({owner:null,threads:[],selected:null,messages:[],calls:[],hasMore:false,loadedOlder:false,loading:false,busy:false,pending:new Map(),drafts:new Map(),timer:null,version:0,lastPaint:false});
 let chat=fresh(), nextVersion=0,threadHistoryURL:string|null=null;
 const owner=()=>{const session=p.session();return session&&!session.recovery&&(state.role==='buyer'||state.role==='admin')&&typeof state.data.email==='string'&&state.data.email?JSON.stringify([p.generation(),state.role,state.data.email]):null};
@@ -18,7 +19,7 @@ const draftKey=()=>chat.selected||'new';
 const selectedThread=()=>chat.threads.find(t=>t.id===chat.selected);
 const accountReady=()=>!!owner();
 function stopTimer(){if(chat.timer!==null)clearInterval(chat.timer);chat.timer=null;}
-function stopChat(){closeGeminiTextTest();closeVoiceDemo();stopTimer();unmountInbox();chat=fresh();chat.version=++nextVersion;threadHistoryURL=null;}
+function stopChat(){closeVoiceDemo();stopTimer();unmountInbox();chat=fresh();chat.version=++nextVersion;threadHistoryURL=null;}
 function ensureOwner(){const key=owner();if(chat.owner!==key){stopChat();chat.owner=key;}}
 function status(s:string){const el=byId('chat-status');if(el)el.textContent=s;}
 
@@ -108,7 +109,6 @@ async function older(){
  merge(result.messages);chat.loadedOlder=true;chat.hasMore=!!result.has_more;paint({older:true});
 }
 function handleChatClick(d:DOMStringMap){
- if(d.geminiTextTest!==undefined){if(active())openGeminiTextTest();return true;}
  if(d.humanCall!==undefined){if(active()&&(state.role==='buyer'||chat.selected))calls.dial(chat.selected);return true;}
  if(d.reviewChatDraft!==undefined){if(active()&&state.role==='buyer'){const m=chat.messages.find(x=>x.sender_role==='ai'&&String(x.id)===String(d.reviewChatDraft));if(m&&draftPresentation(m,'buyer')?.kind==='pending')startChatOrder(m.order_draft);}return true;}
  if(d.chatThread){if(active()&&state.role==='admin')openThread(d.chatThread);return true;}
@@ -127,7 +127,6 @@ function handleChatClick(d:DOMStringMap){
 }
 function handleChatInput(e:Event){if(e.target instanceof HTMLElement&&e.target.id==='chat-message'&&active())saveDraft();}
 function handleChatSubmit(f:HTMLFormElement,d:FormData){
- if(handleGeminiTextSubmit(f,d))return true;
  if(f.dataset.form!=='market-chat')return false;
  if(!active()||!state.role||(state.role==='admin'&&!chat.selected))return true;
  const value=d.get('message'),text=typeof value==='string'?value.trim():'', thread=chat.selected, version=chat.version;
@@ -152,17 +151,18 @@ function handleChatSubmit(f:HTMLFormElement,d:FormData){
   // Send the persisted message ID to AI immediately; do not wait on four
   // unrelated inbox/history RPCs before starting the model.
   if(askAI){
-   status('SalesSathi AI is preparing a reply…');
+   if(!isProviderEnabled()){toast('Gemini is disabled in this private QA. Your message is saved in the shared Inbox; the live scheduler may process it.');await refreshChat(true);return;}
+   status('Gemini is preparing a reply…');
    try{
     const token=await currentAccess();
     if(!still(version)||chat.selected!==result.thread_id)return;
-    const response=await fetch('https://sell-sathi.imtiazahmedoyon.workers.dev/api/agent/customer',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({threadId:result.thread_id,messageId:result.id}),cache:'no-store'});
+    const response=await fetch(AI_TEXT_ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({threadId:result.thread_id,messageId:result.id}),cache:'no-store'});
     const answer=record(await response.json().catch(()=>null));
     if(!active()||chat.version!==version)return;
-    if(!response.ok)toast(typeof answer?.error==='string'?answer.error:'AI unavailable. Your message is still in the Inbox.');
-    else if(answer?.reason==='human-priority')toast('Human support has priority. AI will reply if no human responds in 2 minutes.');
+    if(!response.ok)toast(typeof answer?.error==='string'?answer.error:'Gemini unavailable. Your message is still in the Inbox for human support.');
+    else if(answer?.reason==='human-priority')toast('Human support has priority. Gemini may reply if no human responds in 2 minutes.');
     await refreshChat(true);
-   }catch(e){if(active()&&chat.version===version){toast('AI unavailable. Your message is still in the Inbox.');await refreshChat(true);}}
+   }catch(e){if(active()&&chat.version===version){toast('Gemini unavailable. Your message is still in the Inbox for human support.');await refreshChat(true);}}
   }else await refreshChat(true);
  });
  return true;

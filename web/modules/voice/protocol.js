@@ -1,5 +1,6 @@
 // Gemini Live: mono, little-endian PCM signed 16-bit input; 24 kHz output.
-export const MODEL = 'models/gemini-live-1';
+import { VOICE_MODEL } from '../core/ai-provider.js';
+export const MODEL = VOICE_MODEL;
 export const END_CALL_TOOL = 'end_demo_call';
 export const MAX_CALL_MS = 300_000;
 const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';

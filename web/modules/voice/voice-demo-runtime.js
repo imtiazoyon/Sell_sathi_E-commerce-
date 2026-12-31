@@ -2,7 +2,8 @@ import { createIdleGuard, IDLE_POLICY } from './idle-guard.js';
 import { validCallId, callOutcome } from './call-records-runtime.js';
 import { outputIcons } from './audio-output.js';
 import { MODEL, MAX_CALL_MS, voiceSocketURL, audioFrame, readProviderMessage } from './protocol.js';
-const MINT = 'https://sell-sathi.imtiazahmedoyon.workers.dev/api/agent/voice-demo';
+import { AI_VOICE_ENDPOINT, isProviderEnabled } from '../core/ai-provider.js';
+const MINT = AI_VOICE_ENDPOINT;
 const CONTEXT = MINT.replace(/voice-demo$/, 'voice-context');
 const rec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) ? v : null;
 const numeric = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -524,6 +525,10 @@ export function createVoiceDemo(p) {
         paint();
     }
     function openVoiceDemo(routed = null) {
+        if (!isProviderEnabled()) {
+            discardRoute(routed);
+            return;
+        }
         const state = p.state(), session = p.session();
         if ((state.role !== 'buyer' && state.role !== 'admin') || state.page !== 'chat' || !session || session.recovery || typeof state.data.email !== 'string' || !state.data.email) {
             discardRoute(routed);
@@ -537,7 +542,7 @@ export function createVoiceDemo(p) {
             dialog = document.createElement('dialog');
             dialog.className = 'voice-demo-dialog';
             dialog.setAttribute('aria-labelledby', 'voice-demo-title');
-            dialog.innerHTML = '<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">SALESSATHI CALL</span><button type="button" data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">AI Call · সর্বোচ্চ ৫ মিনিট</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-phone-status" data-voice-status role="status">Ready for a demo call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><button class="voice-start-call" data-voice-start disabled>' + icon.start + '<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>' + icon.mic + '</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>' + icon.end + '<span class="voice-control-label">End call</span></button></div></section><p class="ss-call-default" data-voice-default hidden>Audio · device default</p><button type="button" class="voice-start-call" data-voice-audio-enable hidden>Enable call sound</button><div class="voice-phone-footer">AI call: ৭ সেকেন্ড নীরব থাকলে শেষ হবে। অপেক্ষা চাইলে বলুন “একটু অপেক্ষা করো।” • No audio or transcript saved by SalesSathi</div></div>';
+            dialog.innerHTML = '<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">SALESSATHI CALL</span><button type="button" data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">Gemini Live · সর্বোচ্চ ৫ মিনিট</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-phone-status" data-voice-status role="status">Ready for a demo call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><button class="voice-start-call" data-voice-start disabled>' + icon.start + '<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>' + icon.mic + '</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>' + icon.end + '<span class="voice-control-label">End call</span></button></div></section><p class="ss-call-default" data-voice-default hidden>Audio · device default</p><button type="button" class="voice-start-call" data-voice-audio-enable hidden>Enable call sound</button><div class="voice-phone-footer">AI call: ৭ সেকেন্ড নীরব থাকলে শেষ হবে। অপেক্ষা চাইলে বলুন “একটু অপেক্ষা করো।” • No audio or transcript saved by SalesSathi</div></div>';
             document.body.append(dialog);
             $('[data-voice-close]').addEventListener('click', closeVoiceDemo);
             $('[data-voice-consent]').addEventListener('change', paint);

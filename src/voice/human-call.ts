@@ -122,7 +122,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  async function create(){
   if(active||!account||account!==identity())return;
   const direction=role();if(!direction)return;
-  const v:Call={id:ID(),direction,caller:true,device,account,consent:!!el('[data-ai-consent]').checked,shared:sharedConsent&&!!el('[data-ai-consent]').checked&&!!el('[data-ai-context-consent]').checked,starting:true};
+  const v:Call={id:ID(),direction,caller:true,device,account,consent:!!aiFallback&&!!el('[data-ai-consent]').checked,shared:!!aiFallback&&sharedConsent&&!!el('[data-ai-consent]').checked&&!!el('[data-ai-context-consent]').checked,starting:true};
   phaseEpoch++;active=v;unlock();controls();status('Requesting microphone permission…');
   try{
    await mic(v);const row=await ask('create',{p_id:v.id,p_thread:selectedThread,p_device:device});
@@ -132,8 +132,8 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  }
  function dial(thread:string|null=null){
   if(!account||account!==identity()||active||incoming)return;
-  unlock();selectedThread=uuid(thread)?thread:null;show(role()==='buyer'?'SalesSathi Support':'Customer','Internet voice call');controls({start:true,consent:role()==='buyer',end:'Cancel'});el('[data-ai-consent]').checked=false;el('[data-ai-context-consent]').checked=false;el('[data-ai-context-consent]').disabled=true;el('[data-ai-context-status]').textContent='';
-  status(role()==='buyer'?'Human agent has 10 seconds to answer. AI fallback is optional.':'Call the selected customer.');
+  unlock();selectedThread=uuid(thread)?thread:null;show(role()==='buyer'?'SalesSathi Support':'Customer','Internet voice call');controls({start:true,consent:role()==='buyer'&&!!aiFallback,end:'Cancel'});el('[data-ai-consent]').checked=false;el('[data-ai-context-consent]').checked=false;el('[data-ai-context-consent]').disabled=true;el('[data-ai-context-status]').textContent='';
+  status(role()==='buyer'?(aiFallback?'Human agent has 10 seconds to answer. Gemini Live fallback is optional.':'Human agent has 10 seconds to answer. AI fallback is unavailable.'):'Call the selected customer.');
  }
  async function accept(){
   const row=incoming;if(!row||active||!account)return;
@@ -219,7 +219,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  }
  async function fallback(v:Call){
   if(v.fallback)return;v.fallback=true;silence();
-  status('No human answered · connecting SalesSathi AI…');
+  status(v.consent&&aiFallback?'No human answered · connecting Gemini Live…':'No human answered. Use text Inbox or try again.');
   try{
    const row=await action(v,'fallback');if(!same(v))return;
    if(row?.phase!=='ai')throw Error('AI unavailable.');

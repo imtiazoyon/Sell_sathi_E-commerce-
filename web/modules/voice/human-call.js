@@ -246,7 +246,7 @@ export function installHumanCalls({ rpc, identity, aiFallback = null, onHistory 
         const direction = role();
         if (!direction)
             return;
-        const v = { id: ID(), direction, caller: true, device, account, consent: !!el('[data-ai-consent]').checked, shared: sharedConsent && !!el('[data-ai-consent]').checked && !!el('[data-ai-context-consent]').checked, starting: true };
+        const v = { id: ID(), direction, caller: true, device, account, consent: !!aiFallback && !!el('[data-ai-consent]').checked, shared: !!aiFallback && sharedConsent && !!el('[data-ai-consent]').checked && !!el('[data-ai-context-consent]').checked, starting: true };
         phaseEpoch++;
         active = v;
         unlock();
@@ -282,12 +282,12 @@ export function installHumanCalls({ rpc, identity, aiFallback = null, onHistory 
         unlock();
         selectedThread = uuid(thread) ? thread : null;
         show(role() === 'buyer' ? 'SalesSathi Support' : 'Customer', 'Internet voice call');
-        controls({ start: true, consent: role() === 'buyer', end: 'Cancel' });
+        controls({ start: true, consent: role() === 'buyer' && !!aiFallback, end: 'Cancel' });
         el('[data-ai-consent]').checked = false;
         el('[data-ai-context-consent]').checked = false;
         el('[data-ai-context-consent]').disabled = true;
         el('[data-ai-context-status]').textContent = '';
-        status(role() === 'buyer' ? 'Human agent has 10 seconds to answer. AI fallback is optional.' : 'Call the selected customer.');
+        status(role() === 'buyer' ? (aiFallback ? 'Human agent has 10 seconds to answer. Gemini Live fallback is optional.' : 'Human agent has 10 seconds to answer. AI fallback is unavailable.') : 'Call the selected customer.');
     }
     async function accept() {
         const row = incoming;
@@ -505,7 +505,7 @@ export function installHumanCalls({ rpc, identity, aiFallback = null, onHistory 
             return;
         v.fallback = true;
         silence();
-        status('No human answered · connecting SalesSathi AI…');
+        status(v.consent && aiFallback ? 'No human answered · connecting Gemini Live…' : 'No human answered. Use text Inbox or try again.');
         try {
             const row = await action(v, 'fallback');
             if (!same(v))

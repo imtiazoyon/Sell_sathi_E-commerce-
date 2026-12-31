@@ -2,7 +2,7 @@
 
 Verified buyers and administrators see the AI Call Demo entry point in the E-commerce Inbox. Guests must sign in; the server rejects unverified accounts. It uses the main SalesSathi
 `/api/agent/voice-demo` Worker route. It is inactive until the owner
-configures a free-project Gemini key and sets VOICE_DEMO_ENABLED to verified. The Google project's Free tier must remain unbilled.
+configures a free-project Gemini key and sets VOICE_DEMO_ENABLED to verified. The private shared-data QA candidate explicitly suppresses the Gemini Live demo and fallback before microphone capture: no provider activation is implied. The Google project's Free tier must remain unbilled.
 
 The modal requires explicit consent before obtaining microphone permission;
 it sends only spoken demo audio directly to Gemini, using a short-lived

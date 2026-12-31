@@ -42,12 +42,13 @@ for(const [feature,target] of Object.entries(features)){
 await build({absWorkingDir:root,entryPoints:['src/catalog/shopping.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:'.typed-build/shopping-model.js'});
 for(const [from,to] of [
  ['.typed-build/shopping-model.js','web/modules/storefront/shopping-model.js'],
- ...['chat-runtime','chat-order-runtime','gemini-text-test-runtime'].map(name=>['.typed-build/inbox/'+name+'.js','web/modules/inbox/'+name+'.js']),
+ ...['chat-runtime','chat-order-runtime'].map(name=>['.typed-build/inbox/'+name+'.js','web/modules/inbox/'+name+'.js']),
  ...['cart-runtime','checkout-runtime','auth-runtime','saved-address-runtime'].map(name=>['.typed-build/customer/'+name+'.js','web/modules/customer/'+name+'.js']),
  ...['catalog-runtime','products-runtime','engagement-runtime'].map(name=>['.typed-build/catalog/'+name+'.js','web/modules/storefront/'+name+'.js']),
  ['.typed-build/catalog/model.js','web/modules/storefront/catalog-model.js'],
  ['.typed-build/core/password-eye.js','web/password-eye.js'],
  ['.typed-build/core/auth-storage.js','web/modules/core/auth-storage.js'],
+ ['.typed-build/core/ai-provider.js','web/modules/core/ai-provider.js'],
  ['.typed-build/core/http-json.js','web/modules/core/http-json.js'],
  ...['account-session-runtime','api-runtime','router-runtime','bootstrap-runtime','events-runtime','state-runtime','ui-runtime'].map(name=>['.typed-build/core/'+name+'.js','web/modules/core/'+name+'.js']),
  ...['agent-runtime','settings-runtime','product-editor-runtime','scope-runtime','coupons-runtime','orders-runtime','admin-runtime','analytics-runtime'].map(name=>['.typed-build/seller/'+name+'.js','web/modules/seller/'+name+'.js']),

@@ -115,7 +115,7 @@ try{
  await login(buyer,'buyer','buyer@example.invalid');
  assert.equal(await buyer.locator('[data-form=market-chat] button[type=submit]').count(),1);
  assert.equal(await buyer.locator('[data-human-call]').count(),1);assert.equal(await buyer.locator('.chat-ai-send').count(),0);assert.equal(await buyer.locator('[data-chat-refresh]').count(),1);
- assert((await buyer.locator('.chat-safety').innerText()).includes('AI may answer automatically'));
+ assert((await buyer.locator('.chat-safety').innerText()).includes('Gemini Flash-Lite may answer automatically'));
  await buyer.locator('[data-human-call]').click();
  await buyer.locator('[data-ai-consent]').check();await buyer.locator('[data-human-start]').click();
  const buyerDemo=buyer.locator('.voice-demo-dialog');await buyerDemo.waitFor({timeout:20000});

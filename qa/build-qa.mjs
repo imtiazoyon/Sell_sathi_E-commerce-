@@ -11,7 +11,7 @@ const origins=[
  ['https://sell-sathi.imtiazahmedoyon.workers.dev','https://salessathi-controller-qa.imtiazahmedoyon.workers.dev'],
  ['https://salessathi-commerce-lab.imtiazahmedoyon.workers.dev','https://salessathi-market-qa.imtiazahmedoyon.workers.dev']
 ];
-const warn='<div role="status" style="background:#871a19;color:white;padding:.55rem;text-align:center;font-weight:bold">PRIVATE QA · SHARED TEST DATABASE · Use only designated demo accounts/products. Changes may appear on the live site. Real AI and provider routes disabled here.</div>';
+const warn='<div role="status" style="background:#871a19;color:white;padding:.55rem;text-align:center;font-weight:bold">PRIVATE QA · SHARED TEST DATABASE · Use only designated demo accounts/products. Changes may appear on the live site. Gemini text and voice disabled here; old live scheduler may still process messages written to the shared test database.</div>';
 async function rewrite(dir){
  for(const ent of await fs.readdir(dir,{withFileTypes:true})){
   const file=path.join(dir,ent.name);
@@ -22,6 +22,7 @@ async function rewrite(dir){
   // Replace hostname-only links (not Supabase public API endpoints).
   for(const [source,target] of origins)str=str.replaceAll(source.slice(8),target.slice(8));
   if(ent.name.endsWith('.html')){
+   str=str.replace('</head>','<meta name="salessathi-provider-mode" content="disabled"></head>');
    str=str.replace(/<body([^>]*)>/i,'<body$1>'+warn);
    if(!str.includes('name="robots"'))str=str.replace('</head>','<meta name="robots" content="noindex,nofollow"></head>');
   }

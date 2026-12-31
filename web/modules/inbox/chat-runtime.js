@@ -1,6 +1,7 @@
+import { AI_TEXT_ENDPOINT, isProviderEnabled } from '../core/ai-provider.js';
 const record = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) ? v : null;
 export function createMarketChat(p) {
-    const { openGeminiTextTest, closeGeminiTextTest, handleGeminiTextSubmit, calls, closeVoiceDemo, startChatOrder, paintInbox, unmountInbox, decodeThreads, decodeHistory, decodeSend, decodeCalls, mergeMessages, draftPresentation, state, currentAccess, rpc, app, requestRender, run, toast } = p;
+    const { calls, closeVoiceDemo, startChatOrder, paintInbox, unmountInbox, decodeThreads, decodeHistory, decodeSend, decodeCalls, mergeMessages, draftPresentation, state, currentAccess, rpc, app, requestRender, run, toast } = p;
     const fresh = () => ({ owner: null, threads: [], selected: null, messages: [], calls: [], hasMore: false, loadedOlder: false, loading: false, busy: false, pending: new Map(), drafts: new Map(), timer: null, version: 0, lastPaint: false });
     let chat = fresh(), nextVersion = 0, threadHistoryURL = null;
     const owner = () => { const session = p.session(); return session && !session.recovery && (state.role === 'buyer' || state.role === 'admin') && typeof state.data.email === 'string' && state.data.email ? JSON.stringify([p.generation(), state.role, state.data.email]) : null; };
@@ -11,7 +12,7 @@ export function createMarketChat(p) {
     const accountReady = () => !!owner();
     function stopTimer() { if (chat.timer !== null)
         clearInterval(chat.timer); chat.timer = null; }
-    function stopChat() { closeGeminiTextTest(); closeVoiceDemo(); stopTimer(); unmountInbox(); chat = fresh(); chat.version = ++nextVersion; threadHistoryURL = null; }
+    function stopChat() { closeVoiceDemo(); stopTimer(); unmountInbox(); chat = fresh(); chat.version = ++nextVersion; threadHistoryURL = null; }
     function ensureOwner() { const key = owner(); if (chat.owner !== key) {
         stopChat();
         chat.owner = key;
@@ -150,11 +151,6 @@ export function createMarketChat(p) {
         paint({ older: true });
     }
     function handleChatClick(d) {
-        if (d.geminiTextTest !== undefined) {
-            if (active())
-                openGeminiTextTest();
-            return true;
-        }
         if (d.humanCall !== undefined) {
             if (active() && (state.role === 'buyer' || chat.selected))
                 calls.dial(chat.selected);
@@ -229,8 +225,6 @@ export function createMarketChat(p) {
     function handleChatInput(e) { if (e.target instanceof HTMLElement && e.target.id === 'chat-message' && active())
         saveDraft(); }
     function handleChatSubmit(f, d) {
-        if (handleGeminiTextSubmit(f, d))
-            return true;
         if (f.dataset.form !== 'market-chat')
             return false;
         if (!active() || !state.role || (state.role === 'admin' && !chat.selected))
@@ -273,24 +267,29 @@ export function createMarketChat(p) {
             // Send the persisted message ID to AI immediately; do not wait on four
             // unrelated inbox/history RPCs before starting the model.
             if (askAI) {
-                status('SalesSathi AI is preparing a reply…');
+                if (!isProviderEnabled()) {
+                    toast('Gemini is disabled in this private QA. Your message is saved in the shared Inbox; the live scheduler may process it.');
+                    await refreshChat(true);
+                    return;
+                }
+                status('Gemini is preparing a reply…');
                 try {
                     const token = await currentAccess();
                     if (!still(version) || chat.selected !== result.thread_id)
                         return;
-                    const response = await fetch('https://sell-sathi.imtiazahmedoyon.workers.dev/api/agent/customer', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ threadId: result.thread_id, messageId: result.id }), cache: 'no-store' });
+                    const response = await fetch(AI_TEXT_ENDPOINT, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ threadId: result.thread_id, messageId: result.id }), cache: 'no-store' });
                     const answer = record(await response.json().catch(() => null));
                     if (!active() || chat.version !== version)
                         return;
                     if (!response.ok)
-                        toast(typeof answer?.error === 'string' ? answer.error : 'AI unavailable. Your message is still in the Inbox.');
+                        toast(typeof answer?.error === 'string' ? answer.error : 'Gemini unavailable. Your message is still in the Inbox for human support.');
                     else if (answer?.reason === 'human-priority')
-                        toast('Human support has priority. AI will reply if no human responds in 2 minutes.');
+                        toast('Human support has priority. Gemini may reply if no human responds in 2 minutes.');
                     await refreshChat(true);
                 }
                 catch (e) {
                     if (active() && chat.version === version) {
-                        toast('AI unavailable. Your message is still in the Inbox.');
+                        toast('Gemini unavailable. Your message is still in the Inbox for human support.');
                         await refreshChat(true);
                     }
                 }
