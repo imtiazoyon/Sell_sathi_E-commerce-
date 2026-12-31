@@ -95,3 +95,7 @@ own coordinated conversion.
 ## Stage 55 — default-off native voice runtime
 - NativeAiVoice is a Kotlin implementation behind the unchanged explicit false approval gate and existing endpoint restrictions. Existing lifecycle, bounded provider frames/PCM queue, token, tool consent, call end, silence/hold, local buffers and privacy safeguards remain; temporary PCM is zeroed on failure paths too.
 - Full unsigned SDK35 build, JVM policy and API default-off tests, exact nonprivate JVM ABI, DEX, four ABIs, permissions and alignment pass. No live Gemini call, microphone capture, device install or signing was performed. Native AI stays disabled.
+
+## Stage 60 — actual native Market human-call runtime
+- Kotlin owns foreground permission, caller/receiver identity, ringing and ringback, WebRTC audio-only SDP/ICE and audio statistics, scoped signaling, mute/routes and teardown. Existing 10-second human wait and explicit default-off AI guard remain unchanged; the UI reports connection and packet observations, not unverified handset audibility.
+- Full unsigned SDK35 build, JVM suites, original Java-facing field/method and nested callback descriptors, DEX, four ABIs, permissions and alignment pass. No actual phone call, microphone/earpiece/proximity or cross-network hardware verification, signing or install was performed.

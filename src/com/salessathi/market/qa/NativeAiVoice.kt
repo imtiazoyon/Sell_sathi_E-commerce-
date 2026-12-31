@@ -62,7 +62,7 @@ internal class NativeAiVoice(
             h.finish("ai_unavailable","Native AI voice is not approved or consent unavailable.",true);return
         }
         active=true;connectDeadline=SystemClock.elapsedRealtime()+20000
-        h.status.text="Requesting one-use AI voice session…"
+        h.status?.text="Requesting one-use AI voice session…"
         a.net.execute{
             try{
                 if(!active||owner!=h.identity())return@execute
@@ -101,7 +101,7 @@ internal class NativeAiVoice(
                             if(!valid())return@post
                             if(callId!=record.optString("id")){fail("Call record unavailable.");return@post}
                             ready=true;idle.ready(SystemClock.elapsedRealtime());h.connectedAt=SystemClock.elapsedRealtime()
-                            h.status.text="AI connected · speak Bangla · sample call";h.mute.visibility=View.VISIBLE;h.mute.setOnClickListener{toggleMute()};startAudio()
+                            h.status?.text="AI connected · speak Bangla · sample call";h.mute?.visibility=View.VISIBLE;h.mute?.setOnClickListener{toggleMute()};startAudio()
                         }
                     }catch(_:Exception){main.post{fail("Call record unavailable.")}}
                 }
@@ -135,7 +135,7 @@ internal class NativeAiVoice(
                 }
                 val first=f.optJSONObject(0)
                 when(first.optString("name")){
-                    "end_demo_call"->{ending=true;muted=true;stopMic();h.status.text="AI is ending the call…";endDeadline=SystemClock.elapsedRealtime()+6500;reply(first,Api.obj("result","Call ending. Say one short goodbye, then stop."))}
+                    "end_demo_call"->{ending=true;muted=true;stopMic();h.status?.text="AI is ending the call…";endDeadline=SystemClock.elapsedRealtime()+6500;reply(first,Api.obj("result","Call ending. Say one short goodbye, then stop."))}
                     "wait_demo_call"->{val grant=idle.hold(SystemClock.elapsedRealtime());reply(first,Api.obj("result",if(grant)"Brief 30-second hold granted. Wait for caller." else "Hold not available without fresh caller speech."))}
                     else->contextTools(f)
                 }
@@ -216,7 +216,7 @@ internal class NativeAiVoice(
             capture=captureThread;play=playThread;captureThread.start();playThread.start()
         }catch(_:Exception){fail("Native audio unavailable.")}
     }
-    fun toggleMute(){if(!valid()||!ready||ending)return;muted=!muted;h.mute.text=if(muted)"Unmute" else "Mute";if(muted)send(Api.obj("realtimeInput",Api.obj("audioStreamEnd",true)))}
+    fun toggleMute(){if(!valid()||!ready||ending)return;muted=!muted;h.mute?.text=if(muted)"Unmute" else "Mute";if(muted)send(Api.obj("realtimeInput",Api.obj("audioStreamEnd",true)))}
     fun stopMic(){val r=mic;mic=null;if(r!=null){try{r.stop()}catch(_:Exception){};try{r.release()}catch(_:Exception){}}}
     @JvmField val tick:Runnable=object:Runnable{
         override fun run(){
