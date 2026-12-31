@@ -147,3 +147,7 @@ Actual Kotlin buyer catalog refresh, cart validation and quantities, saved-addre
 ## Stage 85 — native checkout and draft confirmation
 
 Actual Kotlin preview checkout/draft, address selection/refresh, sample COD and simulation, coupon quote, fresh buyer and catalog recheck, stable request key, explicit confirmation and uncertain-result recovery. Existing native JVM, original Activity/exception/call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. No actual orders, payments or deliveries.
+
+## Stage 86 — native order screens
+
+Actual Kotlin buyer/seller order history, tracking and sample fulfillment, role-scoped approval with fresh expected status and idempotency guards. JVM, original Activity/call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. No hosted order writes.
