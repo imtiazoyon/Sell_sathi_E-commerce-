@@ -33,11 +33,11 @@ export function couponSave(form:FormData,editing:CouponRow|null):Coupon{
 }
 export function couponReceipt(input:unknown,p:Coupon){const x=rec(input);return !!x&&x.code===p.code&&whole(x.revision,1,999999999999999)===p.revision+1}
 export type Settings={hero_title:string;hero_subtitle:string;announcement:string;maintenance:boolean};
-export const baseCfg:Settings={hero_title:'Discover more. Shop smarter.',hero_subtitle:'Explore our curated catalog across 24 categories.',announcement:'Catalog preview · Payments and delivery are not available',maintenance:false};
+export const baseCfg:Settings={hero_title:'Discover more. Shop smarter.',hero_subtitle:'Explore our curated catalog across 24 categories.',announcement:'Discover products · Shop by category',maintenance:false};
 export function websiteConfig(raw:unknown):Settings{
  const x=rec(raw)||{},r:Settings={hero_title:typeof x.hero_title==='string'?x.hero_title:baseCfg.hero_title,hero_subtitle:typeof x.hero_subtitle==='string'?x.hero_subtitle:baseCfg.hero_subtitle,announcement:typeof x.announcement==='string'?x.announcement:baseCfg.announcement,maintenance:x.maintenance===true};
  if(r.hero_subtitle==='500 sample products, 24 categories. Explore Bangladesh’s test marketplace.')r.hero_subtitle=baseCfg.hero_subtitle;
- if(r.announcement==='TEST STORE — No real payments or delivery')r.announcement=baseCfg.announcement;
+ if(r.announcement==='TEST STORE — No real payments or delivery'||r.announcement==='Catalog preview · Payments and delivery are not available')r.announcement=baseCfg.announcement;
  return r;
 }
 function validSettings(input:Settings):Settings{
@@ -67,7 +67,7 @@ export function evaluateCommand(raw:string,snapshot:unknown,settings:Settings,ke
   const order=orders?.find(x=>x.id===Number(o[2])),action=(o[1]==='কনফার্ম'?'confirm':o[1]==='বাতিল'?'cancel':o[1]) as 'confirm'|'cancel'|'pay';
   if(!order)message='Order not found.';
   else{const s=orderState(order),invalid=order.fulfillment_version===1&&((action==='confirm'&&s!=='pending')||(action==='cancel'&&!['pending','confirmed','packed'].includes(s))||(action==='pay'&&(s!=='delivered'||order.paid)));
-   if(invalid)message='Order status does not allow this action. Open Orders to review the fulfillment stage.';else draft={action,data:{order_id:order.id},description:action+' preview order #'+order.id,key:key()};}
+   if(invalid)message='Order status does not allow this action. Open Orders to review the fulfillment stage.';else draft={action,data:{order_id:order.id},description:action+' order #'+order.id,key:key()};}
  }else if(/^maintenance\s+(on|off)$/.test(q)){
   try{draft={action:'site_update',data:validSettings({...settings,maintenance:q.endsWith('on')}),description:q.endsWith('on')?'Pause checkout':'Resume checkout',key:key()}}catch{message='Invalid website settings.'}
  }else if(/^banner\s*:/i.test(raw)){
@@ -79,7 +79,7 @@ export function evaluateCommand(raw:string,snapshot:unknown,settings:Settings,ke
   if(p.length===4&&p[0]&&p[0].length<=120&&p[1]&&p[1].length<=60&&price!==null&&stock!==null)draft={action:'product_add',data:{title:p[0],category:p[1],price,stock,description:'Created through Business Agent'},description:'Add '+p[0]+' at '+money(price)+' · stock '+stock,key:key()};
   else message='Use: add: Name | category | price | stock';
  }else if(/আজ|গত মাস|last month|today/.test(q))message='That reporting period is not available yet.';
- else if(/বিক্রি|sales|revenue|সেল/.test(q)){if(!orders)message='Order data unavailable. Refresh and try again.';else{const paid=orders.filter(o=>o.paid&&o.status==='confirmed');message='Recorded order value (preview): '+money(paid.reduce((n,o)=>n+itemNet(o),0))+' · '+paid.length+' orders with preview payments recorded.'}}
+ else if(/বিক্রি|sales|revenue|সেল/.test(q)){if(!orders)message='Order data unavailable. Refresh and try again.';else{const paid=orders.filter(o=>o.paid&&o.status==='confirmed');message='Recorded order value: '+money(paid.reduce((n,o)=>n+itemNet(o),0))+' · '+paid.length+' orders with payment simulations recorded.'}}
  else if(/pending|পেন্ডিং|অর্ডার/.test(q))message=orders?orders.filter(o=>o.status==='pending').length+' orders pending.':'Order data unavailable. Refresh and try again.';
  else if(/restock|রিস্টক|কিনতে/.test(q))message='Low-stock alerts are available, but there is not yet enough real sales history for reliable forecasting. No products will be bought automatically.';
  else if(/stock|স্টক|inventory/.test(q)){const low=products.filter(p=>p.active&&p.stock<=5);message='Low stock: '+low.length+' products. '+low.slice(0,8).map(p=>'#'+p.id+' '+p.title+' ('+p.stock+')').join(', ')}

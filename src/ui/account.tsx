@@ -1,3 +1,4 @@
+import {isPrivateAI} from '../core/ai-provider.js';
 import {createRoot,type Root} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {type ReactNode} from 'react';
@@ -31,7 +32,7 @@ function Timeline({o}:{o:Order}){
 }
 function Delivery({o}:{o:Order}){
  const a=o.delivery_address;if(!a)return null;
- return <details className="order-delivery"><summary>Delivery details · {o.payment_method==='online_preview'?'Online payment simulation':'Cash on delivery preview'}</summary><p>{a.name} · {a.phone}</p><p>{[a.street,a.area,a.district,a.postal].filter(Boolean).join(', ')}</p>{a.notes&&<p>Notes: {a.notes}</p>}<small>No shipment or real payment.</small></details>
+ return <details className="order-delivery"><summary>Delivery details · {o.payment_method==='online_preview'?'Online payment simulation':'Cash on delivery'}</summary><p>{a.name} · {a.phone}</p><p>{[a.street,a.area,a.district,a.postal].filter(Boolean).join(', ')}</p>{a.notes&&<p>Notes: {a.notes}</p>}<small>No actual shipment or payment.</small></details>
 }
 function Orders({orders,role}:{orders:Order[]|null;role:AccountRole}){
  if(!orders)return <p className="muted" role="status">Order data unavailable. Use Refresh orders.</p>;
@@ -39,12 +40,12 @@ function Orders({orders,role}:{orders:Order[]|null;role:AccountRole}){
  const entries=orderUpdates(orders),attention=orders.filter(o=>o.fulfillment_version===1&&['pending','return_requested'].includes(orderState(o))).length;
  return <>{entries.length>0&&<section className="order-updates"><div className="order-updates-head"><h3>Order updates</h3>{role==='admin'&&<span className="pill">{attention} need action</span>}</div><p className="muted">Updates appear here while viewing orders. No SMS, email or push is sent.</p><ul>{entries.map((e,i)=><li key={i}><span>Order #{e.id} · {orderLabel(e.event)}</span><time>{orderTime(e.at)}</time></li>)}</ul></section>}
  {orders.map(o=>{const s=orderState(o);return <article key={o.id} className="order fulfillment-order"><div><b>Order #{o.id}</b> <span className={'pill '+(['confirmed','delivered'].includes(s)?'success':'')}>{o.fulfillment_version===1?orderLabel(s):s}</span>{o.source_channel==='chat_ai'&&<small className="pill">AI-assisted order</small>}{role==='admin'&&o.buyer_name&&<p className="muted">Buyer: {o.buyer_name}</p>}<p className="muted">{o.items.map(i=>itemCaption(i)+' × '+i.quantity).join(', ')}</p>
- {o.fulfillment_version===1&&<p>Subtotal {money(o.total)}{o.discount_amount>0?' · Coupon '+o.coupon_code+' −'+money(o.discount_amount):''} · Demo delivery {money(o.delivery_fee)}</p>}
- <p><strong>{money(orderAmount(o))}</strong> · {o.paid?'Payment recorded (preview)':'Not paid'}{o.refund_status==='pending_preview'?' · Demo refund pending':o.refund_status==='refunded_preview'?' · Demo refund recorded':''}</p>{o.tracking_number&&<p className="order-track"><strong>Demo tracking:</strong> {o.tracking_number} · {o.courier_name}</p>}<Delivery o={o}/><Timeline o={o}/></div><div className="row order-actions">{orderActions(o,role).map(b=><button key={b.action} type="button" data-order={o.id} data-action={b.action} className={b.danger?'danger':undefined}>{b.label}</button>)}</div></article>})}</>
+ {o.fulfillment_version===1&&<p>Subtotal {money(o.total)}{o.discount_amount>0?' · Coupon '+o.coupon_code+' −'+money(o.discount_amount):''} · Delivery {money(o.delivery_fee)}</p>}
+ <p><strong>{money(orderAmount(o))}</strong> · {o.paid?'Payment simulated':'Not paid'}{o.refund_status==='pending_preview'?' · Refund pending':o.refund_status==='refunded_preview'?' · Refund recorded':''}</p>{o.tracking_number&&<p className="order-track"><strong>Tracking:</strong> {o.tracking_number} · {o.courier_name}</p>}<Delivery o={o}/><Timeline o={o}/></div><div className="row order-actions">{orderActions(o,role).map(b=><button key={b.action} type="button" data-order={o.id} data-action={b.action} className={b.danger?'danger':undefined}>{b.label}</button>)}</div></article>})}</>
 }
 type Account={role:AccountRole;name:string;email:string;orders:Order[]|null};
 function AccountView({role,name,email,orders}:Account){
- return <><div className="panel"><h1>My account</h1><h2>{name}</h2><p className="muted">{email} · Verified email</p><div className="row"><button className="secondary" data-nav={role==='admin'?'admin':'wishlist'}>{role==='admin'?'Seller Center':'Wishlist'}</button><button className="danger" data-logout>Logout</button></div></div>{role==='buyer'&&<div data-saved-address-panel-host/>}<div className="panel"><div className="section-head"><h2>My orders</h2><button data-refresh>Refresh orders</button></div><p className="muted">Preview orders only. No payment or delivery is processed.</p><Orders role={role} orders={orders}/></div></>
+ return <><div className="panel"><h1>My account</h1><h2>{name}</h2><p className="muted">{email} · Verified email</p>{isPrivateAI()&&<p className="muted" style={{fontSize:12}}>Connected to the shared database. Use fictional details; changes may be visible on the other website.</p>}<div className="row"><button className="secondary" data-nav={role==='admin'?'admin':'wishlist'}>{role==='admin'?'Seller Center':'Wishlist'}</button><button className="danger" data-logout>Logout</button></div></div>{role==='buyer'&&<div data-saved-address-panel-host/>}<div className="panel"><div className="section-head"><h2>My orders</h2><button data-refresh>Refresh orders</button></div><p className="muted">Recorded orders are simulated; no actual payment or shipment.</p><Orders role={role} orders={orders}/></div></>
 }
 let root:Root|null=null,host:HTMLElement|null=null;
 export function unmountAccount(){if(root){root.unmount();root=null;host=null}}

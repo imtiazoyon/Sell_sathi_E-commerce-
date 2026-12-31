@@ -1,8 +1,8 @@
-# Private shared-data manual QA preview
-- Candidate only, new separate Cloudflare Worker name. Never deploy over old Worker.
-- Build: `node qa/build-qa.mjs controller|market`; deploy `npx wrangler deploy --config wrangler.jsonc`.
-- Source migration checkout remains untouched; generated QA assets not committed.
-- Static files are protected by Basic auth (set new Worker secret QA_ACCESS_PASSWORD, minimum 24 chars; not any production secret).
-- No cron, Worker AI, Gemini, provider secrets, native AI or outbound external calls in QA Worker. All /api/* returns 503; generated assets include a marker that suppresses browser Gemini text and voice requests and removes model-call UI in this QA. Ordinary test messages may be processed by the unchanged shared live scheduler.
-- Direct client Supabase public API and authenticated RPCs remain original shared DB. User test writes may appear on production. Use only designated demo accounts/products, no real customer details. Existing live scheduler may respond to shared demo messages. Do not register new accounts/send recovery emails from candidate.
-- Physical device functionality and provider tests remain distinct.
+# Private shared-data web preview
+- Candidate Worker only; never deploy over the existing live Worker.
+- Build: `node qa/build-qa.mjs market`; deploy with the private QA configuration.
+- Static assets and isolated `/api/qa/gemini-chat` require the existing Basic access secret. The route verifies the Market account and first-use adult/public-information consent.
+- Set `GEMINI_API_KEY` separately in the private Market Worker secret configuration to enable the isolated Gemini 3.5 Flash-Lite conversation. Do not put the key in files, frontend or GitHub. No automatic billing.
+- The isolated assistant uses fictional sample product examples, receives only the message supplied by the person, and stores nothing in the shared database. No actual order, catalog, history, private account data or tools enter the provider request. No legacy AI endpoint, cron, native AI or voice-provider activation.
+- Ordinary Support messages and user-authorized store actions remain connected to the shared database; only use designated accounts/fictional data. Changes may appear in the other website; existing live scheduler remains independent.
+- Physical device/provider tests remain distinct.

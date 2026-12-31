@@ -108,7 +108,7 @@ export function createSavedAddresses(p) {
             void load();
     }
     const find = (id) => records.find(a => a.id === id);
-    const message = 'Could not change the sample address. Check your details or refresh the page.';
+    const message = 'Could not change the address. Check your details or refresh the page.';
     async function write(action, id, revision, label, address) {
         const token = epoch, identity = owner, guard = () => current(token, identity);
         try {
@@ -121,7 +121,7 @@ export function createSavedAddresses(p) {
                 loaded = false;
                 await load();
                 if (guard())
-                    toast(action === 'delete' ? 'Sample address deleted. Existing orders are unchanged.' : 'Sample address saved.');
+                    toast(action === 'delete' ? 'Address deleted. Existing orders are unchanged.' : 'Address saved.');
             }
             else if (epoch === token) {
                 resetSavedAddresses();
@@ -169,7 +169,7 @@ export function createSavedAddresses(p) {
         }
         if (d.addressDelete !== undefined) {
             const a = find(d.addressDelete);
-            if (a && window.confirm('Delete this saved sample address? Existing demo orders will not change.'))
+            if (a && window.confirm('Delete this saved address? Existing orders will not change.'))
                 run(() => write('delete', a.id, a.revision, null, null));
             return true;
         }
@@ -187,7 +187,7 @@ export function createSavedAddresses(p) {
                 const district = form.elements.namedItem('district');
                 if (district instanceof HTMLSelectElement)
                     district.dispatchEvent(new Event('change', { bubbles: true }));
-                toast('Sample address selected. Review the delivery details before placing an order.');
+                toast('Address selected. Review the delivery details before placing an order.');
             }
             return true;
         }

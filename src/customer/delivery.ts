@@ -20,10 +20,10 @@ export function addressDraft(raw:unknown):Address{
  return Object.fromEntries(addressFields.map(k=>[k,string(o?.[k])])) as Address;
 }
 export function validateAddress(raw:unknown):Address{
- const original=record(raw);if(!original||addressFields.some(k=>typeof original[k]!=='string'&&!(original[k]==null&&(k==='postal'||k==='notes'))))throw Error('Invalid sample delivery address.');
+ const original=record(raw);if(!original||addressFields.some(k=>typeof original[k]!=='string'&&!(original[k]==null&&(k==='postal'||k==='notes'))))throw Error('Invalid delivery address.');
  const a=Object.fromEntries(addressFields.map(k=>[k,string(original[k]).trim()])) as Address;
  if(!bounded(a.name,2,100)||!/^01[3-9][0-9]{8}$/.test(a.phone)||deliveryFee(a.district)===null||
-    !bounded(a.area,2,100)||!bounded(a.street,5,250)||!/^([0-9]{4})?$/.test(a.postal)||len(a.notes)>200)throw Error('Invalid recipient, Bangladesh mobile number, or sample delivery address.');
+    !bounded(a.area,2,100)||!bounded(a.street,5,250)||!/^([0-9]{4})?$/.test(a.postal)||len(a.notes)>200)throw Error('Invalid recipient, Bangladesh mobile number, or delivery address.');
  return a;
 }
 export function readAddressForm(data:FormData):Address{
@@ -61,9 +61,9 @@ export function captureCheckout(form:HTMLFormElement,ai:boolean):CheckoutDraft{
 }
 export function checkoutSubmission(data:FormData,ai:boolean){
  const raw={...Object.fromEntries(addressFields.map(k=>[k,data.get(k)])),payment_method:data.get('payment_method'),simulation_result:data.get('simulation_result')};
- if(raw.payment_method!=='cod_preview'&&raw.payment_method!=='online_preview')throw Error('Choose a sample payment method.');
- if(ai&&raw.payment_method!=='cod_preview')throw Error('AI order drafts support sample COD only.');
- if(data.get('preview_ack')!=='on')throw Error('Confirm that this is a preview order only.');
+ if(raw.payment_method!=='cod_preview'&&raw.payment_method!=='online_preview')throw Error('Choose a payment method.');
+ if(ai&&raw.payment_method!=='cod_preview')throw Error('AI order drafts support COD only.');
+ if(data.get('preview_ack')!=='on')throw Error('Confirm the simulated order.');
  const method=raw.payment_method;
  const simulation=raw.simulation_result;
  if(method==='online_preview'&&simulation!=='approved'&&simulation!=='declined'&&simulation!=='cancelled')throw Error('Choose a simulated payment result.');
@@ -81,9 +81,9 @@ export function decodeCouponQuote(raw:unknown,code:string,subtotal:number):Coupo
 }
 export function previewTotal(subtotal:number,discount:number,district:unknown,online:boolean){
  const fee=online?0:deliveryFee(district);
- if(!integer(subtotal,0)||!integer(discount,0,subtotal))throw Error('Invalid preview quote.');
+ if(!integer(subtotal,0)||!integer(discount,0,subtotal))throw Error('Invalid order quote.');
  const total=fee===null?null:subtotal+fee-(online?0:discount);
- if(total!==null&&!integer(total,0))throw Error('Invalid preview quote.');
+ if(total!==null&&!integer(total,0))throw Error('Invalid order quote.');
  return {fee,total};
 }
 export function orderReceipt(raw:unknown):number{

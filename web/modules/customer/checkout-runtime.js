@@ -56,7 +56,7 @@ export function createCheckout(p) {
         }
         const method = f.method;
         if (method !== 'cod_preview' && method !== 'online_preview') {
-            toast('Choose a sample payment method.');
+            toast('Choose a payment method.');
             return true;
         }
         if (method === 'online_preview' && f.simulation !== 'approved') {
@@ -98,7 +98,7 @@ export function createCheckout(p) {
                 persist();
                 state.page = 'account';
             }
-            toast('Preview order #' + id + ' created. No money charged.');
+            toast('Order #' + id + ' created. No money charged.');
             try {
                 await refresh(sameAccount);
             }

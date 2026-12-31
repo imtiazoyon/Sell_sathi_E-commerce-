@@ -42,7 +42,7 @@ export function wishlistRequest(id:unknown,save:unknown){
 }
 export function reviewRequest(id:unknown,form:FormData,eligible:number[]){
  const p_product_id=productId(id),p_order_id=integer(form.get('order_id'),1),p_rating=integer(form.get('rating'),1,5),p_feedback=form.get('feedback');
- if(p_product_id===null||p_order_id===null||!eligible.includes(p_order_id)||p_rating===null||typeof p_feedback!=='string'||!Object.hasOwn(feedbackLabels,p_feedback))throw Error('Choose a delivered sample order, rating and feedback topic.');
+ if(p_product_id===null||p_order_id===null||!eligible.includes(p_order_id)||p_rating===null||typeof p_feedback!=='string'||!Object.hasOwn(feedbackLabels,p_feedback))throw Error('Choose a completed order, rating and feedback topic.');
  return {p_product_id,p_order_id,p_rating,p_feedback:p_feedback as Feedback};
 }
 export function engagementReceipt(v:unknown,id:number,saved:boolean){const x=rec(v);return !!x&&productId(x.product_id)===id&&x.saved===saved}

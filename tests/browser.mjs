@@ -254,8 +254,8 @@ try {
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await click('[data-analytics-days="90"]');assert.equal(await page.locator('.analytics-bar').count(),90);
   await click('[data-admin=orders]');
-  const downloaded=page.waitForEvent('download');await click(sel('invoice'));const file=await downloaded;assert(file.suggestedFilename().includes('demo-invoice-'+c));
-  const invoice=fs.readFileSync(await file.path(),'utf8');assert(invoice.includes('Demo total: ৳561')&&invoice.includes('Not a tax invoice')&&!invoice.includes('01700000000'));
+  const downloaded=page.waitForEvent('download');await click(sel('invoice'));const file=await downloaded;assert(file.suggestedFilename().includes('order-summary-'+c));
+  const invoice=fs.readFileSync(await file.path(),'utf8');assert(invoice.includes('Total: ৳561')&&invoice.includes('Not a tax invoice')&&!invoice.includes('01700000000'));
   await signAs("buyer@example.invalid");await click('[data-nav=account]');await click(sel('request_return'));
   assert(await page.getByText('Return requested',{exact:true}).first().isVisible());
   await signAs("admin@example.invalid");await click('[data-admin=orders]');await click(sel('receive_return'));
@@ -321,7 +321,7 @@ try {
   assert(!(await snap()).products.some((p) => p.id === item.id));
   await click("[data-admin=agent]");await page.getByRole("heading",{name:"Quick actions Rules only · not AI"}).waitFor();
   await click("[data-ask=sales]");
-  await page.getByText("Recorded order value (preview):", { exact: false }).last().waitFor();
+  await page.getByText("Recorded order value:", { exact: false }).last().waitFor();
   await fill("[data-form=agent] input", "price #1 1500");
   await click("[data-form=agent] button");
   await click("[data-reject]");

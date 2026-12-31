@@ -72,10 +72,10 @@ try{
  });
  const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
  const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
- await p.goto(origin+'/?who=buyer');await p.getByText('No verified demo ratings yet.').waitFor();await fit();
+ await p.goto(origin+'/?who=buyer');await p.getByText('No order ratings yet.').waitFor();await fit();
  await p.getByRole('button',{name:'♡ Save to wishlist'}).click();await p.getByRole('button',{name:'♥ Saved in wishlist · Remove'}).waitFor();
  await p.locator('[data-form=demo-review] [name=rating]').selectOption('5');await p.locator('[data-form=demo-review] [name=feedback]').selectOption('quality');
- await p.getByRole('button',{name:'Submit demo review'}).click();await p.getByText('Product quality · 1').waitFor();await fit();
+ await p.getByRole('button',{name:'Submit review'}).click();await p.getByText('Product quality · 1').waitFor();await fit();
  assert.equal(await p.locator('[data-form=demo-review]').count(),0);
  await p.locator('#open-wishlist').click();await p.getByText('Product 1',{exact:true}).waitFor();await fit();assert.equal(await p.locator('[data-product="1"]').count(),1);
  await p.getByRole('button',{name:'View product'}).click();await p.getByRole('button',{name:'♥ Saved in wishlist · Remove'}).waitFor();

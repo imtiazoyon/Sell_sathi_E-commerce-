@@ -155,3 +155,12 @@ html:has(.voice-demo-dialog[open]){overflow:hidden;overscroll-behavior:none}
 .voice-phone-status{margin-top:14px}
 .voice-phone-toolbar .voice-close-ended{width:auto;border-radius:22px;padding:0 16px;font-size:14px}
 @media(max-height:675px){.voice-phone-live{min-height:96px;padding:8px 0}}
+
+/* Quiet, compact conversation navigation and one-time AI consent. */
+.chat-tabs{display:flex;align-self:center;gap:3px;padding:3px;border-radius:16px;background:#f8faf1db;box-shadow:0 1px 3px #32553d1a;flex:none}
+.chat-tabs button{border:0;background:transparent;border-radius:13px;padding:7px 15px;color:#355747;font-size:12px}
+.chat-tabs button[aria-pressed=true]{background:#245e49;color:white}
+.chat-consent{background:#f9fff5;border:1px solid #d0e5d5;border-radius:14px;padding:9px 12px;margin-bottom:7px;color:#2f5143;font-size:12px;display:flex;gap:10px;align-items:center}
+.chat-consent p{margin:0;flex:1;min-width:0;line-height:1.4}
+.chat-consent button{white-space:normal;background:#245e49;color:white;font-size:11px;flex:none;max-width:145px;border-radius:10px;padding:9px}
+@media(max-width:380px){.chat-consent{align-items:stretch;flex-direction:column;gap:6px}.chat-consent button{max-width:none}}

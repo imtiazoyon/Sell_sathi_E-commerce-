@@ -159,7 +159,7 @@ try {
   assert.equal(await page.locator('[data-form=coupon-save] [name=code]').inputValue(),'TEST10');
   assert.equal(await page.locator('[data-form=coupon-save] [name=revision]').inputValue(),'1');
   await click('[data-form=coupon-save] button[type=submit]');
-  await page.getByText('Sample coupon saved.').waitFor();
+  await page.getByText('Coupon saved.').waitFor();
   assert.equal((await rpc('account_coupons',{},admin)).find(x=>x.code==='TEST10').revision,2);
   await click('[data-edit-coupon="TEST10"]');
   await click('[data-new-coupon]');
@@ -192,9 +192,9 @@ try {
   for(const action of ['confirm','pack','ship','deliver','pay'])await rpc('account_action',{p_action:action,p_data:{order_id:orders[0].id},p_key:crypto.randomUUID()},admin);
   await click('[data-nav=account]');await click('[data-logout]');await login('admin@example.invalid');
   await click('[data-admin=agent]');await click('[data-ask=sales]');
-  await page.getByText('Recorded order value (preview): ৳451',{exact:false}).last().waitFor();
+  await page.getByText('Recorded order value: ৳451',{exact:false}).last().waitFor();
   await click('[data-admin=analytics]');assert((await page.locator('.analytics-card').filter({hasText:'Net merchandise sales'}).innerText()).includes('৳451'));
-  assert((await page.locator('.analytics-card').filter({hasText:'Demo COD/payment total'}).innerText()).includes('৳511'));
+  assert((await page.locator('.analytics-card').filter({hasText:'Recorded payment total'}).innerText()).includes('৳511'));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   // Buy Now must quote the selected SKU, not unrelated shopping cart lines.
   await click('[data-admin=coupons]');if(await page.locator('[data-new-coupon]').isVisible())await click('[data-new-coupon]');

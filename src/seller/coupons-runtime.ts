@@ -56,7 +56,7 @@ function handleCouponInput(e:Event){
 function applyCheckoutCoupon(button:Element|null){
  const form=button?.closest<HTMLFormElement>('form');if(state.role!=='buyer'||form?.dataset.form!=='delivery-checkout')return;
  run(async()=>{
-  if(field(form,'payment_method')?.value!=='cod_preview')throw Error('Coupons are for demo COD only.');
+  if(field(form,'payment_method')?.value!=='cod_preview')throw Error('Coupons are for COD only.');
   const raw=codeOf(field(form,'coupon_entry')?.value),lines=currentLines(),before=scope(),selection=fingerprint(lines);
   if(!/^[A-Z0-9][A-Z0-9_-]{2,19}$/.test(raw))throw Error('Enter a valid coupon code.');
   applied=null;updateCouponSummary(form);
@@ -65,7 +65,7 @@ function applyCheckoutCoupon(button:Element|null){
    const result=await rpc('account_coupon_quote',{p_code:raw,p_items:lines},true,false,guard);
    if(!guard())return;
    const q=decodeCouponQuote(result,raw,lines.reduce((t,i)=>t+i.price*i.quantity,0));
-   if(!before)return;applied={scope:before,fingerprint:selection,quote:q};const input=field(form,'coupon_entry');if(input)input.value=raw;updateCouponSummary(form);toast('Sample coupon applied.');
+   if(!before)return;applied={scope:before,fingerprint:selection,quote:q};const input=field(form,'coupon_entry');if(input)input.value=raw;updateCouponSummary(form);toast('Coupon applied.');
   }catch(e){if(guard()){updateCouponSummary(form);throw e;}}
  });
 }
@@ -128,7 +128,7 @@ function handleCouponSubmit(form:HTMLFormElement,d:FormData){
   if(!guard())return;
   if(!couponReceipt(result,p))throw Error('Invalid coupon receipt. Refresh and verify.');
   pendingSave=null;c.editing=null;await fetchAdmin(c);
-  if(guard()&&onCoupons()){requestRender();toast('Sample coupon saved.');}
+  if(guard()&&onCoupons()){requestRender();toast('Coupon saved.');}
  });
  return true;
 }

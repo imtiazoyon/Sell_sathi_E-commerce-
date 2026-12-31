@@ -33,7 +33,7 @@ function handleCheckoutSubmit(form:HTMLFormElement,data:FormData){
  const chatDraft=state.chatOrderDraft,quick=state.quickBuy,scope=buyerScope();
  state.checkoutDraft=captureCheckout(form,!!chatDraft);
  let f:ReturnType<typeof checkoutSubmission>;try{f=checkoutSubmission(data,!!chatDraft)}catch(e){toast(e instanceof Error?e.message:'Checkout unavailable.');return true;}
- const method=f.method;if(method!=='cod_preview'&&method!=='online_preview'){toast('Choose a sample payment method.');return true;}
+ const method=f.method;if(method!=='cod_preview'&&method!=='online_preview'){toast('Choose a payment method.');return true;}
  if(method==='online_preview'&&f.simulation!=='approved'){toast('Simulated payment '+f.simulation+'. No order was created. Try again.');return true;}
  const sameAccount=()=>!!scope&&buyerScope()===scope;
  const sameView=()=>sameAccount()&&state.page==='checkout'&&form.isConnected&&state.chatOrderDraft===chatDraft&&state.quickBuy===quick;
@@ -51,7 +51,7 @@ function handleCheckoutSubmit(form:HTMLFormElement,data:FormData){
   clearCheckoutCoupon();
   if(chatDraft){clearChatOrder();state.page='chat';}
   else{if(state.quickBuy)state.quickBuy=null;else state.cart={};state.checkoutDraft=null;persist();state.page='account';}
-  toast('Preview order #'+id+' created. No money charged.');
+  toast('Order #'+id+' created. No money charged.');
   try{await refresh(sameAccount)}catch{if(sameAccount())toast('Order created. Refresh to view it.');}
   if(sameAccount())requestRender();
  });

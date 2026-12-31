@@ -76,7 +76,7 @@ export function createVoiceDemo(p) {
             if (c.socket) {
                 c.socket.onopen = c.socket.onmessage = c.socket.onerror = c.socket.onclose = null;
                 try {
-                    c.socket.close(1000, 'Demo ended');
+                    c.socket.close(1000, 'Call ended');
                 }
                 catch { }
             }
@@ -225,7 +225,7 @@ export function createVoiceDemo(p) {
         if (call !== c)
             return;
         if (!validSession(c) || Date.now() >= c.expiresAt)
-            return finish('Five-minute demo limit reached.');
+            return finish('Five-minute call limit reached.');
         if (c.socket?.readyState !== WebSocket.OPEN)
             return;
         if (c.socket.bufferedAmount > 256_000) {
@@ -306,7 +306,7 @@ export function createVoiceDemo(p) {
             if (!validSession(c))
                 return;
             if (m.error || m.goAway) {
-                finish('Voice provider ended the demo. Please try later.');
+                finish('Voice connection ended. Please try later.');
                 return;
             }
             if (m.ready && !c.ready) {
@@ -432,7 +432,7 @@ export function createVoiceDemo(p) {
             for (const track of stream.getAudioTracks())
                 track.addEventListener('ended', () => { if (call === c && !c.ending)
                     finish('Microphone stopped.'); }, { once: true });
-            status('Connecting to Gemini demo…');
+            status('Connecting…');
             const access = await currentAccess();
             if (!validSession(c)) {
                 if (call === c)
@@ -455,7 +455,7 @@ export function createVoiceDemo(p) {
                 return;
             }
             if (!response.ok) {
-                finish(response.status === 403 ? 'Sign in with a verified account to use the demo.' : response.status === 429 ? 'Free demo quota reached. Try later.' : 'Voice demo is not configured or unavailable.');
+                finish(response.status === 403 ? 'Sign in with a verified account.' : response.status === 429 ? 'Call limit reached. Try later.' : 'AI call unavailable.');
                 return;
             }
             let settings;
@@ -495,7 +495,7 @@ export function createVoiceDemo(p) {
                 finish('Call ended safely.');
                 return;
             } const remaining = c.expiresAt - Date.now(); $('[data-voice-time]').textContent = timeLabel(elapsed(c)); if (remaining <= 0) {
-                finish('Five-minute demo limit reached.');
+                finish('Five-minute call limit reached.');
                 return;
             } if (c.ready && !c.ending && context.state === 'running' && c.idleEnabled && c.idle.expired(performance.now(), { playing: c.sources.size > 0 || c.next > context.currentTime, toolBusy: c.toolBusy })) {
                 finish('৭ সেকেন্ড নীরব থাকায় AI call শেষ হয়েছে।');
@@ -503,7 +503,7 @@ export function createVoiceDemo(p) {
         }
         catch (e) {
             if (call === c)
-                finish(e instanceof Error && e.name === 'NotAllowedError' ? 'Microphone permission denied. Allow it to start a call.' : 'Voice demo could not start. Check microphone and connection.');
+                finish(e instanceof Error && e.name === 'NotAllowedError' ? 'Microphone permission denied. Allow it to start a call.' : 'Could not start the call. Check microphone and connection.');
         }
     }
     function toggleMute() {
@@ -542,7 +542,7 @@ export function createVoiceDemo(p) {
             dialog = document.createElement('dialog');
             dialog.className = 'voice-demo-dialog';
             dialog.setAttribute('aria-labelledby', 'voice-demo-title');
-            dialog.innerHTML = '<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">SALESSATHI CALL</span><button type="button" data-voice-close aria-label="Close voice demo">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">Gemini Live · সর্বোচ্চ ৫ মিনিট</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-phone-status" data-voice-status role="status">Ready for a demo call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Sample conversation only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><button class="voice-start-call" data-voice-start disabled>' + icon.start + '<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>' + icon.mic + '</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>' + icon.end + '<span class="voice-control-label">End call</span></button></div></section><p class="ss-call-default" data-voice-default hidden>Audio · device default</p><button type="button" class="voice-start-call" data-voice-audio-enable hidden>Enable call sound</button><div class="voice-phone-footer">AI call: ৭ সেকেন্ড নীরব থাকলে শেষ হবে। অপেক্ষা চাইলে বলুন “একটু অপেক্ষা করো।” • No audio or transcript saved by SalesSathi</div></div>';
+            dialog.innerHTML = '<div class="voice-phone"><div class="voice-phone-toolbar"><span class="voice-demo-tag">SALESSATHI CALL</span><button type="button" data-voice-close aria-label="Close call">×</button></div><div class="voice-phone-person"><div class="voice-avatar-wrap"><div class="voice-avatar-ring"></div><div class="voice-avatar">S<span>AI</span></div></div><h2 id="voice-demo-title">SalesSathi AI</h2><p class="voice-phone-subtitle">Gemini Live · সর্বোচ্চ ৫ মিনিট</p><strong class="voice-demo-time" data-voice-time>00:00</strong><p class="voice-phone-status" data-voice-status role="status">Ready to call.</p></div><section class="voice-phone-precall" data-voice-precall><div class="voice-demo-note"><b>Public and fictional information only</b><p>Ask about sample notebook (৳120, 12 in stock) or pen (৳25, stock 30). No real order or customer information is accessed.</p></div><label class="voice-consent"><input type="checkbox" data-voice-consent> আমার বয়স ১৮ বা তার বেশি। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><button class="voice-start-call" data-voice-start disabled>' + icon.start + '<span>Start call</span></button></section><section class="voice-phone-live" data-voice-live-controls hidden><div class="voice-control"><button class="voice-round mute" data-voice-mute aria-pressed="false" disabled><span data-mute-icon>' + icon.mic + '</span><span class="voice-control-label" data-mute-label>Mute mic</span></button></div><div class="voice-control"><button class="voice-round hang-up" data-voice-end disabled>' + icon.end + '<span class="voice-control-label">End call</span></button></div></section><p class="ss-call-default" data-voice-default hidden>Audio · device default</p><button type="button" class="voice-start-call" data-voice-audio-enable hidden>Enable call sound</button><div class="voice-phone-footer">AI call: ৭ সেকেন্ড নীরব থাকলে শেষ হবে। অপেক্ষা চাইলে বলুন “একটু অপেক্ষা করো।” • No audio or transcript saved by SalesSathi</div></div>';
             document.body.append(dialog);
             $('[data-voice-close]').addEventListener('click', closeVoiceDemo);
             $('[data-voice-consent]').addEventListener('change', paint);
@@ -559,7 +559,7 @@ export function createVoiceDemo(p) {
         dialog.dataset.routed = String(!!routed);
         dialog.dataset.ended = 'false';
         $('[data-voice-time]').textContent = '00:00';
-        status('Ready for a demo call.');
+        status('Ready to call.');
         dialog.showModal();
         paint();
         if (routed) {

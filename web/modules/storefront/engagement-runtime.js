@@ -131,7 +131,7 @@ export function createEngagement(p) {
                 return;
             if (!engagementReceipt(result, id, true))
                 throw Error('Invalid review receipt. Refresh and verify.');
-            toast('Your verified demo rating was saved.');
+            toast('Your rating was saved.');
             await mountEngagement(id);
         });
         return true;

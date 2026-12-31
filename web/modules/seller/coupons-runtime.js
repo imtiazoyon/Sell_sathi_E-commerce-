@@ -72,7 +72,7 @@ export function createCoupons(p) {
             return;
         run(async () => {
             if (field(form, 'payment_method')?.value !== 'cod_preview')
-                throw Error('Coupons are for demo COD only.');
+                throw Error('Coupons are for COD only.');
             const raw = codeOf(field(form, 'coupon_entry')?.value), lines = currentLines(), before = scope(), selection = fingerprint(lines);
             if (!/^[A-Z0-9][A-Z0-9_-]{2,19}$/.test(raw))
                 throw Error('Enter a valid coupon code.');
@@ -96,7 +96,7 @@ export function createCoupons(p) {
                 if (input)
                     input.value = raw;
                 updateCouponSummary(form);
-                toast('Sample coupon applied.');
+                toast('Coupon applied.');
             }
             catch (e) {
                 if (guard()) {
@@ -219,7 +219,7 @@ export function createCoupons(p) {
             await fetchAdmin(c);
             if (guard() && onCoupons()) {
                 requestRender();
-                toast('Sample coupon saved.');
+                toast('Coupon saved.');
             }
         });
         return true;

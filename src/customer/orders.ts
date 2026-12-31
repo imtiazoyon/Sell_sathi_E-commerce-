@@ -6,7 +6,7 @@ const str=(x:unknown)=>typeof x==='string'?x:'';
 const num=(x:unknown)=>typeof x==='number'||typeof x==='string'&&x.trim()!==''?Number(x):NaN;
 const id=(x:unknown)=>Number.isSafeInteger(num(x))&&num(x)>0?num(x):null;
 const safe=(x:unknown)=>Number.isFinite(num(x))?Math.max(0,num(x)):0;
-const stages:Record<string,string>={pending:'Pending',confirmed:'Confirmed',packed:'Packed',shipped:'Shipped',delivered:'Delivered',cancelled:'Cancelled',return_requested:'Return requested',returned:'Returned',cod_recorded_preview:'COD collection recorded (demo)',refund_recorded_preview:'Refund recorded (demo)'};
+const stages:Record<string,string>={pending:'Pending',confirmed:'Confirmed',packed:'Packed',shipped:'Shipped',delivered:'Delivered',cancelled:'Cancelled',return_requested:'Return requested',returned:'Returned',cod_recorded_preview:'COD simulation recorded',refund_recorded_preview:'Refund simulation recorded'};
 export const orderLabel=(s:string)=>Object.hasOwn(stages,s)?stages[s]:s.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase())||'Pending';
 export const orderTime=(s:string)=>{const v=new Date(s);return Number.isNaN(v.getTime())?'':v.toLocaleString('en-BD',{timeZone:'Asia/Dhaka',dateStyle:'medium',timeStyle:'short'})};
 export const orderAmount=(o:{total:number;discount_amount:number;delivery_fee:number})=>Math.max(0,o.total-Math.min(o.total,o.discount_amount))+o.delivery_fee;
@@ -32,18 +32,18 @@ export function decodeOrders(input:unknown,role:AccountRole):Order[]|null{
  return out;
 }
 export function orderActions(o:Order,role:AccountRole):Button[]{
- const out:Button[]=[{action:'invoice',label:'Download demo invoice'}],s=orderState(o);
+ const out:Button[]=[{action:'invoice',label:'Download order summary'}],s=orderState(o);
  const add=(action:Action,label:string,danger=false)=>out.push({action,label,danger});
- if(o.fulfillment_version!==1){if(role==='admin'){if(s==='pending')add('confirm','Confirm');else if(s==='confirmed'&&!o.paid)add('pay','Record preview payment');if(s!=='cancelled')add('cancel','Cancel',true)}return out}
+ if(o.fulfillment_version!==1){if(role==='admin'){if(s==='pending')add('confirm','Confirm');else if(s==='confirmed'&&!o.paid)add('pay','Record payment simulation');if(s!=='cancelled')add('cancel','Cancel',true)}return out}
  if(role==='admin'){
   if(s==='pending')add('confirm','Confirm');
   if(s==='confirmed')add('pack','Mark packed');
-  if(s==='packed')add('ship','Dispatch demo courier');
+  if(s==='packed')add('ship','Record dispatch');
   if(s==='shipped')add('deliver','Mark delivered');
-  if(s==='delivered'&&!o.paid)add('pay','Record COD (demo)');
+  if(s==='delivered'&&!o.paid)add('pay','Record COD simulation');
   if(['pending','confirmed','packed'].includes(s))add('cancel','Cancel',true);
   if(['return_requested','shipped'].includes(s)){add('receive_return','Receive return + restock');add('receive_return_damaged','Receive return (no restock)')}
-  if(s==='returned'&&o.refund_status==='pending_preview')add('refund_preview','Record demo refund');
+  if(s==='returned'&&o.refund_status==='pending_preview')add('refund_preview','Record refund simulation');
  }else{if(['pending','confirmed'].includes(s))add('buyer_cancel','Cancel order',true);if(s==='delivered')add('request_return','Request return')}
  return out;
 }

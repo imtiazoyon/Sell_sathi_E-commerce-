@@ -18,7 +18,7 @@ interface Item{id:number;quantity:number;price:number;title:string;variant_famil
 export interface Draft{id:number;items:Item[];expires_at:string;status:'pending'|'ordered'|'expired'|'superseded';order_id:number|null}
 export interface Message{id:number;sender_role:Sender;body:string;sent_at:string;order_draft:Draft|null}
 export interface CallRecord{id:string;sent_at:string;duration_seconds:number|null;direction:Role;kind:'human'|'ai';outcome:Outcome}
-export const outcomes={declined:'Declined',missed:'Missed call',cancelled:'Cancelled',ended:'Call ended',ai_unavailable:'No answer / AI unavailable',ai_ended:'Ended by SalesSathi AI',user_ended:'Ended by caller',timeout:'Demo time ended',disconnected:'Disconnected',connection_lost:'Connection lost'} as const;
+export const outcomes={declined:'Declined',missed:'Missed call',cancelled:'Cancelled',ended:'Call ended',ai_unavailable:'No answer / AI unavailable',ai_ended:'Ended by SalesSathi AI',user_ended:'Ended by caller',timeout:'Time limit reached',disconnected:'Disconnected',connection_lost:'Connection lost'} as const;
 type Outcome=keyof typeof outcomes;
 const outcome=(v:unknown):v is Outcome=>typeof v==='string'&&Object.hasOwn(outcomes,v);
 const dateOrNull=(v:unknown)=>stamp(v)?v:null;

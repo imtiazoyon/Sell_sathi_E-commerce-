@@ -29,7 +29,7 @@ try{
   const original=await scrollY();assert(original>100,'catalog is scrolled');
   await card.click();
   const modal=page.locator('#modal');await modal.waitFor();
-  await page.getByText('No verified demo ratings yet.').waitFor();
+  await page.getByText('No order ratings yet.').waitFor();
   assert.equal(await scrollY(),original,'opening preserves catalog scroll');
   assert.equal(await page.locator('.product-tabs button').count(),4);
   assert(await page.locator('.product-actions').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight+1),'sticky actions visible');
