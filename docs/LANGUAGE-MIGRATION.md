@@ -111,3 +111,7 @@ own coordinated conversion.
 ## Stage 71 — native Market account runtime
 - Kotlin owns actual scoped account reset, role/email validation, account snapshot and public catalog loading, transient session recovery, and signed-in navigation. Private checkout and invoice state is cleared through the existing Activity boundary.
 - Existing native JVM suites, full unsigned SDK35 build, previous MainActivity/Done/NativeHumanCalls ABI, DEX, four ABIs, media permissions and alignment passed. No hosted login or physical device test.
+
+## Stage 73
+
+Actual Kotlin login/signup/verification/reset, password mask, explicit logout, verified customer/admin route and account UI. All JVM tests, previous Activity and call ABI, full unsigned SDK35, DEX, 4 ABIs, media permissions and alignment passed. No real account or physical test.

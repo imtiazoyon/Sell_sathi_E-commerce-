@@ -205,40 +205,13 @@ public class MainActivity extends MarketActivityShell {
             button(list,"↻ Refresh wishlist",false,this::wishlist);
         },e->{list.removeAllViews();text(list,"Wishlist temporarily unavailable.",14,RED,false);button(list,"Retry",true,this::wishlist);});
     }
-    void requireLogin(String target){loginTarget=target;login("login");}
-    void routeSignedIn(){String requested=loginTarget;long detail=pendingDetail;pendingDetail=0;if("product".equals(requested)&&ProductPolicy.active(product(detail))){loginTarget="store";authEmail="";detail(detail);return;}if("chat".equals(requested)&&buyer()&&ProductPolicy.active(product(detail)))chatDraft="SKU #"+detail+" ("+str(product(detail),"title")+") সম্পর্কে জানতে চাই";String target=AuthPolicy.next(loginTarget,role);loginTarget="store";authEmail="";if(target.equals("account"))account();else if(target.equals("chat"))inbox();else if(target.equals("cart"))cart();else if(target.equals("login"))login("login");else if(admin())renderSeller();else store();}
-    EditText passwordField(LinearLayout parent,String caption,String hint){text(parent,caption,13,MUTED,true);LinearLayout field=row();field.setBackground(outlined(WHITE,10,0xffd9dfe7));
-       EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(16);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);e.setTransformationMethod(PasswordTransformationMethod.getInstance());e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});e.setTextColor(TEXT);e.setHint(hint);e.setHintTextColor(MUTED);e.setBackgroundColor(android.graphics.Color.TRANSPARENT);e.setPadding(dp(12),dp(9),dp(8),dp(9));e.setMinHeight(dp(48));e.setSaveEnabled(false);field.addView(e,new LinearLayout.LayoutParams(0,W,1));
-       ImageButton eye=new ImageButton(this);eye.setImageResource(R.drawable.ic_eye);eye.setContentDescription("পাসওয়ার্ড দেখুন");eye.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22ef651c),bg(WHITE,8),null));field.addView(eye,new LinearLayout.LayoutParams(dp(48),dp(48)));eye.setOnClickListener(v->{boolean concealed=e.getTransformationMethod() instanceof PasswordTransformationMethod;e.setTransformationMethod(concealed?null:PasswordTransformationMethod.getInstance());e.setSelection(e.length());eye.setImageResource(concealed?R.drawable.ic_eye_off:R.drawable.ic_eye);eye.setContentDescription(concealed?"পাসওয়ার্ড লুকান":"পাসওয়ার্ড দেখুন");});section(parent,field);return e;}
-    void login(String mode){authMode=mode;
-        base("login",mode.equals("register")?"নতুন অ্যাকাউন্ট":mode.equals("forgot")?"পাসওয়ার্ড রিসেট":mode.equals("resend")?"ইমেইল যাচাই":"স্বাগতম");
-        LinearLayout portal=(LinearLayout)getLayoutInflater().inflate(R.layout.auth_portal,content,false);section(content,portal);TextView heading=portal.findViewById(R.id.auth_heading),sub=portal.findViewById(R.id.auth_subtitle);heading.setText(mode.equals("register")?"নতুন অ্যাকাউন্ট তৈরি করুন":mode.equals("forgot")?"পাসওয়ার্ড রিসেট করুন":mode.equals("resend")?"Verification link":"Customer login");sub.setText(mode.equals("register")?"ইমেইল যাচাই করে কেনাকাটা শুরু করুন।":mode.equals("forgot")?"আপনার অ্যাকাউন্টের ইমেইলে রিসেট লিংক পাঠানো হবে।":mode.equals("resend")?"আপনার ইমেইল যাচাইয়ের লিংক আবার পাঠান।":"SalesSathi Market-এ স্বাগতম।");LinearLayout c=portal.findViewById(R.id.auth_fields);
-        if(api.hasSession()){text(c,"একটি লগইন সেশন সংরক্ষিত আছে। সংযোগ পুনরুদ্ধার করুন, অথবা ইচ্ছাকৃতভাবে লগআউট করুন।",15,TEXT,true);button(c,"পুনরায় সংযোগ করুন",true,()->loadSnapshot(true));button(c,"লগআউট",false,this::askLogout);return;}
-        boolean register=mode.equals("register"),passwordMode=register||mode.equals("login");
-        final EditText nm=register?input(c,"পুরো নাম","নাম",android.text.InputType.TYPE_CLASS_TEXT,100):null;
-        EditText em=input(c,"ইমেইল","email@example.com",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,254);
-        em.setText(authEmail);em.setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS);
-        EditText pw=passwordMode?passwordField(c,"পাসওয়ার্ড",register?"কমপক্ষে ৮ অক্ষর":"আপনার পাসওয়ার্ড"):null;
-        if(pw!=null)pw.setAutofillHints(register?"newPassword":View.AUTOFILL_HINT_PASSWORD);
-        EditText confirm=register?passwordField(c,"পাসওয়ার্ড আবার দিন","Confirm password"):null;
-        if(confirm!=null)confirm.setAutofillHints("newPassword");
-        button(c,register?"অ্যাকাউন্ট তৈরি করুন":mode.equals("forgot")?"রিসেট লিংক পাঠান":mode.equals("resend")?"Verify link পাঠান":"লগইন",true,()->{
-            hideKeyboard();String emailValue=val(em),pass=pw==null?"":pw.getText().toString();
-            if(!android.util.Patterns.EMAIL_ADDRESS.matcher(emailValue).matches()||(passwordMode&&!AuthPolicy.validPassword(pass,register))){toast("বৈধ ইমেইল এবং পাসওয়ার্ড দিন।");return;}
-            if(register&&(val(nm).isEmpty()||!pass.equals(confirm.getText().toString()))){toast("নাম ও পাসওয়ার্ড মিলিয়ে নিন।");return;}
-            authEmail=emailValue; if(pw!=null)pw.setText("");if(confirm!=null)confirm.setText("");
-            if(register){String n=val(nm);task(()->{api.signUp(n,emailValue,pass);return true;},v->{login("login");new AlertDialog.Builder(this).setTitle("ইমেইল Verify করুন").setMessage("নিবন্ধনের ইমেইলে Verify/Confirm লিংক বা বাটন পাবেন। ব্রাউজারে Verify করে তারপর এই app-এ লগইন করুন।").setPositiveButton("ঠিক আছে",null).show();});}
-            else if(mode.equals("forgot")||mode.equals("resend")){task(()->{if(mode.equals("forgot"))api.recover(emailValue);else api.resend(emailValue);return true;},v->{login("login");toast("ইমেইলটি যোগ্য হলে লিংক পাঠানো হয়েছে। ইনবক্স চেক করুন।");});}
-            else {task(()->{api.signIn(emailValue,pass);return Api.object(api.rpc("account_snapshot",Api.obj(),true));},v->{applySnapshot(v);if(signed())routeSignedIn();else login("login");},e->{status(Api.friendly(e));toast(Api.friendly(e));if(api.hasSession())login("login");});}
-        });
-        if(mode.equals("login")){button(c,"অ্যাকাউন্ট তৈরি করুন",false,()->{authEmail=val(em);login("register");});button(c,"পাসওয়ার্ড ভুলে গেছেন?",false,()->{authEmail=val(em);login("forgot");});button(c,"Verification link আবার পাঠান",false,()->{authEmail=val(em);login("resend");});}
-        else button(c,"লগইনে ফিরে যান",false,()->{authEmail=val(em);login("login");});
-        button(content,"দোকানে ফিরে যান",false,this::store);button(content,"ওয়েবসাইটে খুলুন",false,()->openWeb(""));
-    }
-    void askLogout(){new AlertDialog.Builder(this).setTitle("লগআউট করবেন?").setMessage("এই ফোনের Market session বন্ধ হবে।").setNegativeButton("না",null).setPositiveButton("লগআউট",(d,w)->task(()->{api.logout();return true;},v->{resetAccount();store();loadCatalog();})).show();}
-    @Override public void account(){if(!signed()){requireLogin("account");return;}base("account","আমার অ্যাকাউন্ট");LinearLayout c=card(content);text(c,name,20,TEXT,true);text(c,email+" · "+(admin()?"Verified admin":"Verified customer"),14,MUTED,false);if(admin())button(c,"Seller Center",true,this::seller);button(c,"আমার "+(admin()?"Seller ":"")+"অর্ডার",true,this::orders);if(buyer()){button(c,"Wishlist",false,this::wishlist);button(c,"Saved addresses",false,this::addresses);}button(c,"ইনবক্স",false,this::inbox);button(c,"সেশন ও পণ্য Refresh",false,()->loadSnapshot(false));button(c,"লগআউট",false,this::askLogout);
-        LinearLayout info=card(content);text(info,"এই Native QA build-এর সীমা",17,TEXT,true);text(info,"Native catalog, নমুনা checkout, orders, wishlist, review, seller tools, Inbox ও Human Call pilot আছে। বাস্তব ফোনে পরীক্ষা বাকি। Native immediate text AI, Gemini voice fallback এবং guarded website settings save এখনো অনুমোদিত API ছাড়া চালু নয়। পেমেন্ট/ডেলিভারি কেবল demo।",14,MUTED,false);button(info,"পূর্ণ ওয়েবসাইট খুলুন",false,()->openWeb(""));
-    }
+    private final MarketAuthScreens authScreens=new MarketAuthScreens(this);
+    void requireLogin(String target){authScreens.requireLogin(target);}
+    void routeSignedIn(){authScreens.routeSignedIn();}
+    EditText passwordField(LinearLayout parent,String caption,String hint){return authScreens.passwordField(parent,caption,hint);}
+    void login(String mode){authScreens.login(mode);}
+    void askLogout(){authScreens.askLogout();}
+    @Override public void account(){authScreens.account();}
     @Override public void seller(){if(!admin()||!api.hasSession()){if(!signed())requireLogin("account");else toast("Seller access required.");return;}sellerRefresh();}
     void sellerRefresh(){if(!admin())return;String owner=email;base("seller","SalesSathi Seller Center");text(content,"Seller data যাচাই করা হচ্ছে…",14,MUTED,false);
         task(()->Api.object(api.rpc("account_snapshot",Api.obj(),true)),r->{if(!SellerPolicy.admin(r,owner)){resetAccount();login("login");toast("Verified seller required.");return;}applySnapshot(r);renderSeller();},e->{status("Seller snapshot সাময়িকভাবে পাওয়া যায়নি।");button(content,"Retry",true,this::sellerRefresh);button(content,"Account",false,this::account);});
