@@ -1,0 +1,18 @@
+{
+  "name": "salessathi-market-qa",
+  "main": "qa/worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./qa-web",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "observability": {
+    "enabled": false
+  },
+  "build": {
+    "command": "node qa/build-qa.mjs market"
+  }
+}
