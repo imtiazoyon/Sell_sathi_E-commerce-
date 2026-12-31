@@ -68,8 +68,8 @@ public class MainActivity extends MarketActivityShell {
     void shareProduct(long id){productDetailScreen.share(id);}
     void productQuestion(long id){productDetailScreen.question(id);}
     void detail(long id){productDetailScreen.show(id);}
-    int num(EditText t){try{return Integer.parseInt(val(t));}catch(Exception e){return 0;}}
-    boolean add(long id,int count){JSONObject p=product(id);int q=cart.containsKey(id)?cart.get(id):0;if(!ProductPolicy.canAdd(p,q,count,buyer())){toast("পরিমাণ বা স্টক যাচাই করুন।");return false;}cart.put(id,q+count);return true;}
+    int num(EditText t){return cartScreen.num(t);}
+    boolean add(long id,int count){return cartScreen.add(id,count);}
     private final MarketEngagementScreen engagementScreen=new MarketEngagementScreen(this);
     void verifyEngagementBuyer(String owner)throws Exception{engagementScreen.verifyBuyer(owner);}
     void loadReviews(long id,LinearLayout pane){engagementScreen.loadReviews(id,pane);}
@@ -106,41 +106,12 @@ public class MainActivity extends MarketActivityShell {
     String compressProductPhoto(Uri uri)throws Exception{return sellerCatalogScreen.compress(uri);}
     void sellerAnalytics(){sellerDashboard.analytics();}
     // Use the existing verified snapshot for buyer permissions/maintenance and public catalog for live price/stock.
-    JSONObject freshBuyerCatalog() throws Exception {
-        JSONObject account=Api.object(api.rpc("account_snapshot",Api.obj(),true));
-        if(!"buyer".equals(account.optString("role"))||account.optString("email","").isEmpty())throw new Api.HttpError(403,"buyer_required");
-        JSONArray pub=Api.arr(api.rpc("lab_public_catalog",Api.obj(),false));
-        return Api.obj("account",account,"public_catalog",pub);
-    }
-    boolean applyCartFresh(JSONObject data,String owner){
-        JSONObject account=data.optJSONObject("account");
-        if(account==null||!CartPolicy.sameOwner("buyer",owner,account.optString("role"),account.optString("email"))){resetAccount();login("login");toast("অ্যাকাউন্ট বদলেছে। আবার লগইন করুন।");return false;}
-        applySnapshot(account);JSONArray pub=data.optJSONArray("public_catalog");if(pub!=null)products=pub;return buyer();
-    }
-    @Override public void cart(){if(!buyer()){if(!signed())requireLogin("cart");else{base("cart","কার্ট");text(content,"কেনাকাটার জন্য buyer account প্রয়োজন।",16,MUTED,false);}return;}
-        base("cart","আমার শপিং কার্ট");text(content,"দাম ও স্টক যাচাই করছি…",14,MUTED,false);
-        String owner=email;task(this::freshBuyerCatalog,data->{if(applyCartFresh(data,owner))renderCart("");},e->{status(Api.friendly(e));renderCart("দাম বা স্টক যাচাই সম্ভব হয়নি। Checkout বন্ধ আছে।");});
-    }
-    void renderCart(String error){
-        base("cart","আমার শপিং কার্ট");text(content,CartPolicy.units(cart)+" items · Preview order only",14,MUTED,false);
-        if(!error.isEmpty()){text(content,error,14,RED,true);button(content,"Retry refresh",true,this::cart);}
-        else button(content,"↻ দাম ও স্টক Refresh",false,this::cart);
-        if(cart.isEmpty()){LinearLayout empty=card(content);text(empty,"কার্ট খালি।",18,TEXT,true);button(empty,"Continue shopping",true,this::store);return;}
-        long total=0;boolean valid=true;
-        for(Map.Entry<Long,Integer> e:new ArrayList<>(cart.entrySet())){long id=e.getKey();JSONObject p=product(id);LinearLayout c=card(content);int q=e.getValue();
-            if(!ProductPolicy.active(p)){valid=false;text(c,"SKU #"+id+" আর পাওয়া যাচ্ছে না।",16,RED,true);button(c,"সরান",false,()->{cart.remove(id);renderCart(error);});continue;}
-            LinearLayout item=row();ImageView photo=picture(p,72);item.addView(photo,new LinearLayout.LayoutParams(dp(72),dp(72)));LinearLayout info=col();info.setPadding(dp(9),0,0,0);text(info,str(p,"title"),16,TEXT,true);text(info,"SKU #"+id+(variant(p).isEmpty()?"":" · "+variant(p)),12,MUTED,false);text(info,money(p.optLong("price"))+" each · Stock "+p.optInt("stock"),13,MUTED,false);item.addView(info,new LinearLayout.LayoutParams(0,W,1));section(c,item);
-            if(CartPolicy.valid(p,q))total+=p.optLong("price")*q;else{valid=false;text(c,"এই পরিমাণ আর স্টকে নেই। কমান বা সরান।",13,RED,true);}
-            LinearLayout controls=row();weighted(controls,btn("−",false,()->{if(q>1)cart.put(id,q-1);else cart.remove(id);renderCart(error);}));
-            EditText count=new EditText(this);count.setSingleLine(true);count.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);count.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});count.setText(""+q);count.setGravity(Gravity.CENTER);count.setTextColor(TEXT);count.setContentDescription("SKU #"+id+" পরিমাণ");count.setBackground(outlined(WHITE,7,LINE));controls.addView(count,new LinearLayout.LayoutParams(dp(56),dp(48)));
-            weighted(controls,btn("Update",false,()->{int n=num(count);if(n>=1&&n<=ProductPolicy.maxQuantity(p)){cart.put(id,n);renderCart(error);}else toast("স্টকের মধ্যে পরিমাণ দিন।");}));weighted(controls,btn("+",false,()->{if(q<ProductPolicy.maxQuantity(p))cart.put(id,q+1);else toast("স্টক সীমা।");renderCart(error);}));section(c,controls);
-            if(CartPolicy.valid(p,q))text(c,"মোট "+money(p.optLong("price")*q),16,DEEP,true);button(c,"সরান",false,()->{cart.remove(id);renderCart(error);});}
-        LinearLayout summary=card(content);text(summary,valid?"পণ্যের মোট "+money(total):"পরিমাণ ঠিক করুন",22,DEEP,true);
-        Button next=btn("Proceed to checkout · Preview COD",true,()->checkout(new LinkedHashMap<>(cart),true));next.setEnabled(valid&&error.isEmpty()&&!maintenance);section(summary,next);
-        if(maintenance)text(summary,"Maintenance · Checkout বন্ধ",14,RED,true);
-        text(summary,"QA নমুনা order; কোনো বাস্তব টাকা বা shipment নয়। Cart এই signed-in app session-এর মধ্যে থাকে।",13,MUTED,false);
-    }
-    JSONArray lines(Map<Long,Integer> selection){try{return CartPolicy.lines(products,selection);}catch(JSONException e){throw new IllegalArgumentException(e);}}
+    private final MarketCartScreen cartScreen=new MarketCartScreen(this);
+    JSONObject freshBuyerCatalog()throws Exception{return cartScreen.freshBuyerCatalog();}
+    boolean applyCartFresh(JSONObject data,String owner){return cartScreen.applyFresh(data,owner);}
+    @Override public void cart(){cartScreen.show();}
+    void renderCart(String error){cartScreen.render(error);}
+    JSONArray lines(Map<Long,Integer> selection){return cartScreen.lines(selection);}
     void leaveCheckout(){if(checkoutDraft!=null){checkoutDraft=null;inbox();return;}if(checkoutFromCart)cart();else if(activeProduct!=null)detail(activeProduct.optLong("id"));else store();}
     void checkout(LinkedHashMap<Long,Integer> selection,boolean clearCart){checkoutDraft=null;
         if(!buyer()||maintenance){toast("Checkout এখন পাওয়া যাচ্ছে না।");return;}
@@ -232,40 +203,13 @@ public class MainActivity extends MarketActivityShell {
     }
     String requestKey(String finger){String old=pendingKeys.get(finger);if(old!=null)return old;String k=UUID.randomUUID().toString();pendingKeys.put(finger,k);return k;}
     static class StaleAddressException extends Exception { private static final long serialVersionUID=1L; }
-    JSONArray readAddresses()throws Exception{JSONArray rows=Api.arr(api.rpc("account_saved_addresses",Api.obj(),true));AddressPolicy.list(rows);return rows;}
-    class AddressFields {
-        final EditText name,phone,area,street,postal,notes;final Spinner district;Runnable onDistrict=()->{};Runnable onChange=()->{};boolean fillInProgress=false;
-        AddressFields(LinearLayout c,JSONObject initial){
-            name=input(c,"Recipient name","Test customer",android.text.InputType.TYPE_CLASS_TEXT,100);phone=input(c,"Mobile","01XXXXXXXXX",android.text.InputType.TYPE_CLASS_PHONE,11);
-            text(c,"District",14,MUTED,true);district=new Spinner(MainActivity.this);ArrayList<String> options=new ArrayList<>();options.add("জেলা নির্বাচন করুন");options.addAll(Arrays.asList(DISTRICTS));district.setAdapter(new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_dropdown_item,options));section(c,district);
-            area=input(c,"Upazila / Thana / Area","Test area",android.text.InputType.TYPE_CLASS_TEXT,100);street=input(c,"House / Road / Full address","Test address",android.text.InputType.TYPE_CLASS_TEXT,250);street.setSingleLine(false);street.setMinLines(2);postal=input(c,"Postal code (optional)","0000",android.text.InputType.TYPE_CLASS_NUMBER,4);notes=input(c,"Delivery instructions (optional)","Sample only",android.text.InputType.TYPE_CLASS_TEXT,200);
-            for(EditText e:new EditText[]{name,phone,area,street,postal,notes}){e.setSaveEnabled(false);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);e.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void afterTextChanged(Editable x){}public void onTextChanged(CharSequence s,int a,int b,int c){if(!fillInProgress)onChange.run();}});}
-            district.setSaveEnabled(false);district.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){String previous="";public void onNothingSelected(AdapterView<?> a){}public void onItemSelected(AdapterView<?> a,View v,int i,long id){String next=districtName();if(!previous.equals(next)){previous=next;if(!fillInProgress)onChange.run();}onDistrict.run();}});
-            if(initial!=null)fill(initial);
-        }
-        String districtName(){return district.getSelectedItemPosition()<=0?"":String.valueOf(district.getSelectedItem());}
-        JSONObject values(){return Api.obj("name",val(name),"phone",val(phone),"district",districtName(),"area",val(area),"street",val(street),"postal",val(postal),"notes",val(notes));}
-        void fill(JSONObject a){fillInProgress=true;name.setText(str(a,"name"));phone.setText(str(a,"phone"));area.setText(str(a,"area"));street.setText(str(a,"street"));postal.setText(str(a,"postal"));notes.setText(str(a,"notes"));int index=Arrays.asList(DISTRICTS).indexOf(str(a,"district"));district.setSelection(index+1);fillInProgress=false;onDistrict.run();}
-        void watch(Runnable listener){onChange=listener;}
+    private final MarketAddressScreen addressScreen=new MarketAddressScreen(this);
+    JSONArray readAddresses()throws Exception{return addressScreen.read();}
+    class AddressFields extends MarketAddressFields {
+       AddressFields(LinearLayout c,JSONObject initial){super(MainActivity.this,c,initial);}
     }
-    void addresses(){if(!buyer())return;base("addresses","Saved sample addresses");button(content,"← Account",false,this::account);text(content,"সর্বোচ্চ ৫টি নমুনা ঠিকানা। এগুলো শুধু আপনার buyer account এর জন্য, কোনো সত্যিকারের ডেলিভারি নয়।",14,MUTED,false);
-        task(this::readAddresses,a->{List<JSONObject> saved=AddressPolicy.list(a);text(content,saved.size()+" / 5 saved",14,DEEP,true);
-            if(saved.isEmpty())text(content,"কোনো নমুনা ঠিকানা নেই।",15,MUTED,false);
-            for(JSONObject record:saved){LinearLayout c=card(content);text(c,str(record,"label"),18,TEXT,true);JSONObject d=record.optJSONObject("address");text(c,str(d,"name")+" · "+str(d,"phone"),14,TEXT,false);text(c,str(d,"street")+", "+str(d,"area")+", "+str(d,"district")+" "+str(d,"postal"),14,MUTED,false);if(!str(d,"notes").isEmpty())text(c,str(d,"notes"),13,MUTED,false);
-              LinearLayout actions=row();weighted(actions,btn("Edit",false,()->addressEditor(record,false,saved)));weighted(actions,btn("Delete",false,()->new AlertDialog.Builder(this).setTitle("Saved address মুছে ফেলবেন?").setMessage("পুরোনো order বদলাবে না।").setNegativeButton("না",null).setPositiveButton("হ্যাঁ",(x,y)->task(()->api.rpc("account_saved_address_change",Api.obj("p_action","delete","p_id",str(record,"id"),"p_revision",record.optInt("revision"),"p_label",null,"p_address",null),true),z->{toast("ঠিকানা মুছে গেছে।");addresses();},e->{toast("ঠিকানা বদলেছে বা সংযোগে সমস্যা। Refresh করে যাচাই করুন।");addresses();})).show()));section(c,actions);}
-            if(saved.size()<5)button(content,"+ Add sample address",true,()->addressEditor(null,true,saved));else text(content,"৫টি ঠিকানা আছে। নতুনটি যোগ করার আগে একটি সরান।",14,MUTED,false);
-            button(content,"Refresh",false,this::addresses);
-        },e->{text(content,"ঠিকানা লোড করা যায়নি।",14,RED,true);button(content,"Retry",true,this::addresses);});
-    }
-    void addressEditor(JSONObject record,boolean create,List<JSONObject> existing){
-        if(!buyer()||create&&existing.size()>=5||!create&&!AddressPolicy.record(record))return;String id=create?UUID.randomUUID().toString():str(record,"id");int revision=create?0:record.optInt("revision");base("address_editor",create?"Add sample address":"Edit sample address");
-        LinearLayout c=card(content);text(c,"শুধু নমুনা তথ্য দিন।",14,MUTED,false);EditText label=input(c,"Address label","Demo home",android.text.InputType.TYPE_CLASS_TEXT,40);label.setSaveEnabled(false);label.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);if(!create)label.setText(str(record,"label"));AddressFields fields=new AddressFields(c,create?null:record.optJSONObject("address"));
-        button(c,"Save sample address",true,()->{
-          hideKeyboard();String l=val(label);JSONObject a=fields.values();if(!AddressPolicy.label(l)||!AddressPolicy.valid(a)){toast("নাম, 01XXXXXXXXX, জেলা, ঠিকানা ও label যাচাই করুন।");return;}
-          for(JSONObject x:existing)if(!id.equals(str(x,"id"))&&l.equalsIgnoreCase(str(x,"label"))){toast("এই label আগে থেকেই আছে।");return;}
-          task(()->api.rpc("account_saved_address_change",Api.obj("p_action",create?"create":"update","p_id",id,"p_revision",revision,"p_label",l,"p_address",a),true),z->{toast("নমুনা ঠিকানা সংরক্ষিত হয়েছে।");addresses();},e->{status(Api.friendly(e));toast("ঠিকানা সংরক্ষণ নিশ্চিত হয়নি। একই draft retry করুন, অথবা ফিরে Refresh করে যাচাই করুন।");});
-        });button(c,"Cancel",false,this::addresses);
-    }
+    void addresses(){addressScreen.show();}
+    void addressEditor(JSONObject record,boolean create,List<JSONObject> existing){addressScreen.editor(record,create,existing);}
     void orders(){if(!signed()){requireLogin("account");return;}base("orders",admin()?"Seller orders":"আমার অর্ডার");button(content,"Refresh orders",false,this::orders);String owner=email,scope=role;
         task(()->{if("admin".equals(scope)&&!SellerPolicy.admin(Api.object(api.rpc("account_snapshot",Api.obj(),true)),owner))throw new Api.HttpError(403,"seller_required");return Api.arr(api.rpc("account_orders",Api.obj(),true));},a->{if(!owner.equalsIgnoreCase(email)||!scope.equals(role))return;orders=a;if(buyer())paintBuyerOrders();else paintOrders();},e->{status(Api.friendly(e));text(content,"অর্ডার পাওয়া যায়নি। Refresh চাপুন।",14,RED,false);});}
     void paintBuyerOrders(){if(!buyer()||!screen.equals("orders"))return;

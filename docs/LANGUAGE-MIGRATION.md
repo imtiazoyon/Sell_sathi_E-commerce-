@@ -139,3 +139,7 @@ Actual Kotlin sample coupon list/editor, revision and replay guards, local websi
 ## Stage 83 — seller catalog and image lifecycle
 
 Actual Kotlin product list/editor, photo replacement guards and bounded selected-image compression, variant and visibility confirmation, revision/idempotency checks and restricted CDN loader. JVM, original Activity/call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment pass. No live catalog or image mutations.
+
+## Stage 84 — buyer cart and private addresses
+
+Actual Kotlin buyer catalog refresh, cart validation and quantities, saved-address editing and deletion and autofill-disabled fields. Java AddressFields inherits actual Kotlin implementation during migration; old inherited ABI and MainActivity/call ABI verified. JVM, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. No actual buyer address or checkout changes.
