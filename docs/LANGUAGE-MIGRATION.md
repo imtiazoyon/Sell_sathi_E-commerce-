@@ -127,3 +127,7 @@ Actual Kotlin storefront, search, filter, category, deal, product tiles and pagi
 ## Stage 79
 
 Actual Kotlin buyer-scoped reviews and wishlist screen, fresh eligibility and acknowledgment checks, verified delivered sample review confirmation. JVM, original Activity and call ABI, unsigned SDK35, DEX, four ABIs, permissions and alignment passed. No live customer data.
+
+## Stage 81 — native seller dashboard
+
+Actual Kotlin verified seller snapshot, tabs, overview metrics, dated sales chart and restock/paid SKU reports. Native JVM suite, original Activity and call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. No hosted seller write or physical test.

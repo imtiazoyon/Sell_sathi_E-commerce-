@@ -92,28 +92,11 @@ public class MainActivity extends MarketActivityShell {
     void login(String mode){authScreens.login(mode);}
     void askLogout(){authScreens.askLogout();}
     @Override public void account(){authScreens.account();}
-    @Override public void seller(){if(!admin()||!api.hasSession()){if(!signed())requireLogin("account");else toast("Seller access required.");return;}sellerRefresh();}
-    void sellerRefresh(){if(!admin())return;String owner=email;base("seller","SalesSathi Seller Center");text(content,"Seller data যাচাই করা হচ্ছে…",14,MUTED,false);
-        task(()->Api.object(api.rpc("account_snapshot",Api.obj(),true)),r->{if(!SellerPolicy.admin(r,owner)){resetAccount();login("login");toast("Verified seller required.");return;}applySnapshot(r);renderSeller();},e->{status("Seller snapshot সাময়িকভাবে পাওয়া যায়নি।");button(content,"Retry",true,this::sellerRefresh);button(content,"Account",false,this::account);});
-    }
-    void metricPair(LinearLayout parent,String left,String lv,String right,String rv){
-        LinearLayout r=row();for(String[] p:new String[][]{{left,lv},{right,rv}}){LinearLayout tile=col();tile.setPadding(dp(12),dp(10),dp(12),dp(10));tile.setBackground(outlined(WHITE,10,LINE));text(tile,p[0],12,MUTED,true);text(tile,p[1],20,TEXT,true);weighted(r,tile);}section(parent,r);
-    }
-    void renderSeller(){
-        if(!admin()||!SellerPolicy.admin(sellerSnapshot,email))return;base("seller","SalesSathi Seller Center");LinearLayout h=card(content);text(h,"Manage catalog, orders and customer support",16,TEXT,true);text(h,"Verified seller · Preview only",13,MUTED,false);sellerUnread=text(h,SellerInboxPolicy.conversations(sellerThreads)+" unread conversations · updates while foreground",13,CHAT_GREEN,true);
-        LinearLayout shortcuts=row();weighted(shortcuts,btn("Open storefront",false,this::store));weighted(shortcuts,btn("Inbox",true,this::inbox));section(h,shortcuts);LinearLayout more=row();weighted(more,btn("Refresh data",false,this::sellerRefresh));weighted(more,btn("Logout",false,this::askLogout));section(h,more);
-        long[] m=SellerPolicy.metrics(sellerSnapshot);metricPair(content,"Active products",""+m[0],"Stock units",""+m[1]);metricPair(content,"Pending orders",""+m[2],"Recorded order value (preview)",money(m[3]));
-        HorizontalScrollView horizontal=new HorizontalScrollView(this);horizontal.setHorizontalScrollBarEnabled(false);LinearLayout tabs=row();String[] names={"Products","Orders","Analytics","Coupons","Quick actions","Maintenance"};String[] values={"products","orders","analytics","coupons","agent","maintenance"};
-        for(int i=0;i<names.length;i++){final String val=values[i];Button b=btn(names[i],sellerTab.equals(val),()->{sellerTab=val;renderSeller();});tabs.addView(b,new LinearLayout.LayoutParams(W,dp(48)));}horizontal.addView(tabs);section(content,horizontal);
-        switch(sellerTab){
-        case "analytics":sellerAnalytics();break;
-        case "orders":{LinearLayout p=card(content);text(p,"Orders",20,TEXT,true);text(p,"All seller orders are preview records.",14,MUTED,false);button(p,"Open seller orders",true,this::orders);break;}
-        case "products":sellerCatalog();break;
-        case "coupons":couponsView();break;
-        case "agent":quickActions();break;
-        case "maintenance":sitePreview(heroTitle,heroSubtitle,announcement,maintenance);break;
-        }
-    }
+    private final MarketSellerDashboard sellerDashboard=new MarketSellerDashboard(this);
+    @Override public void seller(){sellerDashboard.show();}
+    void sellerRefresh(){sellerDashboard.refresh();}
+    void metricPair(LinearLayout parent,String left,String lv,String right,String rv){sellerDashboard.metricPair(parent,left,lv,right,rv);}
+    void renderSeller(){sellerDashboard.render();}
     long big(EditText e,long min,long max){return SellerSettingsPolicy.integer(val(e),min,max);}
     void couponsView(){if(!admin())return;String owner=email;LinearLayout c=card(content);text(c,"Sample COD coupons",21,TEXT,true);text(c,"Item discounts only, not delivery; uses are retained after cancellation/return. No actual money.",13,MUTED,false);button(c,"Refresh coupons",false,()->renderSeller());LinearLayout list=col();section(c,list);text(list,"Loading coupons…",14,MUTED,false);
         task(()->{if(!SellerPolicy.admin(Api.object(api.rpc("account_snapshot",Api.obj(),true)),owner))throw new Api.HttpError(403,"seller_required");return Api.arr(api.rpc("account_coupons",Api.obj(),true));},all->{if(!admin()||!email.equalsIgnoreCase(owner))return;list.removeAllViews();button(list,"Create coupon",true,()->couponEditor(null));button(list,"Review uncertain coupon save guard",false,()->new AlertDialog.Builder(this).setTitle("Check coupon list first").setMessage("Clear only after verifying the previous change.").setNegativeButton("Cancel",null).setPositiveButton("I checked; clear",(d,w)->task(()->{api.clearCheckout("seller-coupon:"+owner);return true;},r->toast("Guard cleared."))).show());
@@ -200,19 +183,7 @@ public class MainActivity extends MarketActivityShell {
         try{android.media.ExifInterface exif=new android.media.ExifInterface(new ByteArrayInputStream(raw));int orientation=exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);Matrix transform=new Matrix();switch(orientation){case 2:transform.setScale(-1,1);break;case 3:transform.setRotate(180);break;case 4:transform.setScale(1,-1);break;case 5:transform.setRotate(90);transform.postScale(-1,1);break;case 6:transform.setRotate(90);break;case 7:transform.setRotate(-90);transform.postScale(-1,1);break;case 8:transform.setRotate(-90);break;}if(!transform.isIdentity()){Bitmap rotated=Bitmap.createBitmap(bm,0,0,bm.getWidth(),bm.getHeight(),transform,true);if(rotated!=bm)bm.recycle();bm=rotated;}}catch(Exception ignored){}
         float ratio=Math.min(1f,640f/Math.max(bm.getWidth(),bm.getHeight()));Bitmap flat=Bitmap.createBitmap(Math.max(1,Math.round(bm.getWidth()*ratio)),Math.max(1,Math.round(bm.getHeight()*ratio)),Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(flat);canvas.drawColor(Color.WHITE);canvas.drawBitmap(bm,null,new Rect(0,0,flat.getWidth(),flat.getHeight()),new Paint(Paint.FILTER_BITMAP_FLAG));bm.recycle();try{for(int quality:new int[]{75,60,45,30}){ByteArrayOutputStream bytes=new ByteArrayOutputStream();flat.compress(Bitmap.CompressFormat.JPEG,quality,bytes);String encoded="data:image/jpeg;base64,"+android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);if(SellerCatalogPolicy.photo(encoded))return encoded;}throw new IOException("Image too large after compression");}finally{flat.recycle();}
     }
-    void sellerAnalytics(){LinearLayout p=card(content);text(p,"Market analytics",20,TEXT,true);SellerPolicy.Analytics a=SellerPolicy.analytics(sellerSnapshot,sellerDays,java.time.Instant.now());
-        text(p,"Preview statistics · Asia/Dhaka · "+a.days.get(0).date+" to "+a.days.get(a.days.size()-1).date+" · today may be partial",12,MUTED,false);
-        LinearLayout periods=row();for(int d:new int[]{7,30,90})weighted(periods,btn(d+" days",d==sellerDays,()->{sellerDays=d;renderSeller();}));section(p,periods);
-        metricPair(p,"Orders created",""+a.orders,"Delivered (of created)",""+a.delivered);metricPair(p,"Cancelled / returned",a.cancelled+" / "+a.returned,"Dated paid orders",""+a.datedPaid);
-        metricPair(p,"Gross merchandise",money(a.gross),"Coupon discounts",money(a.discount));metricPair(p,"Net merchandise sales",money(a.net),"Delivery fees recorded",money(a.delivery));metricPair(p,"Demo COD/payment total",money(a.collected),"Avg net paid order",money(a.avg()));metricPair(p,"Refunds recorded",money(a.refunds),"All pending demo refunds",money(a.refundPending));
-        if(a.undatedPaid>0)text(p,a.undatedPaid+" legacy paid order(s), "+money(a.undatedNet)+" net value, no known payment date. Excluded from dated sales.",13,DEEP,true);
-        text(p,"Daily net merchandise sales",18,TEXT,true);text(p,"Payment date, not order date; cancelled/returned excluded, fees/refunds separate. Not real revenue.",13,MUTED,false);
-        View chart=new View(this){final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(Canvas c){super.onDraw(c);long max=1;for(SellerPolicy.Day d:a.days)max=Math.max(max,d.net);float width=(float)getWidth()/a.days.size(),bottom=getHeight()-dp(6);paint.setColor(LINE);c.drawLine(0,bottom,getWidth(),bottom,paint);paint.setColor(ORANGE);for(int i=0;i<a.days.size();i++){float hh=(float)((double)a.days.get(i).net/max*(bottom-dp(6)));if(hh>0)c.drawRect(i*width+width*.15f,bottom-hh,(i+1)*width-width*.15f,bottom,paint);}}};chart.setContentDescription("Daily net recorded preview sales chart. Open daily data for exact values.");p.addView(chart,new LinearLayout.LayoutParams(M,dp(125)));
-        LinearLayout axis=row();TextView first=new TextView(this),last=new TextView(this);first.setText(a.days.get(0).date.toString());last.setText(a.days.get(a.days.size()-1).date.toString());first.setTextColor(MUTED);last.setTextColor(MUTED);last.setGravity(Gravity.END);weighted(axis,first);weighted(axis,last);section(p,axis);
-        LinearLayout data=col();data.setVisibility(View.GONE);button(p,"Daily data ▾",false,()->data.setVisibility(data.getVisibility()==View.GONE?View.VISIBLE:View.GONE));for(int i=a.days.size()-1;i>=0;i--){SellerPolicy.Day d=a.days.get(i);text(data,d.date+" · Orders "+d.orders+" · Net "+money(d.net)+" · Recorded "+money(d.collected)+" · Refund "+money(d.refunds),13,TEXT,false);}section(p,data);
-        text(p,"Top paid SKUs",18,TEXT,true);text(p,"Gross item value before order-wide coupon; based on dated paid orders.",13,MUTED,false);if(a.top.isEmpty())text(p,"No dated, paid product sales in this period.",14,MUTED,false);for(SellerPolicy.Sku r:a.top)text(p,"#"+r.id+" · "+r.title+" · "+r.units+" paid units · "+money(r.gross),14,TEXT,false);
-        text(p,"Low stock now",18,TEXT,true);text(p,"Active items with 5 or fewer units; not a demand forecast.",13,MUTED,false);if(a.low.isEmpty())text(p,"No active item with 5 or fewer units.",14,MUTED,false);for(SellerPolicy.Sku r:a.low)text(p,"#"+r.id+" · "+r.title+" · Stock "+r.stock+" · "+r.units+" dated paid units",14,TEXT,false);
-    }
+    void sellerAnalytics(){sellerDashboard.analytics();}
     // Use the existing verified snapshot for buyer permissions/maintenance and public catalog for live price/stock.
     JSONObject freshBuyerCatalog() throws Exception {
         JSONObject account=Api.object(api.rpc("account_snapshot",Api.obj(),true));
