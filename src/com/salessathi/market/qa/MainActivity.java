@@ -79,54 +79,12 @@ public class MainActivity extends MarketActivityShell {
     void detail(long id){productDetailScreen.show(id);}
     int num(EditText t){try{return Integer.parseInt(val(t));}catch(Exception e){return 0;}}
     boolean add(long id,int count){JSONObject p=product(id);int q=cart.containsKey(id)?cart.get(id):0;if(!ProductPolicy.canAdd(p,q,count,buyer())){toast("পরিমাণ বা স্টক যাচাই করুন।");return false;}cart.put(id,q+count);return true;}
-    void verifyEngagementBuyer(String owner)throws Exception {
-        if(!EngagementPolicy.sameBuyer(owner,Api.object(api.rpc("account_snapshot",Api.obj(),true))))throw new Api.HttpError(403,"buyer_required");
-    }
-    void loadReviews(long id,LinearLayout pane){
-        if(busy)return;boolean b=buyer();String owner=email;pane.removeAllViews();text(pane,"যাচাইকৃত নমুনা রিভিউ",17,TEXT,true);text(pane,"রেটিং ও Wishlist লোড হচ্ছে…",13,MUTED,false);
-        task(()->{JSONObject r=Api.object(api.rpc("market_demo_reviews",Api.obj("p_product_id",id),false));JSONObject own=b?Api.object(api.rpc("market_engagement_state",Api.obj("p_product_id",id),true)):new JSONObject();return Api.obj("rating",r,"own",own);},all->{
-            if(!pane.isAttachedToWindow()||!screen.equals("product")||activeProduct.optLong("id")!=id||!email.equalsIgnoreCase(owner))return;
-            pane.removeAllViews();JSONObject r=all.optJSONObject("rating"),own=all.optJSONObject("own");text(pane,"Verified demo order reviews",17,TEXT,true);
-            if(EngagementPolicy.validRating(r)){text(pane,"★ "+String.format(Locale.US,"%.1f",r.optDouble("average"))+" / 5",24,DEEP,true);text(pane,EngagementPolicy.count(r.opt("count"))+" টি যাচাইকৃত নমুনা রেটিং",14,MUTED,false);
-                JSONObject tags=r.optJSONObject("feedback");if(tags!=null)for(int k=0;k<EngagementPolicy.CODES.length;k++){int n=EngagementPolicy.count(tags.opt(EngagementPolicy.CODES[k]));if(n>0){TextView tag=text(pane,EngagementPolicy.LABELS[k]+" · "+n,14,TEXT,false);tag.setPadding(dp(8),dp(5),dp(8),dp(5));tag.setBackground(bg(SECONDARY,8));}}
-            }else text(pane,"এখনও যাচাইকৃত নমুনা রেটিং নেই।",14,MUTED,false);
-            text(pane,"Catalog-এর illustrative stars থেকে আলাদা। কোনো বাস্তব ডেলিভারি বা পেমেন্ট বোঝায় না।",13,MUTED,false);
-            if(b&&buyer()&&own!=null){boolean saved=own.optBoolean("saved");button(pane,saved?"♥ Wishlist-এ আছে · Remove":"♡ Save to wishlist",false,()->setWishlist(id,!saved,owner,()->loadReviews(id,pane)));
-                if(!EngagementPolicy.eligible(own).isEmpty())button(pane,"নিজের delivered sample order রেট করুন",true,()->reviewDialog(id,own,pane,owner));
-                else text(pane,EngagementPolicy.count(own.opt("reviewed_count"))>0?"আপনার রেটিং সংরক্ষিত আছে। অন্য delivered sample order হলে রেট করতে পারবেন।":"নিজের delivered sample order হলে রেটিং দিতে পারবেন।",13,MUTED,false);
-            }else if(!signed())button(pane,"Wishlist ও রিভিউ-এর জন্য লগইন",false,()->{pendingDetail=id;requireLogin("product");});
-            button(pane,"↻ Refresh ratings",false,()->loadReviews(id,pane));
-        },e->{if(!pane.isAttachedToWindow())return;pane.removeAllViews();text(pane,"Ratings and wishlist temporarily unavailable.",14,RED,false);button(pane,"Retry",false,()->loadReviews(id,pane));});
-    }
-    void setWishlist(long id,boolean save,String owner,Runnable refresh){
-        if(!buyer()||!email.equalsIgnoreCase(owner)||id<=0)return;
-        task(()->{verifyEngagementBuyer(owner);if(save&&EngagementPolicy.findActive(Api.arr(api.rpc("lab_public_catalog",Api.obj(),false)),id)==null)return Api.obj("stale",true);return Api.object(api.rpc("market_wishlist_set",Api.obj("p_product_id",id,"p_saved",save),true));},r->{toast(r.optBoolean("stale")?"পণ্য আর পাওয়া যাচ্ছে না।":EngagementPolicy.acknowledged(r,id,save)?(save?"Wishlist-এ রাখা হয়েছে":"Wishlist থেকে সরানো হয়েছে"):"পরিবর্তন নিশ্চিত হয়নি।");refresh.run();},e->{toast("Wishlist পরিবর্তন নিশ্চিত হয়নি। আবার যাচাই করুন।");refresh.run();});
-    }
-    void reviewDialog(long id,JSONObject state,LinearLayout pane,String owner){
-        if(!buyer()||!email.equalsIgnoreCase(owner))return;List<Long> eligible=EngagementPolicy.eligible(state);if(eligible.isEmpty())return;
-        LinearLayout fields=col();fields.setPadding(dp(15),dp(8),dp(15),dp(8));List<String> opts=new ArrayList<>();opts.add("Choose delivered sample order");for(long n:eligible)opts.add("Order #"+n);
-        text(fields,"Delivered sample order",13,MUTED,true);Spinner order=new Spinner(this);order.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,opts));section(fields,order);
-        text(fields,"Rating",13,MUTED,true);Spinner stars=new Spinner(this);stars.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Choose 1–5","5 / 5","4 / 5","3 / 5","2 / 5","1 / 5"}));section(fields,stars);
-        text(fields,"Feedback topic",13,MUTED,true);Spinner topic=new Spinner(this);topic.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,EngagementPolicy.LABELS));section(fields,topic);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("নমুনা রিভিউ দিন").setMessage("রেটিং ও নির্বাচিত topic প্রকাশিত হবে, নাম বা অর্ডার নম্বর নয়। কোনো বাস্তব ডেলিভারি বা পেমেন্ট নয়।").setView(fields).setNegativeButton("Cancel",null).setPositiveButton("Submit",null).create();
-        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{int pos=order.getSelectedItemPosition(),star=stars.getSelectedItemPosition(),t=topic.getSelectedItemPosition();long oid=pos>0&&pos<=eligible.size()?eligible.get(pos-1):0;int rating=star>0?6-star:0;String feedback=t>=0&&t<EngagementPolicy.CODES.length?EngagementPolicy.CODES[t]:"";
-            if(!EngagementPolicy.reviewValid(id,oid,rating,feedback,state)){toast("Delivered order, 1–5 rating ও feedback বেছে নিন।");return;}dialog.dismiss();
-            new AlertDialog.Builder(this).setTitle("রিভিউ প্রকাশ করবেন?").setMessage("Order #"+oid+" · SKU #"+id+" · ★ "+rating+" / 5").setNegativeButton("না",null).setPositiveButton("হ্যাঁ",(d,n)->task(()->{
-               verifyEngagementBuyer(owner);if(EngagementPolicy.findActive(Api.arr(api.rpc("lab_public_catalog",Api.obj(),false)),id)==null)return Api.obj("stale",true);
-               JSONObject fresh=Api.object(api.rpc("market_engagement_state",Api.obj("p_product_id",id),true));if(!EngagementPolicy.reviewValid(id,oid,rating,feedback,fresh))return Api.obj("stale",true);
-               try{return Api.object(api.rpc("market_demo_review_submit",Api.obj("p_order_id",oid,"p_product_id",id,"p_rating",rating,"p_feedback",feedback),true));}catch(Api.HttpError e){if(e.status==403&&"42501".equals(e.code)){verifyEngagementBuyer(owner);return Api.obj("stale",true);}throw e;}
-            },r->{toast(r.optBoolean("stale")?"Order আর eligible নয় অথবা রিভিউ আগেই জমা হয়েছে।":EngagementPolicy.acknowledged(r,id,true)?"যাচাইকৃত রিভিউ সংরক্ষিত হয়েছে।":"রিভিউ নিশ্চিত হয়নি।");loadReviews(id,pane);},e->{toast("রিভিউ নিশ্চিত হয়নি। নতুন অবস্থা যাচাই করুন।");loadReviews(id,pane);})).show();
-        }));dialog.show();
-    }
-    void wishlist(){
-        if(!buyer()){if(!signed())requireLogin("account");else toast("Buyer account প্রয়োজন।");return;}base("wishlist","Wishlist");String owner=email;LinearLayout head=card(content);text(head,"Wishlist",21,TEXT,true);button(head,"Continue shopping",false,this::store);LinearLayout list=col();section(content,list);text(list,"আপনার saved product লোড হচ্ছে…",14,MUTED,false);
-        task(()->{verifyEngagementBuyer(owner);JSONArray saved=Api.arr(api.rpc("market_wishlist_list",Api.obj(),true));JSONArray catalog=Api.arr(api.rpc("lab_public_catalog",Api.obj(),false));return Api.obj("saved",saved,"catalog",catalog);},all->{
-            if(!buyer()||!owner.equalsIgnoreCase(email))return;products=all.optJSONArray("catalog");if(products==null)products=new JSONArray();list.removeAllViews();List<JSONObject> items=EngagementPolicy.shownWishlist(all.optJSONArray("saved"),products);text(list,"শুধু উপলভ্য catalog পণ্য দেখানো হচ্ছে।",13,MUTED,false);
-            if(items.isEmpty())text(list,"Wishlist খালি। Product Details থেকে Save to wishlist চাপুন।",16,MUTED,false);
-            for(JSONObject p:items){long id=p.optLong("id");LinearLayout c=card(list);LinearLayout item=row();ImageView photo=picture(p,76);item.addView(photo,new LinearLayout.LayoutParams(dp(76),dp(76)));LinearLayout info=col();info.setPadding(dp(9),0,0,0);text(info,str(p,"title"),17,TEXT,true);text(info,money(p.optLong("price"))+" · "+(p.optInt("stock")>0?"In stock":"Sold out"),14,DEEP,true);text(info,"SKU #"+id+(variant(p).isEmpty()?"":" · "+variant(p)),13,MUTED,false);item.addView(info,new LinearLayout.LayoutParams(0,W,1));section(c,item);LinearLayout actions=row();weighted(actions,btn("View product",true,()->detail(id)));weighted(actions,btn("Remove",false,()->setWishlist(id,false,owner,this::wishlist)));section(c,actions);}
-            button(list,"↻ Refresh wishlist",false,this::wishlist);
-        },e->{list.removeAllViews();text(list,"Wishlist temporarily unavailable.",14,RED,false);button(list,"Retry",true,this::wishlist);});
-    }
+    private final MarketEngagementScreen engagementScreen=new MarketEngagementScreen(this);
+    void verifyEngagementBuyer(String owner)throws Exception{engagementScreen.verifyBuyer(owner);}
+    void loadReviews(long id,LinearLayout pane){engagementScreen.loadReviews(id,pane);}
+    void setWishlist(long id,boolean save,String owner,Runnable refresh){engagementScreen.setWishlist(id,save,owner,refresh);}
+    void reviewDialog(long id,JSONObject state,LinearLayout pane,String owner){engagementScreen.reviewDialog(id,state,pane,owner);}
+    void wishlist(){engagementScreen.wishlist();}
     private final MarketAuthScreens authScreens=new MarketAuthScreens(this);
     void requireLogin(String target){authScreens.requireLogin(target);}
     void routeSignedIn(){authScreens.routeSignedIn();}

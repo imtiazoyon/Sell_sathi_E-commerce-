@@ -123,3 +123,7 @@ Kotlin implements actual product detail UI, route and scroll preservation, share
 ## Stage 77
 
 Actual Kotlin storefront, search, filter, category, deal, product tiles and paging. All JVM, previous Activity/call ABI, unsigned SDK35, DEX, four ABIs, permissions and alignment passed. Physical UI test pending.
+
+## Stage 79
+
+Actual Kotlin buyer-scoped reviews and wishlist screen, fresh eligibility and acknowledgment checks, verified delivered sample review confirmation. JVM, original Activity and call ABI, unsigned SDK35, DEX, four ABIs, permissions and alignment passed. No live customer data.
