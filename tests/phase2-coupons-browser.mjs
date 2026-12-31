@@ -187,7 +187,7 @@ try {
   assert.equal(orders[0].coupon_code,'TEST10');assert.equal(orders[0].discount_amount,50);assert.equal(orders[0].total,501);assert.equal(orders[0].delivery_fee,60);
   const receipt=page.waitForEvent('download');await click('[data-order="'+orders[0].id+'"][data-action=invoice]');
   const saved=await receipt,receiptHtml=fs.readFileSync(await saved.path(),'utf8');
-  assert(receiptHtml.includes('Demo total: ৳511'));assert(receiptHtml.includes('Demo coupon TEST10: −৳50'));assert(!receiptHtml.includes('01700000000'));
+  assert(receiptHtml.includes('Total: ৳511'));assert(receiptHtml.includes('Coupon TEST10: −৳50'));assert(receiptHtml.includes('Simulated order. Not a tax invoice, payment or shipment.'));assert(!receiptHtml.includes('01700000000'));
   // Same discounted order flows into the seller's sales and analytics, not its gross subtotal.
   for(const action of ['confirm','pack','ship','deliver','pay'])await rpc('account_action',{p_action:action,p_data:{order_id:orders[0].id},p_key:crypto.randomUUID()},admin);
   await click('[data-nav=account]');await click('[data-logout]');await login('admin@example.invalid');
