@@ -66,55 +66,12 @@ public class MainActivity extends MarketActivityShell {
         if(o.outWidth<1||o.outHeight<1||o.outWidth>4096||o.outHeight>4096)return null;
         o.inJustDecodeBounds=false;o.inSampleSize=Math.max(1,Math.max(o.outWidth,o.outHeight)/420);return BitmapFactory.decodeByteArray(b,0,b.length,o);
     }
-    @Override public void store(){base("store","আপনার পছন্দের বাজার");
-        LinearLayout banner=card(content);text(banner,"Marketplace Preview",17,DEEP,true);text(banner,announcement+" · বাস্তব ডেলিভারি বা পেমেন্ট নয়।",13,MUTED,false);
-        if(!signed())button(banner,api.hasSession()?"সেশন পুনরায় সংযোগ করুন":"লগইন / নতুন অ্যাকাউন্ট",true,()->{if(api.hasSession())loadSnapshot(true);else requireLogin("store");});
-        else text(banner,(admin()?"Seller • ":"স্বাগতম, ")+name,14,TEXT,true);
-        if(maintenance)text(banner,"Maintenance · চেকআউট আপাতত বন্ধ।",14,RED,true);
-        LinearLayout filters=card(content);LinearLayout searchRow=row();EditText q=new EditText(this);q.setTextSize(15);q.setTextColor(TEXT);q.setHintTextColor(MUTED);q.setHint("Search in SalesSathi Market");q.setSingleLine(true);q.setInputType(android.text.InputType.TYPE_CLASS_TEXT);q.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);q.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});q.setBackground(outlined(WHITE,7,LINE));q.setPadding(dp(12),dp(7),dp(8),dp(7));q.setText(query);q.setContentDescription("পণ্য খুঁজুন");searchRow.addView(q,new LinearLayout.LayoutParams(0,dp(46),1));
-        Runnable search=()->{hideKeyboard();query=val(q);category="";limit=24;store();scrollProducts();};searchRow.addView(btn("খুঁজুন",true,search),new LinearLayout.LayoutParams(W,W));section(filters,searchRow);q.setOnEditorActionListener((v,id,event)->{if(id==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){search.run();return true;}return false;});
-        LinearLayout filterRow=row();
-        ArrayList<String> all=new ArrayList<>();all.add("সব ক্যাটাগরি");all.addAll(CatalogPolicy.categories(products));
-        if(!category.isEmpty()&&!all.contains(category))category="";
-        Spinner c=new Spinner(this);c.setContentDescription("ক্যাটাগরি নির্বাচন");c.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,all));c.setSelection(category.isEmpty()?0:all.indexOf(category));
-        c.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> a){}public void onItemSelected(AdapterView<?> a,View v,int i,long id){String next=i==0?"":all.get(i);if(!next.equals(category)){category=next;limit=24;paintCatalog();}}});
-        weighted(filterRow,c);String[] sorts={"প্রস্তাবিত","দাম কম → বেশি","দাম বেশি → কম","ক্যাটালগ রেটিং"};Spinner s=new Spinner(this);s.setContentDescription("পণ্য সাজান");s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,sorts));s.setSelection(sort.isEmpty()?0:Integer.parseInt(sort));s.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> a){}public void onItemSelected(AdapterView<?> a,View v,int i,long id){String next=i==0?"":""+i;if(!next.equals(sort)){sort=next;limit=24;paintCatalog();}}});weighted(filterRow,s);section(filters,filterRow);
-        LinearLayout filterActions=row();weighted(filterActions,btn("Clear filters",false,()->{query=category=sort="";limit=24;store();}));weighted(filterActions,btn("Refresh",false,this::loadCatalog));section(filters,filterActions);
-        homeExtras=col();section(content,homeExtras);catalogGrid=col();section(content,catalogGrid);
-        home();paintCatalog();
-    }
-    void scrollProducts(){scroll.post(()->scroll.smoothScrollTo(0,catalogGrid.getTop()));}
-    void home(){
-        homeExtras.removeAllViews();
-        LinearLayout hero=row();hero.setGravity(Gravity.CENTER_VERTICAL);hero.setPadding(dp(15),dp(18),dp(12),dp(18));GradientDrawable paint=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xffffbd69,0xffff822e,0xfff16319});paint.setCornerRadius(dp(13));hero.setBackground(paint);
-        LinearLayout copy=col();TextView kicker=text(copy,"DISCOVER THE MARKET",10,0xff9c3705,true);kicker.setBackground(bg(0xfffff6d8,12));kicker.setPadding(dp(7),dp(6),dp(7),dp(6));text(copy,heroTitle,24,0xff3d1f07,true);text(copy,heroSubtitle,13,0xff4d321e,false);Button explore=btn("Shop collection →",true,this::scrollProducts);explore.setTextColor(WHITE);explore.setBackground(bg(0xff392015,7));section(copy,explore);hero.addView(copy,new LinearLayout.LayoutParams(0,W,1.7f));
-        LinearLayout artwork=col();ImageView laptop=new ImageView(this);laptop.setImageResource(R.drawable.hero_laptop);laptop.setScaleType(ImageView.ScaleType.FIT_CENTER);laptop.setContentDescription("Laptop artwork");artwork.addView(laptop,new LinearLayout.LayoutParams(M,dp(95)));LinearLayout small=row();ImageView phone=new ImageView(this),watch=new ImageView(this);phone.setImageResource(R.drawable.hero_phone);watch.setImageResource(R.drawable.hero_watch);phone.setContentDescription("Smartphone artwork");watch.setContentDescription("Watch artwork");small.addView(phone,new LinearLayout.LayoutParams(0,dp(70),1));small.addView(watch,new LinearLayout.LayoutParams(0,dp(70),1));artwork.addView(small);hero.addView(artwork,new LinearLayout.LayoutParams(0,W,1));section(homeExtras,hero);
-        String[] features={"✓ Product catalog","🚚 Order preview","🛡 Secure accounts","⚡ Customer support"};
-        for(int i=0;i<features.length;i+=2){LinearLayout row=row();for(int j=i;j<i+2;j++){TextView item=new TextView(this);item.setText(features[j]);item.setTextColor(TEXT);item.setTextSize(12);item.setGravity(Gravity.CENTER);item.setPadding(dp(4),dp(12),dp(4),dp(12));item.setBackground(bg(WHITE,9));weighted(row,item);}section(homeExtras,row);}
-        List<JSONObject> deals=CatalogPolicy.deals(products,4);
-        if(!deals.isEmpty()){text(homeExtras,"⚡ Flash deals",20,TEXT,true);text(homeExtras,"Illustrative catalog offers · বর্তমান নমুনা discount",12,MUTED,false);productPairs(homeExtras,deals,deals.size());}
-        List<String> cats=CatalogPolicy.categories(products);
-        if(!cats.isEmpty()){text(homeExtras,"Categories · "+cats.size(),20,TEXT,true);for(int i=0;i<cats.size();i+=4){LinearLayout group=row();for(int j=i;j<Math.min(i+4,cats.size());j++){String cat=cats.get(j);LinearLayout tile=col();tile.setPadding(dp(4),dp(6),dp(4),dp(6));tile.setBackground(outlined(WHITE,7,LINE));JSONObject sample=null;for(JSONObject p:CatalogPolicy.active(products))if(cat.equals(str(p,"category"))){sample=p;break;}if(sample!=null)tile.addView(picture(sample,48));TextView label=text(tile,cat.replace('-',' '),11,TEXT,false);label.setGravity(Gravity.CENTER);label.setMaxLines(2);label.setMinHeight(dp(34));tile.setContentDescription("Category "+cat);tile.setFocusable(true);tile.setOnClickListener(v->{if(!busy){category=cat;query="";limit=24;store();scrollProducts();}});weighted(group,tile);}for(int j=cats.size()-i;j<4;j++)weighted(group,new View(this));section(homeExtras,group);}}
-    }
-    void productPairs(LinearLayout container,List<JSONObject> found,int max){
-        for(int i=0;i<max;i+=2){LinearLayout pair=row();pair.setGravity(Gravity.TOP);for(int j=i;j<Math.min(i+2,max);j++){JSONObject p=found.get(j);long id=p.optLong("id");LinearLayout tile=col();tile.setPadding(dp(8),dp(8),dp(8),dp(10));tile.setBackground(outlined(WHITE,9,LINE));weighted(pair,tile);ImageView image=picture(p,132);image.setFocusable(true);image.setOnClickListener(v->{if(!busy)detail(id);});tile.addView(image);
-             if(p.optDouble("discount",0)>0){TextView tag=text(tile,"−"+String.format(Locale.US,"%.1f",p.optDouble("discount"))+"% · নমুনা",10,0xffb9450a,true);tag.setBackground(bg(0xffffe6ce,4));}
-             TextView title=text(tile,str(p,"title"),13,TEXT,true);title.setMaxLines(2);title.setMinHeight(dp(40));title.setOnClickListener(v->{if(!busy)detail(id);});if(!variant(p).isEmpty())text(tile,variant(p),11,MUTED,false);
-             text(tile,money(p.optLong("price")),17,DEEP,true);text(tile,"★ "+String.format(Locale.US,"%.1f",p.optDouble("rating",0))+" · Illustrative",11,0xff946300,false);text(tile,p.optInt("stock")>0?"স্টক "+p.optInt("stock"):"স্টক শেষ",12,MUTED,false);
-             button(tile,"বিস্তারিত",false,()->detail(id));if(buyer()&&p.optInt("stock")>0)button(tile,"+ Cart",true,()->{if(add(id,1)){toast("কার্টে যোগ হয়েছে");store();}});}
-        if(i+1>=max)weighted(pair,new View(this));section(container,pair);}
-    }
-    void paintCatalog(){if(catalogGrid==null||!screen.equals("store"))return;catalogGrid.removeAllViews();
-        if(homeExtras!=null)homeExtras.setVisibility(query.isEmpty()&&category.isEmpty()&&catalogLoaded?View.VISIBLE:View.GONE);
-        if(catalogLoading&&!catalogLoaded){text(catalogGrid,"পণ্য লোড হচ্ছে…",16,MUTED,false);return;}
-        if(!catalogError.isEmpty()){text(catalogGrid,catalogError,14,RED,true);button(catalogGrid,"Retry",true,this::loadCatalog);if(!catalogLoaded)return;}
-        List<JSONObject> found=CatalogPolicy.search(products,query,category,sort);String title=!query.isEmpty()?"Search results: "+query:!category.isEmpty()?category.replace('-',' '):"Just for you";text(catalogGrid,title,20,TEXT,true);
-        text(catalogGrid,found.size()+" টি পণ্য",13,MUTED,false);
-        int max=Math.min(limit,found.size());productPairs(catalogGrid,found,max);
-        if(max<found.size())button(catalogGrid,"আরও দেখুন · "+Math.min(found.size()-max,24)+" পণ্য",true,()->{limit=CatalogPolicy.nextLimit(limit,found.size());int y=scroll.getScrollY();paintCatalog();scroll.post(()->scroll.scrollTo(0,y));});
-        if(found.isEmpty()&&catalogLoaded){text(catalogGrid,"কোনো মিল পাওয়া যায়নি। অন্য নাম বা ক্যাটাগরি দিয়ে চেষ্টা করুন।",15,MUTED,false);button(catalogGrid,"Clear filters",false,()->{query=category=sort="";limit=24;store();});}
-        else if(!catalogLoaded)text(catalogGrid,"পণ্য এখনও লোড হয়নি। Refresh চাপুন।",15,MUTED,false);
-    }
+    private final MarketStorefront storefront=new MarketStorefront(this);
+    @Override public void store(){storefront.show();}
+    void scrollProducts(){storefront.scrollProducts();}
+    void home(){storefront.home();}
+    void productPairs(LinearLayout container,List<JSONObject> found,int max){storefront.productPairs(container,found,max);}
+    void paintCatalog(){storefront.paintCatalog();}
     private final MarketProductDetailScreen productDetailScreen=new MarketProductDetailScreen(this);
     void backFromDetail(){productDetailScreen.back();}
     void shareProduct(long id){productDetailScreen.share(id);}

@@ -119,3 +119,7 @@ Actual Kotlin login/signup/verification/reset, password mask, explicit logout, v
 ## Stage 75 — native product detail
 
 Kotlin implements actual product detail UI, route and scroll preservation, share and question, SKU quantity/stock/price, reviews/spec/recommendations and cart/checkout guards. Existing JVM tests, MainActivity/Done/call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. Physical UI testing pending.
+
+## Stage 77
+
+Actual Kotlin storefront, search, filter, category, deal, product tiles and paging. All JVM, previous Activity/call ABI, unsigned SDK35, DEX, four ABIs, permissions and alignment passed. Physical UI test pending.
