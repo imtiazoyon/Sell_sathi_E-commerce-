@@ -107,3 +107,7 @@ own coordinated conversion.
 ## Stage 69 — Market native lifecycle and scoped tasks
 - Actual Kotlin orchestrates foreground native calls, poll intervals and route back, exited Activity checks, epoch-safe asynchronous callbacks and revoked-session handling. Java Activity composition retains platform superclass ordering and existing feature screens.
 - Complete unsigned SDK35 build, existing JVM suite, original MainActivity/Done/NativeHumanCalls member ABI, DEX, four ABIs, media permissions and alignment verified. No physical call, hosted authentication or AI activation.
+
+## Stage 71 — native Market account runtime
+- Kotlin owns actual scoped account reset, role/email validation, account snapshot and public catalog loading, transient session recovery, and signed-in navigation. Private checkout and invoice state is cleared through the existing Activity boundary.
+- Existing native JVM suites, full unsigned SDK35 build, previous MainActivity/Done/NativeHumanCalls ABI, DEX, four ABIs, media permissions and alignment passed. No hosted login or physical device test.
