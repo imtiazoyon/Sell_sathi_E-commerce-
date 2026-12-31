@@ -48,7 +48,7 @@ class MarketAuthScreens(private val a:MainActivity){
   portal.findViewById<TextView>(R.id.auth_heading).text=when(mode){"register"->"নতুন অ্যাকাউন্ট তৈরি করুন";"forgot"->"পাসওয়ার্ড রিসেট করুন";"resend"->"Verification link";else->"Customer login"}
   portal.findViewById<TextView>(R.id.auth_subtitle).text=when(mode){"register"->"ইমেইল যাচাই করে কেনাকাটা শুরু করুন।";"forgot"->"আপনার অ্যাকাউন্টের ইমেইলে রিসেট লিংক পাঠানো হবে।";"resend"->"আপনার ইমেইল যাচাইয়ের লিংক আবার পাঠান।";else->"SalesSathi Market-এ স্বাগতম।"}
   val c=portal.findViewById<LinearLayout>(R.id.auth_fields)
-  if(a.api.hasSession()){
+  if(a.requireApi().hasSession()){
    a.text(c,"একটি লগইন সেশন সংরক্ষিত আছে। সংযোগ পুনরুদ্ধার করুন, অথবা ইচ্ছাকৃতভাবে লগআউট করুন।",15,TEXT,true)
    a.button(c,"পুনরায় সংযোগ করুন",true){a.loadSnapshot(true)};a.button(c,"লগআউট",false,::askLogout);return
   }
@@ -66,9 +66,9 @@ class MarketAuthScreens(private val a:MainActivity){
    if(register&&(n.isEmpty()||pass!=confirmation?.text?.toString())){a.toast("নাম ও পাসওয়ার্ড মিলিয়ে নিন।");return@button}
    a.authEmail=emailValue;pw?.setText("");confirmation?.setText("")
    when(mode){
-    "register"->a.task({a.api.signUp(n,emailValue,pass);true},{login("login");AlertDialog.Builder(a).setTitle("ইমেইল Verify করুন").setMessage("নিবন্ধনের ইমেইলে Verify/Confirm লিংক বা বাটন পাবেন। ব্রাউজারে Verify করে তারপর এই app-এ লগইন করুন।").setPositiveButton("ঠিক আছে",null).show()})
-    "forgot","resend"->a.task({if(mode=="forgot")a.api.recover(emailValue)else a.api.resend(emailValue);true},{login("login");a.toast("ইমেইলটি যোগ্য হলে লিংক পাঠানো হয়েছে। ইনবক্স চেক করুন।")})
-    else->a.task({a.api.signIn(emailValue,pass);Api.`object`(a.api.rpc("account_snapshot",Api.obj(),true))},{v->a.applySnapshot(v);if(a.signed())routeSignedIn()else login("login")},{e->a.status(Api.friendly(e));a.toast(Api.friendly(e));if(a.api.hasSession())login("login")})
+    "register"->a.task({a.requireApi().signUp(n,emailValue,pass);true},{login("login");AlertDialog.Builder(a).setTitle("ইমেইল Verify করুন").setMessage("নিবন্ধনের ইমেইলে Verify/Confirm লিংক বা বাটন পাবেন। ব্রাউজারে Verify করে তারপর এই app-এ লগইন করুন।").setPositiveButton("ঠিক আছে",null).show()})
+    "forgot","resend"->a.task({if(mode=="forgot")a.requireApi().recover(emailValue)else a.requireApi().resend(emailValue);true},{login("login");a.toast("ইমেইলটি যোগ্য হলে লিংক পাঠানো হয়েছে। ইনবক্স চেক করুন।")})
+    else->a.task({a.requireApi().signIn(emailValue,pass);Api.`object`(a.requireApi().rpc("account_snapshot",Api.obj(),true))},{v->a.applySnapshot(v);if(a.signed())routeSignedIn()else login("login")},{e->a.status(Api.friendly(e));a.toast(Api.friendly(e));if(a.requireApi().hasSession())login("login")})
    }
   }
   fun link(label:String,next:String){a.button(c,label,false){a.authEmail=a.`val`(em);login(next)}}
@@ -77,7 +77,7 @@ class MarketAuthScreens(private val a:MainActivity){
  }
  fun askLogout(){
   AlertDialog.Builder(a).setTitle("লগআউট করবেন?").setMessage("এই ফোনের Market session বন্ধ হবে।").setNegativeButton("না",null)
-   .setPositiveButton("লগআউট"){_,_->a.task({a.api.logout();true},{a.resetAccount();a.store();a.loadCatalog()})}.show()
+   .setPositiveButton("লগআউট"){_,_->a.task({a.requireApi().logout();true},{a.resetAccount();a.store();a.loadCatalog()})}.show()
  }
  fun account(){
   if(!a.signed()){requireLogin("account");return}

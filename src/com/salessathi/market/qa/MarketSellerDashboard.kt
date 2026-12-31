@@ -21,12 +21,12 @@ class MarketSellerDashboard(private val a:MainActivity){
  private fun dp(n:Int)=a.dp(n.toFloat())
  private fun money(n:Long)=MainActivity.money(n)
  fun show(){
-  if(!a.admin()||!a.api.hasSession()){if(!a.signed())a.requireLogin("account")else a.toast("Seller access required.");return}
+  if(!a.admin()||!a.requireApi().hasSession()){if(!a.signed())a.requireLogin("account")else a.toast("Seller access required.");return}
   refresh()
  }
  fun refresh(){
   if(!a.admin())return;val owner=a.email;a.base("seller","SalesSathi Seller Center");a.text(requireNotNull(a.content),"Seller data যাচাই করা হচ্ছে…",14,MUTED,false)
-  a.task({Api.`object`(a.api.rpc("account_snapshot",Api.obj(),true))},{r->
+  a.task({Api.`object`(a.requireApi().rpc("account_snapshot",Api.obj(),true))},{r->
    if(!SellerPolicy.admin(r,owner)){a.resetAccount();a.login("login");a.toast("Verified seller required.");return@task};a.applySnapshot(r);render()
   },{a.status("Seller snapshot সাময়িকভাবে পাওয়া যায়নি।");val content=a.content?:return@task;a.button(content,"Retry",true,::refresh);a.button(content,"Account",false,a::account)})
  }
@@ -40,7 +40,7 @@ class MarketSellerDashboard(private val a:MainActivity){
   a.sellerUnread=a.text(h,SellerInboxPolicy.conversations(a.sellerThreads).toString()+" unread conversations · updates while foreground",13,CHAT_GREEN,true)
   val shortcuts=a.row();a.weighted(shortcuts,a.btn("Open storefront",false,a::store));a.weighted(shortcuts,a.btn("Inbox",true,a::inbox));a.section(h,shortcuts)
   val more=a.row();a.weighted(more,a.btn("Refresh data",false,::refresh));a.weighted(more,a.btn("Logout",false,a::askLogout));a.section(h,more)
-  val m=SellerPolicy.metrics(a.sellerSnapshot);metricPair(content,"Active products",m[0].toString(),"Stock units",m[1].toString());metricPair(content,"Pending orders",m[2].toString(),"Recorded order value (preview)",money(m[3]))
+  val m=SellerPolicy.metrics(requireNotNull(a.sellerSnapshot));metricPair(content,"Active products",m[0].toString(),"Stock units",m[1].toString());metricPair(content,"Pending orders",m[2].toString(),"Recorded order value (preview)",money(m[3]))
   val horizontal=HorizontalScrollView(a).apply{isHorizontalScrollBarEnabled=false};val tabs=a.row()
   val names=arrayOf("Products","Orders","Analytics","Coupons","Quick actions","Maintenance");val values=arrayOf("products","orders","analytics","coupons","agent","maintenance")
   for(i in names.indices){val value=values[i];val b=a.btn(names[i],a.sellerTab==value){a.sellerTab=value;render()};tabs.addView(b,LinearLayout.LayoutParams(W,dp(48)))}
@@ -53,7 +53,7 @@ class MarketSellerDashboard(private val a:MainActivity){
  }
  fun analytics(){
   val p=a.card(requireNotNull(a.content));a.text(p,"Market analytics",20,TEXT,true)
-  val report=SellerPolicy.analytics(a.sellerSnapshot,a.sellerDays,Instant.now())
+  val report=SellerPolicy.analytics(requireNotNull(a.sellerSnapshot),a.sellerDays,Instant.now())
   a.text(p,"Preview statistics · Asia/Dhaka · "+report.days.first().date+" to "+report.days.last().date+" · today may be partial",12,MUTED,false)
   val periods=a.row();for(d in intArrayOf(7,30,90))a.weighted(periods,a.btn("$d days",d==a.sellerDays){a.sellerDays=d;render()});a.section(p,periods)
   metricPair(p,"Orders created",report.orders.toString(),"Delivered (of created)",report.delivered.toString())

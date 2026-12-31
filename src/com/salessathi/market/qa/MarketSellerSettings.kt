@@ -23,11 +23,11 @@ class MarketSellerSettings(private val a:MainActivity){
   if(!a.admin())return;val owner=a.email;val c=a.card(content())
   a.text(c,"Sample COD coupons",21,TEXT,true);a.text(c,"Item discounts only, not delivery; uses are retained after cancellation/return. No actual money.",13,MUTED,false)
   a.button(c,"Refresh coupons",false,a::renderSeller);val list=a.col();a.section(c,list);a.text(list,"Loading coupons…",14,MUTED,false)
-  a.task({if(!SellerPolicy.admin(Api.`object`(a.api.rpc("account_snapshot",obj(),true)),owner))throw Api.HttpError(403,"seller_required");Api.arr(a.api.rpc("account_coupons",obj(),true))},{all->
+  a.task({if(!SellerPolicy.admin(Api.`object`(a.requireApi().rpc("account_snapshot",obj(),true)),owner))throw Api.HttpError(403,"seller_required");Api.arr(a.requireApi().rpc("account_coupons",obj(),true))},{all->
    if(!a.admin()||!a.email.equals(owner,true))return@task
    list.removeAllViews();a.button(list,"Create coupon",true){couponEditor(null)}
    a.button(list,"Review uncertain coupon save guard",false){
-    AlertDialog.Builder(a).setTitle("Check coupon list first").setMessage("Clear only after verifying the previous change.").setNegativeButton("Cancel",null).setPositiveButton("I checked; clear"){_,_->a.task({a.api.clearCheckout("seller-coupon:$owner");true},{a.toast("Guard cleared.")})}.show()
+    AlertDialog.Builder(a).setTitle("Check coupon list first").setMessage("Clear only after verifying the previous change.").setNegativeButton("Cancel",null).setPositiveButton("I checked; clear"){_,_->a.task({a.requireApi().clearCheckout("seller-coupon:$owner");true},{a.toast("Guard cleared.")})}.show()
    }
    if(all.length()==0)a.text(list,"No coupons yet.",14,MUTED,false)
    for(p in a.rows(all)){
@@ -60,14 +60,14 @@ class MarketSellerSettings(private val a:MainActivity){
   if(!a.admin()||!SellerSettingsPolicy.coupon(f))return;val owner=a.email;val slot="seller-coupon:$owner";val hash=CheckoutPolicy.hash(f.toString())
   AlertDialog.Builder(a).setTitle("Confirm coupon change").setMessage(f.optString("code")+" · "+f.optLong("value")+" "+f.optString("kind")+" · "+f.optString("starts_on")+" to "+f.optString("ends_on")+" · "+(if(f.optBoolean("active"))"Enabled"else "Disabled")+" · sample COD only").setNegativeButton("Cancel",null).setPositiveButton("Confirm"){_,_->
    a.task({
-    val old=a.api.pendingCheckout(slot);val replay=old!=null;if(replay&&!CheckoutPolicy.matchingPending(old,hash))throw MainActivity.PendingCheckoutException()
+    val old=a.requireApi().pendingCheckout(slot);val replay=old!=null;if(replay&&!CheckoutPolicy.matchingPending(old,hash))throw MainActivity.PendingCheckoutException()
     val key=old?.optString("key")?:UUID.randomUUID().toString()
-    if(!SellerPolicy.admin(Api.`object`(a.api.rpc("account_snapshot",obj(),true)),owner))throw Api.HttpError(403,"seller_required")
-    if(!replay&&!SellerSettingsPolicy.fresh(f,Api.arr(a.api.rpc("account_coupons",obj(),true))))obj("stale",true)
+    if(!SellerPolicy.admin(Api.`object`(a.requireApi().rpc("account_snapshot",obj(),true)),owner))throw Api.HttpError(403,"seller_required")
+    if(!replay&&!SellerSettingsPolicy.fresh(f,Api.arr(a.requireApi().rpc("account_coupons",obj(),true))))obj("stale",true)
     else{
-     a.api.reserveCheckout(slot,hash,key)
-     val r=try{Api.`object`(a.api.rpc("account_coupon_save",obj("p_data",f,"p_key",key),true))}catch(e:Api.HttpError){if(!replay&&CheckoutPolicy.deterministicRejection(e.status))a.api.clearCheckout(slot);throw e}
-     if(!SellerSettingsPolicy.ack(f,r))throw IOException("Coupon save unconfirmed");a.api.clearCheckout(slot);r
+     a.requireApi().reserveCheckout(slot,hash,key)
+     val r=try{Api.`object`(a.requireApi().rpc("account_coupon_save",obj("p_data",f,"p_key",key),true))}catch(e:Api.HttpError){if(!replay&&CheckoutPolicy.deterministicRejection(e.status))a.requireApi().clearCheckout(slot);throw e}
+     if(!SellerSettingsPolicy.ack(f,r))throw IOException("Coupon save unconfirmed");a.requireApi().clearCheckout(slot);r
     }
    },{r->a.toast(if(r.optBoolean("stale"))"Coupon changed or capacity reached. Refresh and review."else "Sample coupon saved.");a.sellerTab="coupons";a.seller()},{e->a.status(Api.friendly(e));a.toast(if(e is MainActivity.PendingCheckoutException)"Previous coupon save uncertain; review list first."else "Coupon save unconfirmed. Retry identical data or refresh.")})
   }.show()

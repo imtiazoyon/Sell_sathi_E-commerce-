@@ -34,7 +34,7 @@ class MarketAccountRuntime(private val a:MainActivity){
         }
     }
     fun loadSnapshot(goStore:Boolean){
-        a.task({Api.`object`(a.api.rpc("account_snapshot",Api.obj(),true))},{data->
+        a.task({Api.`object`(a.requireApi().rpc("account_snapshot",Api.obj(),true))},{data->
             applySnapshot(data)
             when {
                 !a.signed()->{a.login("login");a.toast("Verified account প্রয়োজন।")}
@@ -45,7 +45,7 @@ class MarketAccountRuntime(private val a:MainActivity){
                 else->a.store()
             }
         },{
-            if(!a.api.hasSession()){reset();a.login("login");a.toast("আবার লগইন করুন।")}
+            if(!a.requireApi().hasSession()){reset();a.login("login");a.toast("আবার লগইন করুন।")}
             else{
                 a.base("store","সংযোগ পাওয়া যায়নি");val c=a.card(requireNotNull(a.content))
                 a.text(c,"সেশন সংরক্ষিত আছে। আবার চেষ্টা করুন।",16,MarketActivityShell.TEXT,false)
@@ -54,9 +54,9 @@ class MarketAccountRuntime(private val a:MainActivity){
         })
     }
     fun loadCatalog(){
-        if(a.api.hasSession()){loadSnapshot(true);return}
+        if(a.requireApi().hasSession()){loadSnapshot(true);return}
         a.catalogLoading=true;a.catalogError="";a.paintCatalog()
-        a.task({Api.arr(a.api.rpc("lab_public_catalog",Api.obj(),false))},{p->
+        a.task({Api.arr(a.requireApi().rpc("lab_public_catalog",Api.obj(),false))},{p->
             a.products=p;a.catalogLoaded=true;a.catalogLoading=false;a.store()
         },{e->a.catalogLoading=false;a.catalogError=Api.friendly(e);a.paintCatalog();a.status(a.catalogError)})
     }

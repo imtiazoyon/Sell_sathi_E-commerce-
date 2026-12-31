@@ -21,9 +21,9 @@ class MarketCartScreen(private val a:MainActivity){
  private fun content()=requireNotNull(a.content)
  @Throws(Exception::class)
  fun freshBuyerCatalog():JSONObject{
-  val account=Api.`object`(a.api.rpc("account_snapshot",Api.obj(),true))
+  val account=Api.`object`(a.requireApi().rpc("account_snapshot",Api.obj(),true))
   if(account.optString("role")!="buyer"||account.optString("email","").isEmpty())throw Api.HttpError(403,"buyer_required")
-  val pub=Api.arr(a.api.rpc("lab_public_catalog",Api.obj(),false));return Api.obj("account",account,"public_catalog",pub)
+  val pub=Api.arr(a.requireApi().rpc("lab_public_catalog",Api.obj(),false));return Api.obj("account",account,"public_catalog",pub)
  }
  fun applyFresh(data:JSONObject,owner:String):Boolean{
   val account=data.optJSONObject("account")

@@ -27,7 +27,7 @@ class MarketStorefront(private val a:MainActivity){
  fun show(){
   a.base("store","আপনার পছন্দের বাজার");val content=requireNotNull(a.content);val banner=a.card(content)
   a.text(banner,"Marketplace Preview",17,DEEP,true);a.text(banner,a.announcement+" · বাস্তব ডেলিভারি বা পেমেন্ট নয়।",13,MUTED,false)
-  if(!a.signed())a.button(banner,if(a.api.hasSession())"সেশন পুনরায় সংযোগ করুন"else "লগইন / নতুন অ্যাকাউন্ট",true){if(a.api.hasSession())a.loadSnapshot(true)else a.requireLogin("store")}
+  if(!a.signed())a.button(banner,if(a.requireApi().hasSession())"সেশন পুনরায় সংযোগ করুন"else "লগইন / নতুন অ্যাকাউন্ট",true){if(a.requireApi().hasSession())a.loadSnapshot(true)else a.requireLogin("store")}
   else a.text(banner,(if(a.admin())"Seller • "else "স্বাগতম, ")+a.name,14,TEXT,true)
   if(a.maintenance)a.text(banner,"Maintenance · চেকআউট আপাতত বন্ধ।",14,RED,true)
   val filterPanel=a.card(content);val searchRow=a.row()
@@ -50,9 +50,9 @@ class MarketStorefront(private val a:MainActivity){
    override fun onItemSelected(parent:AdapterView<*>?,view:View?,i:Int,id:Long){val next=if(i==0)""else i.toString();if(next!=a.sort){a.sort=next;a.limit=24;paintCatalog()}}
   };a.weighted(filterRow,s);a.section(filterPanel,filterRow)
   val actions=a.row();a.weighted(actions,a.btn("Clear filters",false,::clear));a.weighted(actions,a.btn("Refresh",false,a::loadCatalog));a.section(filterPanel,actions)
-  a.homeExtras=a.col();a.section(content,a.homeExtras);a.catalogGrid=a.col();a.section(content,a.catalogGrid);home();paintCatalog()
+  a.homeExtras=a.col();a.section(content,requireNotNull(a.homeExtras));a.catalogGrid=a.col();a.section(content,requireNotNull(a.catalogGrid));home();paintCatalog()
  }
- fun scrollProducts(){val scroll=a.scroll?:return;scroll.post{if(a.scroll===scroll&&a.catalogGrid!=null)scroll.smoothScrollTo(0,a.catalogGrid.top)}}
+ fun scrollProducts(){val scroll=a.scroll?:return;scroll.post{if(a.scroll===scroll&&a.catalogGrid!=null)scroll.smoothScrollTo(0,a.catalogGrid?.top?:0)}}
  fun home(){
   val home=a.homeExtras?:return;home.removeAllViews()
   val hero=a.row();hero.gravity=Gravity.CENTER_VERTICAL;hero.setPadding(dp(15),dp(18),dp(12),dp(18))

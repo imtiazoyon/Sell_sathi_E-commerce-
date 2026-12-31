@@ -24,7 +24,7 @@ class MarketOrderScreen(private val a:MainActivity){
  fun show(){
   if(!a.signed()){a.requireLogin("account");return}
   a.base("orders",if(a.admin())"Seller orders"else "আমার অর্ডার");a.button(content(),"Refresh orders",false,::show);val owner=a.email;val scope=a.role
-  a.task({if(scope=="admin"&&!SellerPolicy.admin(Api.`object`(a.api.rpc("account_snapshot",obj(),true)),owner))throw Api.HttpError(403,"seller_required");Api.arr(a.api.rpc("account_orders",obj(),true))},{rows->
+  a.task({if(scope=="admin"&&!SellerPolicy.admin(Api.`object`(a.requireApi().rpc("account_snapshot",obj(),true)),owner))throw Api.HttpError(403,"seller_required");Api.arr(a.requireApi().rpc("account_orders",obj(),true))},{rows->
    if(!owner.equals(a.email,true)||scope!=a.role)return@task;a.orders=rows;if(a.buyer())paintBuyer()else paintSeller()
   },{e->a.status(Api.friendly(e));a.text(content(),"অর্ডার পাওয়া যায়নি। Refresh চাপুন।",14,RED,false)})
  }
@@ -77,9 +77,9 @@ class MarketOrderScreen(private val a:MainActivity){
     if(!a.buyer()||!OrderPolicy.buyerAction(OrderPolicy.find(a.orders,id),action))return@setPositiveButton
     val owner=a.email;val expected=OrderPolicy.status(OrderPolicy.find(a.orders,id));val params=obj("order_id",id);val finger="buyer:$action:"+params.toString();val key=a.requestKey(finger)
     a.task({
-     val scope=Api.`object`(a.api.rpc("account_snapshot",obj(),true));if(!CartPolicy.sameOwner("buyer",owner,scope.optString("role"),scope.optString("email")))throw Api.HttpError(403,"buyer_required")
-     val current=Api.arr(a.api.rpc("account_orders",obj(),true));val o=OrderPolicy.find(current,id)
-     if(o==null||expected!=OrderPolicy.status(o)||!OrderPolicy.buyerAction(o,action))obj("stale",true)else Api.`object`(a.api.rpc("account_action",obj("p_action",action,"p_data",params,"p_key",key),true))
+     val scope=Api.`object`(a.requireApi().rpc("account_snapshot",obj(),true));if(!CartPolicy.sameOwner("buyer",owner,scope.optString("role"),scope.optString("email")))throw Api.HttpError(403,"buyer_required")
+     val current=Api.arr(a.requireApi().rpc("account_orders",obj(),true));val o=OrderPolicy.find(current,id)
+     if(o==null||expected!=OrderPolicy.status(o)||!OrderPolicy.buyerAction(o,action))obj("stale",true)else Api.`object`(a.requireApi().rpc("account_action",obj("p_action",action,"p_data",params,"p_key",key),true))
     },{r->if(r.optBoolean("stale")){a.toast("Order status বদলেছে। নতুন আপডেট দেখুন।");show();return@task};if(r.optLong("order_id")==id){a.pendingKeys.remove(finger);a.toast("নমুনা order আপডেট হয়েছে।");show()}else a.toast("পরিবর্তন নিশ্চিত হয়নি। Orders refresh করুন।")},{e->a.toast("পরিবর্তন নিশ্চিত হয়নি। Orders refresh করে যাচাই করুন। একই retry-তে একই request key থাকবে।");a.status(Api.friendly(e))})
    }.show()
   }
@@ -89,7 +89,7 @@ class MarketOrderScreen(private val a:MainActivity){
   a.text(summary,"Seller orders · preview only",19,TEXT,true);a.text(summary,"No real delivery, courier booking, payment or refund.",13,RED,true);a.text(summary,a.rows(a.orders).count{SellerOrderPolicy.attention(it)}.toString()+" need action",15,DEEP,true);updates(summary,OrderPolicy.updates(a.orders),false)
   val hs=HorizontalScrollView(a);val tabs=a.row();val labels=arrayOf("All","Pending","Confirmed / delivered","Cancelled / returns");val modes=arrayOf("all","pending","progress","closed")
   for(i in labels.indices){val m=modes[i];tabs.addView(a.btn(labels[i],m==a.sellerOrderFilter){a.sellerOrderFilter=m;renderSeller()},LinearLayout.LayoutParams(W,dp(48)))};hs.addView(tabs);a.section(content,hs)
-  a.button(content,"Review uncertain order action guard",false){AlertDialog.Builder(a).setTitle("Check latest order history first").setMessage("Only clear after checking whether the previous preview action happened. No automatic retry or stock update.").setNegativeButton("Cancel",null).setPositiveButton("I checked; clear"){_,_->a.task({a.api.clearCheckout("seller-order:"+a.email);true},{a.toast("Pending guard cleared.")})}.show()}
+  a.button(content,"Review uncertain order action guard",false){AlertDialog.Builder(a).setTitle("Check latest order history first").setMessage("Only clear after checking whether the previous preview action happened. No automatic retry or stock update.").setNegativeButton("Cancel",null).setPositiveButton("I checked; clear"){_,_->a.task({a.requireApi().clearCheckout("seller-order:"+a.email);true},{a.toast("Pending guard cleared.")})}.show()}
   var count=0
   for(o in a.rows(a.orders)){
    if(!SellerOrderPolicy.filter(o,a.sellerOrderFilter))continue;val id=o.optLong("id");if(id<=0)continue;count++;val stage=OrderPolicy.status(o);val c=a.card(content)
@@ -113,12 +113,12 @@ class MarketOrderScreen(private val a:MainActivity){
    AlertDialog.Builder(a).setTitle("$label?").setMessage("Order #$id · "+OrderPolicy.label(OrderPolicy.status(old))+" → "+OrderPolicy.label(SellerOrderPolicy.target(old,action))+" · Preview only. "+(when{action=="cancel"->"Reserved inventory returns to stock. ";restock==true->"Saleable items return to stock. ";restock==false->"Damaged items will NOT return to stock. ";else->""})+"No real money, refund, courier booking or delivery.").setNegativeButton("না",null).setPositiveButton("নিশ্চিত করুন"){_,_->
     if(!a.admin()||!SellerOrderPolicy.eligible(old,action,restock))return@setPositiveButton;val owner=a.email;val slot="seller-order:$owner";val p=try{SellerOrderPolicy.params(id,action,restock)}catch(_:Exception){return@setPositiveButton};val hash=CheckoutPolicy.hash("$action:"+p.toString())
     a.task({
-     val previous=a.api.pendingCheckout(slot);val replay=previous!=null;if(replay&&!CheckoutPolicy.matchingPending(previous,hash))throw MainActivity.PendingCheckoutException();val key=previous?.optString("key")?:UUID.randomUUID().toString()
-     val snap=Api.`object`(a.api.rpc("account_snapshot",obj(),true));if(!SellerPolicy.admin(snap,owner))throw Api.HttpError(403,"seller_required")
-     val fresh=OrderPolicy.find(Api.arr(a.api.rpc("account_orders",obj(),true)),id)
+     val previous=a.requireApi().pendingCheckout(slot);val replay=previous!=null;if(replay&&!CheckoutPolicy.matchingPending(previous,hash))throw MainActivity.PendingCheckoutException();val key=previous?.optString("key")?:UUID.randomUUID().toString()
+     val snap=Api.`object`(a.requireApi().rpc("account_snapshot",obj(),true));if(!SellerPolicy.admin(snap,owner))throw Api.HttpError(403,"seller_required")
+     val fresh=OrderPolicy.find(Api.arr(a.requireApi().rpc("account_orders",obj(),true)),id)
      if(fresh==null||(!replay&&(!SellerOrderPolicy.same(old,fresh)||!SellerOrderPolicy.eligible(fresh,action,restock))))obj("stale",true)
-     else{a.api.reserveCheckout(slot,hash,key);val result=try{Api.`object`(a.api.rpc("account_action",obj("p_action",action,"p_data",p,"p_key",key),true))}catch(e:Api.HttpError){if(!replay&&CheckoutPolicy.deterministicRejection(e.status))a.api.clearCheckout(slot);throw e}
-      if(!SellerOrderPolicy.ack(old,action,result))throw IOException("Order update unconfirmed");a.api.clearCheckout(slot);result}
+     else{a.requireApi().reserveCheckout(slot,hash,key);val result=try{Api.`object`(a.requireApi().rpc("account_action",obj("p_action",action,"p_data",p,"p_key",key),true))}catch(e:Api.HttpError){if(!replay&&CheckoutPolicy.deterministicRejection(e.status))a.requireApi().clearCheckout(slot);throw e}
+      if(!SellerOrderPolicy.ack(old,action,result))throw IOException("Order update unconfirmed");a.requireApi().clearCheckout(slot);result}
     },{r->a.toast(if(r.optBoolean("stale"))"Order changed. Reload and review."else "নমুনা order আপডেট হয়েছে।");show()},{e->a.status(Api.friendly(e));a.toast(if(e is MainActivity.PendingCheckoutException)"Previous action uncertain. Review order history first."else "Action unconfirmed. Refresh history; identical retry uses same key.")})
    }.show()
   }

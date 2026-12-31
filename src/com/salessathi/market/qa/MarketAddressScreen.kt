@@ -19,7 +19,7 @@ class MarketAddressScreen(private val a:MainActivity){
  private fun obj(vararg p:Any?)=Api.obj(*p)
  private fun content()=requireNotNull(a.content)
  @Throws(Exception::class)
- fun read():JSONArray{val rows=Api.arr(a.api.rpc("account_saved_addresses",obj(),true));AddressPolicy.list(rows);return rows}
+ fun read():JSONArray{val rows=Api.arr(a.requireApi().rpc("account_saved_addresses",obj(),true));AddressPolicy.list(rows);return rows}
  fun show(){
   if(!a.buyer())return;a.base("addresses","Saved sample addresses");val content=content()
   a.button(content,"← Account",false,a::account);a.text(content,"সর্বোচ্চ ৫টি নমুনা ঠিকানা। এগুলো শুধু আপনার buyer account এর জন্য, কোনো সত্যিকারের ডেলিভারি নয়।",14,MUTED,false)
@@ -30,7 +30,7 @@ class MarketAddressScreen(private val a:MainActivity){
     a.text(c,str(d,"name")+" · "+str(d,"phone"),14,TEXT,false);a.text(c,str(d,"street")+", "+str(d,"area")+", "+str(d,"district")+" "+str(d,"postal"),14,MUTED,false)
     if(str(d,"notes").isNotEmpty())a.text(c,str(d,"notes"),13,MUTED,false)
     val actions=a.row();a.weighted(actions,a.btn("Edit",false){editor(record,false,saved)})
-    a.weighted(actions,a.btn("Delete",false){AlertDialog.Builder(a).setTitle("Saved address মুছে ফেলবেন?").setMessage("পুরোনো order বদলাবে না।").setNegativeButton("না",null).setPositiveButton("হ্যাঁ"){_,_->a.task({a.api.rpc("account_saved_address_change",obj("p_action","delete","p_id",str(record,"id"),"p_revision",record.optInt("revision"),"p_label",null,"p_address",null),true)},{a.toast("ঠিকানা মুছে গেছে।");show()},{a.toast("ঠিকানা বদলেছে বা সংযোগে সমস্যা। Refresh করে যাচাই করুন।");show()})}.show()});a.section(c,actions)
+    a.weighted(actions,a.btn("Delete",false){AlertDialog.Builder(a).setTitle("Saved address মুছে ফেলবেন?").setMessage("পুরোনো order বদলাবে না।").setNegativeButton("না",null).setPositiveButton("হ্যাঁ"){_,_->a.task({a.requireApi().rpc("account_saved_address_change",obj("p_action","delete","p_id",str(record,"id"),"p_revision",record.optInt("revision"),"p_label",null,"p_address",null),true)},{a.toast("ঠিকানা মুছে গেছে।");show()},{a.toast("ঠিকানা বদলেছে বা সংযোগে সমস্যা। Refresh করে যাচাই করুন।");show()})}.show()});a.section(c,actions)
    }
    if(saved.size<5)a.button(content,"+ Add sample address",true){editor(null,true,saved)}else a.text(content,"৫টি ঠিকানা আছে। নতুনটি যোগ করার আগে একটি সরান।",14,MUTED,false);a.button(content,"Refresh",false,::show)
   },{a.text(content,"ঠিকানা লোড করা যায়নি।",14,RED,true);a.button(content,"Retry",true,::show)})
@@ -45,7 +45,7 @@ class MarketAddressScreen(private val a:MainActivity){
    a.hideKeyboard();val l=a.`val`(label);val value=fields.values()
    if(!AddressPolicy.label(l)||!AddressPolicy.valid(value)){a.toast("নাম, 01XXXXXXXXX, জেলা, ঠিকানা ও label যাচাই করুন।");return@button}
    for(x in existing)if(id!=str(x,"id")&&l.equals(str(x,"label"),true)){a.toast("এই label আগে থেকেই আছে।");return@button}
-   a.task({a.api.rpc("account_saved_address_change",obj("p_action",if(create)"create"else "update","p_id",id,"p_revision",revision,"p_label",l,"p_address",value),true)},{a.toast("নমুনা ঠিকানা সংরক্ষিত হয়েছে।");show()},{e->a.status(Api.friendly(e));a.toast("ঠিকানা সংরক্ষণ নিশ্চিত হয়নি। একই draft retry করুন, অথবা ফিরে Refresh করে যাচাই করুন।")})
+   a.task({a.requireApi().rpc("account_saved_address_change",obj("p_action",if(create)"create"else "update","p_id",id,"p_revision",revision,"p_label",l,"p_address",value),true)},{a.toast("নমুনা ঠিকানা সংরক্ষিত হয়েছে।");show()},{e->a.status(Api.friendly(e));a.toast("ঠিকানা সংরক্ষণ নিশ্চিত হয়নি। একই draft retry করুন, অথবা ফিরে Refresh করে যাচাই করুন।")})
   };a.button(c,"Cancel",false,::show)
  }
 }

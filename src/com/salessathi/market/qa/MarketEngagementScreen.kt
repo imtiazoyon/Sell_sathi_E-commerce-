@@ -19,12 +19,12 @@ class MarketEngagementScreen(private val a:MainActivity){
  private fun money(n:Long)=MainActivity.money(n)
  private fun same(owner:String)=a.buyer()&&a.email.equals(owner,ignoreCase=true)
  @Throws(Exception::class)
- fun verifyBuyer(owner:String){if(!EngagementPolicy.sameBuyer(owner,Api.`object`(a.api.rpc("account_snapshot",obj(),true))))throw Api.HttpError(403,"buyer_required")}
+ fun verifyBuyer(owner:String){if(!EngagementPolicy.sameBuyer(owner,Api.`object`(a.requireApi().rpc("account_snapshot",obj(),true))))throw Api.HttpError(403,"buyer_required")}
  fun loadReviews(id:Long,pane:LinearLayout){
   if(a.busy)return;val b=a.buyer();val owner=a.email;pane.removeAllViews();a.text(pane,"যাচাইকৃত নমুনা রিভিউ",17,TEXT,true);a.text(pane,"রেটিং ও Wishlist লোড হচ্ছে…",13,MUTED,false)
   a.task({
-   val rating=Api.`object`(a.api.rpc("market_demo_reviews",obj("p_product_id",id),false))
-   val own=if(b)Api.`object`(a.api.rpc("market_engagement_state",obj("p_product_id",id),true))else JSONObject()
+   val rating=Api.`object`(a.requireApi().rpc("market_demo_reviews",obj("p_product_id",id),false))
+   val own=if(b)Api.`object`(a.requireApi().rpc("market_engagement_state",obj("p_product_id",id),true))else JSONObject()
    obj("rating",rating,"own",own)
   },{all->
    if(!pane.isAttachedToWindow||a.screen!="product"||a.activeProduct?.optLong("id")!=id||!a.email.equals(owner,true))return@task
@@ -45,8 +45,8 @@ class MarketEngagementScreen(private val a:MainActivity){
  fun setWishlist(id:Long,save:Boolean,owner:String,refresh:Runnable){
   if(!same(owner)||id<=0)return
   a.task({
-   verifyBuyer(owner);if(save&&EngagementPolicy.findActive(Api.arr(a.api.rpc("lab_public_catalog",obj(),false)),id)==null)obj("stale",true)
-   else Api.`object`(a.api.rpc("market_wishlist_set",obj("p_product_id",id,"p_saved",save),true))
+   verifyBuyer(owner);if(save&&EngagementPolicy.findActive(Api.arr(a.requireApi().rpc("lab_public_catalog",obj(),false)),id)==null)obj("stale",true)
+   else Api.`object`(a.requireApi().rpc("market_wishlist_set",obj("p_product_id",id,"p_saved",save),true))
   },{r->a.toast(when{r.optBoolean("stale")->"পণ্য আর পাওয়া যাচ্ছে না।";EngagementPolicy.acknowledged(r,id,save)->if(save)"Wishlist-এ রাখা হয়েছে"else "Wishlist থেকে সরানো হয়েছে";else->"পরিবর্তন নিশ্চিত হয়নি।"});refresh.run()},{a.toast("Wishlist পরিবর্তন নিশ্চিত হয়নি। আবার যাচাই করুন।");refresh.run()})
  }
  fun reviewDialog(id:Long,state:JSONObject,pane:LinearLayout,owner:String){
@@ -64,11 +64,11 @@ class MarketEngagementScreen(private val a:MainActivity){
    AlertDialog.Builder(a).setTitle("রিভিউ প্রকাশ করবেন?").setMessage("Order #$oid · SKU #$id · ★ $rating / 5").setNegativeButton("না",null).setPositiveButton("হ্যাঁ"){_,_->
     a.task({
      verifyBuyer(owner)
-     if(EngagementPolicy.findActive(Api.arr(a.api.rpc("lab_public_catalog",obj(),false)),id)==null)obj("stale",true)
+     if(EngagementPolicy.findActive(Api.arr(a.requireApi().rpc("lab_public_catalog",obj(),false)),id)==null)obj("stale",true)
      else{
-      val fresh=Api.`object`(a.api.rpc("market_engagement_state",obj("p_product_id",id),true))
+      val fresh=Api.`object`(a.requireApi().rpc("market_engagement_state",obj("p_product_id",id),true))
       if(!EngagementPolicy.reviewValid(id,oid,rating,feedback,fresh))obj("stale",true)
-      else try{Api.`object`(a.api.rpc("market_demo_review_submit",obj("p_order_id",oid,"p_product_id",id,"p_rating",rating,"p_feedback",feedback),true))}
+      else try{Api.`object`(a.requireApi().rpc("market_demo_review_submit",obj("p_order_id",oid,"p_product_id",id,"p_rating",rating,"p_feedback",feedback),true))}
       catch(e:Api.HttpError){if(e.status==403&&e.code=="42501"){verifyBuyer(owner);obj("stale",true)}else throw e}
      }
     },{r->a.toast(when{r.optBoolean("stale")->"Order আর eligible নয় অথবা রিভিউ আগেই জমা হয়েছে।";EngagementPolicy.acknowledged(r,id,true)->"যাচাইকৃত রিভিউ সংরক্ষিত হয়েছে।";else->"রিভিউ নিশ্চিত হয়নি।"});loadReviews(id,pane)},{a.toast("রিভিউ নিশ্চিত হয়নি। নতুন অবস্থা যাচাই করুন।");loadReviews(id,pane)})
@@ -79,7 +79,7 @@ class MarketEngagementScreen(private val a:MainActivity){
   if(!a.buyer()){if(!a.signed())a.requireLogin("account")else a.toast("Buyer account প্রয়োজন।");return}
   a.base("wishlist","Wishlist");val owner=a.email;val content=requireNotNull(a.content);val head=a.card(content);a.text(head,"Wishlist",21,TEXT,true);a.button(head,"Continue shopping",false,a::store)
   val list=a.col();a.section(content,list);a.text(list,"আপনার saved product লোড হচ্ছে…",14,MUTED,false)
-  a.task({verifyBuyer(owner);val saved=Api.arr(a.api.rpc("market_wishlist_list",obj(),true));val catalog=Api.arr(a.api.rpc("lab_public_catalog",obj(),false));obj("saved",saved,"catalog",catalog)},{all->
+  a.task({verifyBuyer(owner);val saved=Api.arr(a.requireApi().rpc("market_wishlist_list",obj(),true));val catalog=Api.arr(a.requireApi().rpc("lab_public_catalog",obj(),false));obj("saved",saved,"catalog",catalog)},{all->
    if(!same(owner))return@task;a.products=all.optJSONArray("catalog")?:JSONArray();list.removeAllViews()
    val items=EngagementPolicy.shownWishlist(all.optJSONArray("saved"),a.products);a.text(list,"শুধু উপলভ্য catalog পণ্য দেখানো হচ্ছে।",13,MUTED,false)
    if(items.isEmpty())a.text(list,"Wishlist খালি। Product Details থেকে Save to wishlist চাপুন।",16,MUTED,false)

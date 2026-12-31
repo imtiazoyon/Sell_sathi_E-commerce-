@@ -89,7 +89,7 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
     @JvmField var sharedConsent=false
     @JvmField var adultBox:CheckBox?=null
     @JvmField var sharedBox:CheckBox?=null
-    fun available()=a.signed()&&a.api.hasSession()&&a.resumed
+    fun available()=a.signed()&&a.requireApi().hasSession()&&a.resumed
     fun identity()=a.role+":"+a.email.lowercase(Locale.ROOT)
     fun same(g:Long)=g==generation&&identity()==owner&&a.signed()&&!a.isDestroyed
     fun active()=dialog!=null||id!=null||waitingPermission
@@ -144,7 +144,7 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
         positive?.visibility=View.GONE;status?.text=if(caller)"Starting call…" else "Answering…"
         if(caller){
             val ci=UUID.randomUUID().toString();id=ci;state="starting";val ct=thread;val d=device
-            rpc({a.api.rpc("market_human_call_create",Api.obj("p_id",ci,"p_thread",ct,"p_device",d),true)},Done{v->
+            rpc({a.requireApi().rpc("market_human_call_create",Api.obj("p_id",ci,"p_thread",ct,"p_device",d),true)},Done{v->
                 val r=`object`(v)
                 if(r==null||!HumanCallPolicy.exact(r,ci,ct)||!r.optBoolean("mine")||role!=r.optString("direction")){finish("disconnect","Call unavailable.",true);return@Done}
                 thread=r.optString("thread_id");sync(r)
@@ -198,13 +198,13 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
         if(inFlight)return;inFlight=true;val g=generation;val expected=owner
         try{a.net.execute{
             try{val value=work.call();main.post{if(!same(g)||expected!=owner)return@post;inFlight=false;try{ok.accept(value)}catch(_:Throwable){if(active())failAudio("CALLBACK_ERROR","Call callback could not complete.")}}}
-            catch(e:Exception){main.post{if(!same(g)||expected!=owner)return@post;inFlight=false;if(!a.api.hasSession()){a.invalidateRevokedSession();return@post};err.accept(e)}}
+            catch(e:Exception){main.post{if(!same(g)||expected!=owner)return@post;inFlight=false;if(!a.requireApi().hasSession()){a.invalidateRevokedSession();return@post};err.accept(e)}}
         }}catch(e:Exception){inFlight=false;err.accept(e)}
     }
-    fun action(kind:String,desc:JSONObject?,done:Done,fail:Fail){val call=id;val d=device;rpc({a.api.rpc("market_human_call_action",Api.obj("p_id",call,"p_device",d,"p_action",kind,"p_description",desc),true)},done,fail)}
+    fun action(kind:String,desc:JSONObject?,done:Done,fail:Fail){val call=id;val d=device;rpc({a.requireApi().rpc("market_human_call_action",Api.obj("p_id",call,"p_device",d,"p_action",kind,"p_description",desc),true)},done,fail)}
     fun poll(){
         val call=id;val d=device
-        rpc({a.api.rpc("market_human_call_poll",Api.obj("p_id",call,"p_device",d),true)},Done{value->
+        rpc({a.requireApi().rpc("market_human_call_poll",Api.obj("p_id",call,"p_device",d),true)},Done{value->
             failures=0;val r=`object`(value);val ci=id
             if(ci==null){if(a.resumed&&r!=null&&HumanCallPolicy.incoming(r,role)&&!ignored.contains(r.optString("id")))incoming(r);return@Done}
             if(r==null||!HumanCallPolicy.exact(r,ci,thread)){finish(null,"Call no longer available.",true);return@Done};sync(r)
@@ -333,7 +333,7 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
     @JvmField val tick:Runnable=object:Runnable{
         override fun run(){
             if(a.isDestroyed||!a.resumed)return
-            if(!a.signed()||!a.api.hasSession()){if(active())localFinish(false);a.invalidateRevokedSession();main.postDelayed(this,1000);return}
+            if(!a.signed()||!a.requireApi().hasSession()){if(active())localFinish(false);a.invalidateRevokedSession();main.postDelayed(this,1000);return}
             resetIdentity()
             if(active()&&dialog!=null){val n=SystemClock.elapsedRealtime();val secs=if(connectedAt>0)maxOf(0L,(n-connectedAt)/1000) else maxOf(0L,(deadline-n+999)/1000);clock?.text=String.format(Locale.US,"%02d:%02d",secs/60,secs%60)}
             if(audioRoute.running)try{audioRoute.refresh()}catch(_:Throwable){failAudio("ROUTE_ERROR","Android audio route unavailable.")}
@@ -351,7 +351,7 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
         val ci=id;val d=device;val account=owner;val allowed=ci!=null&&a.signed()&&identity()==account
         ai?.stop(if(action=="disconnect")"disconnected" else "user_ended");ai=null;localFinish(showEnd)
         if(showEnd&&dialog!=null){status?.text=message;end?.apply{text="Close";setOnClickListener{localFinish(false)}}}
-        if(allowed&&action!=null)try{a.net.execute{try{if(a.api.hasSession()&&account==identity())a.api.rpc("market_human_call_action",Api.obj("p_id",ci,"p_device",d,"p_action",action,"p_description",null),true)}catch(_:Exception){}}}catch(_:Exception){}
+        if(allowed&&action!=null)try{a.net.execute{try{if(a.requireApi().hasSession()&&account==identity())a.requireApi().rpc("market_human_call_action",Api.obj("p_id",ci,"p_device",d,"p_action",action,"p_description",null),true)}catch(_:Exception){}}}catch(_:Exception){}
     }
     fun localFinish(retainDialog:Boolean){
         closing=true;ai?.stop("user_ended");ai=null;adultBox=null;sharedBox=null;adultConsent=false;sharedConsent=false

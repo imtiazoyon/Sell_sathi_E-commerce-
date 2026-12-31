@@ -30,7 +30,7 @@ class MarketSellerCatalog(private val a:MainActivity){
   val search=a.input(c,"Search products / SKU","Search",1,120);search.setText(a.sellerQuery)
   a.button(c,"Search",false){a.sellerQuery=a.`val`(search);a.sellerLimit=20;a.hideKeyboard();a.renderSeller()}
   val list=SellerCatalogPolicy.search(snap.optJSONArray("products"),a.sellerQuery);a.text(c,"${list.size} records",13,MUTED,false)
-  a.button(c,"Review pending change guard",false){val slot="seller-catalog:"+a.email;AlertDialog.Builder(a).setTitle("Check catalog first").setMessage("Clear only after verifying previous change. Resetting an uncertain add can create a duplicate SKU.").setNegativeButton("Cancel",null).setPositiveButton("Verified; clear guard"){_,_->a.task({a.api.clearCheckout(slot);true},{a.toast("Guard cleared.")})}.show()}
+  a.button(c,"Review pending change guard",false){val slot="seller-catalog:"+a.email;AlertDialog.Builder(a).setTitle("Check catalog first").setMessage("Clear only after verifying previous change. Resetting an uncertain add can create a duplicate SKU.").setNegativeButton("Cancel",null).setPositiveButton("Verified; clear guard"){_,_->a.task({a.requireApi().clearCheckout(slot);true},{a.toast("Guard cleared.")})}.show()}
   for(p in list.take(a.sellerLimit)){
    val tile=a.card(c);val r=a.row();r.addView(a.picture(p,76),LinearLayout.LayoutParams(dp(76),dp(76)))
    val info=a.col();info.setPadding(dp(8),0,0,0);a.text(info,str(p,"title"),17,TEXT,true);a.text(info,"SKU #"+p.optLong("id")+" · "+str(p,"category"),13,MUTED,false)
@@ -47,7 +47,7 @@ class MarketSellerCatalog(private val a:MainActivity){
   if(!a.admin()||(old!=null&&!SellerCatalogPolicy.row(old)))return;val owner=a.email;val create=old==null;a.selectedPhoto=null
   a.base("seller_editor",if(create)"Add product"else "Edit product · SKU #"+old?.optLong("id"));val content=content()
   a.button(content,"← Products",false){a.selectedPhoto=null;a.sellerTab="products";a.seller()}
-  val img=a.card(content);a.text(img,"1. Product photo",18,TEXT,true);a.editorPhoto=a.picture(old?:JSONObject(),180);a.section(img,a.editorPhoto);a.photoStatus=a.text(img,"One photo per SKU · JPEG below 80 KB · up to 10 uploaded photos",13,MUTED,false)
+  val img=a.card(content);a.text(img,"1. Product photo",18,TEXT,true);a.editorPhoto=a.picture(old?:JSONObject(),180);a.section(img,requireNotNull(a.editorPhoto));a.photoStatus=a.text(img,"One photo per SKU · JPEG below 80 KB · up to 10 uploaded photos",13,MUTED,false)
   a.button(img,"Choose image",false){a.photoOwner=owner;a.photoEpoch=a.epoch;val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="image/*"};try{a.startActivityForResult(i,709)}catch(_:ActivityNotFoundException){a.toast("Image picker unavailable.")}}
   a.button(img,"Cancel selected replacement",false){a.selectedPhoto=null;img.removeView(a.editorPhoto);a.editorPhoto=a.picture(old?:JSONObject(),180);img.addView(a.editorPhoto,1);a.photoStatus?.text="No replacement selected; existing photo preserved."}
   val basic=a.card(content);a.text(basic,"2. Basic information",18,TEXT,true);val title=a.input(basic,"Product name","Name",1,120);val category=a.input(basic,"Category","Category",1,60);title.setText(str(old,"title"));category.setText(str(old,"category"))
@@ -85,17 +85,17 @@ class MarketSellerCatalog(private val a:MainActivity){
   if(!a.admin()||!owner.equals(a.email,true))return;val id=old?.optLong("id")?:0L;val slot="seller-catalog:$owner";val hash=CheckoutPolicy.hash("$action:"+p.toString())
   AlertDialog.Builder(a).setTitle("Confirm catalog change").setMessage(message).setNegativeButton("Cancel",null).setPositiveButton("Confirm"){_,_->
    a.task({
-    val previous=a.api.pendingCheckout(slot);val replay=previous!=null;if(replay&&!CheckoutPolicy.matchingPending(previous,hash))throw MainActivity.PendingCheckoutException()
-    val key=previous?.optString("key")?:UUID.randomUUID().toString();val snap=Api.`object`(a.api.rpc("account_snapshot",obj(),true));if(!SellerPolicy.admin(snap,owner))throw Api.HttpError(403,"seller_required");val all=snap.optJSONArray("products")
+    val previous=a.requireApi().pendingCheckout(slot);val replay=previous!=null;if(replay&&!CheckoutPolicy.matchingPending(previous,hash))throw MainActivity.PendingCheckoutException()
+    val key=previous?.optString("key")?:UUID.randomUUID().toString();val snap=Api.`object`(a.requireApi().rpc("account_snapshot",obj(),true));if(!SellerPolicy.admin(snap,owner))throw Api.HttpError(403,"seller_required");val all=snap.optJSONArray("products")
     when{
      !replay&&old!=null&&!SellerCatalogPolicy.same(old,SellerCatalogPolicy.find(all,id))->obj("stale",true)
      !replay&&p.has("image")&&!SellerCatalogPolicy.photoCap(all,id)->obj("photo_limit",true)
      !replay&&action=="variant"&&SellerCatalogPolicy.duplicate(all,id,p.optString("p_family"),p.optString("p_size"),p.optString("p_color"))->obj("duplicate",true)
      else->{
-      a.api.reserveCheckout(slot,hash,key)
-      val response=try{when(action){"bulk"->Api.`object`(a.api.rpc("account_bulk_catalog",obj("p_rows",JSONArray().put(p),"p_key",key),true));"variant"->Api.`object`(a.api.rpc("account_product_variant",JSONObject(p.toString()).put("p_key",key),true));else->Api.`object`(a.api.rpc("account_action",obj("p_action",action,"p_data",p,"p_key",key),true))}}
-      catch(e:Api.HttpError){if(!replay&&CheckoutPolicy.deterministicRejection(e.status))a.api.clearCheckout(slot);throw e}
-      if(!SellerCatalogPolicy.ack(response,id,action))throw IOException("Catalog change unconfirmed");a.api.clearCheckout(slot);response
+      a.requireApi().reserveCheckout(slot,hash,key)
+      val response=try{when(action){"bulk"->Api.`object`(a.requireApi().rpc("account_bulk_catalog",obj("p_rows",JSONArray().put(p),"p_key",key),true));"variant"->Api.`object`(a.requireApi().rpc("account_product_variant",JSONObject(p.toString()).put("p_key",key),true));else->Api.`object`(a.requireApi().rpc("account_action",obj("p_action",action,"p_data",p,"p_key",key),true))}}
+      catch(e:Api.HttpError){if(!replay&&CheckoutPolicy.deterministicRejection(e.status))a.requireApi().clearCheckout(slot);throw e}
+      if(!SellerCatalogPolicy.ack(response,id,action))throw IOException("Catalog change unconfirmed");a.requireApi().clearCheckout(slot);response
      }
     }
    },{r->

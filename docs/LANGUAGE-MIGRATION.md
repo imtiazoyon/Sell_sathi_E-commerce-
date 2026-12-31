@@ -155,3 +155,7 @@ Actual Kotlin buyer/seller order history, tracking and sample fulfillment, role-
 ## Stage 87 — native Market Inbox
 
 Actual Kotlin buyer/seller thread views, search/filter, per-thread draft and unread watermark, role-scoped retry-safe messages, call metadata and direction, AI order draft and history pagination. JVM, original Activity/call ABI, unsigned SDK35, DEX, four ABIs, microphone/network permissions and alignment passed. No live customer messages or audio sent.
+
+## Stage 88 — all handwritten Market Android production Kotlin
+
+Actual Activity composition, initialized service access, permission and SAF callbacks, bounded invoice PDF, route and role state; nullable Android view lifecycle handled explicitly. All 41 handwritten app source files are Kotlin (zero Java in src), XML remains intact, tests/generated R still intentionally Java. Existing full JVM, original Activity/Done/exception/call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment pass. No signing, installation or physical-device/live provider test.

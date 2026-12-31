@@ -37,7 +37,7 @@ class MarketCheckoutScreen(private val a:MainActivity){
  fun reviewDraft(draft:JSONObject){
   if(!a.buyer()||!DraftPolicy.valid(draft,Instant.now())){a.toast("Draft expired or unavailable. Ask AI again.");return}
   val owner=a.email;val did=draft.optLong("id");a.saveChatDraft()
-  a.task({val profile=a.freshBuyerCatalog();val h=Api.`object`(a.api.rpc("market_chat_history",obj("p_thread",null,"p_before",null),true));obj("profile",profile,"draft",DraftPolicy.find(h.optJSONArray("messages"),did))},{r->
+  a.task({val profile=a.freshBuyerCatalog();val h=Api.`object`(a.requireApi().rpc("market_chat_history",obj("p_thread",null,"p_before",null),true));obj("profile",profile,"draft",DraftPolicy.find(h.optJSONArray("messages"),did))},{r->
    val profile=r.optJSONObject("profile");val d=r.optJSONObject("draft")
    if(d==null||!DraftPolicy.valid(d,Instant.now())||!DraftPolicy.same(draft,d)){a.toast("Draft বদলেছে বা মেয়াদ শেষ। আবার AI-কে বলুন।");a.refreshChat(false);return@task}
    if(profile==null||!a.applyCartFresh(profile,owner))return@task
@@ -85,7 +85,7 @@ class MarketCheckoutScreen(private val a:MainActivity){
   coupon.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,after:Int){};override fun afterTextChanged(s:Editable?){};override fun onTextChanged(s:CharSequence?,st:Int,before:Int,count:Int){quote=null;ack.isChecked=false;update.run()}})
   a.weighted(couponActions,a.btn("Apply",true){
    val code=CheckoutPolicy.code(a.`val`(coupon));if(method!=CheckoutPolicy.COD||!CheckoutPolicy.codeValid(code)){a.toast("সঠিক COD coupon code দিন।");return@btn}
-   quote=null;update.run();a.task({Api.`object`(a.api.rpc("account_coupon_quote",obj("p_code",code,"p_items",items),true))},{q->
+   quote=null;update.run();a.task({Api.`object`(a.requireApi().rpc("account_coupon_quote",obj("p_code",code,"p_items",items),true))},{q->
     if(method==CheckoutPolicy.COD&&code==CheckoutPolicy.code(a.`val`(coupon))&&CheckoutPolicy.quoteValid(q,code,subtotal)){quote=q;ack.isChecked=false;update.run();a.toast("নমুনা কুপন প্রয়োগ হয়েছে।")}else{quote=null;update.run();a.toast("কুপন যাচাই হয়নি।")}
    })
   })
@@ -118,24 +118,24 @@ class MarketCheckoutScreen(private val a:MainActivity){
   a.button(summary,"Review orders if a previous preview is pending",false){showPendingRecovery(a.email)}
  }
  private fun submit(buyerEmail:String,fingerprint:String,selection:LinkedHashMap<Long,Int>,items:JSONArray,aiDraft:JSONObject?,pay:String,selectedAddress:JSONObject?,selectedQuote:JSONObject?,subtotal:Long,payload:JSONObject):JSONObject{
-  val pending=a.api.pendingCheckout(buyerEmail);val replay=pending!=null;if(replay&&!CheckoutPolicy.matchingPending(pending,fingerprint))throw MainActivity.PendingCheckoutException()
+  val pending=a.requireApi().pendingCheckout(buyerEmail);val replay=pending!=null;if(replay&&!CheckoutPolicy.matchingPending(pending,fingerprint))throw MainActivity.PendingCheckoutException()
   val key=pending?.optString("key")?:UUID.randomUUID().toString()
   val fresh=a.freshBuyerCatalog();val acc=fresh.optJSONObject("account")?:throw Api.HttpError(403,"checkout_unavailable")
   if(!CartPolicy.sameOwner("buyer",buyerEmail,acc.optString("role"),acc.optString("email"))||acc.optJSONObject("settings")?.optBoolean("maintenance")==true)throw Api.HttpError(403,"checkout_unavailable")
   val updated=CartPolicy.lines(fresh.optJSONArray("public_catalog"),selection);val accountLines=CartPolicy.lines(acc.optJSONArray("products"),selection)
   if(!CartPolicy.sameLines(items,updated)||!CartPolicy.sameLines(updated,accountLines))throw IllegalArgumentException("Price or stock changed")
-  if(aiDraft!=null){val h=Api.`object`(a.api.rpc("market_chat_history",obj("p_thread",null,"p_before",null),true));val d2=DraftPolicy.find(h.optJSONArray("messages"),aiDraft.optLong("id"));if(!DraftPolicy.valid(d2,Instant.now())||!DraftPolicy.same(aiDraft,d2)||pay!=CheckoutPolicy.COD)throw IllegalArgumentException("Draft expired or changed")}
+  if(aiDraft!=null){val h=Api.`object`(a.requireApi().rpc("market_chat_history",obj("p_thread",null,"p_before",null),true));val d2=DraftPolicy.find(h.optJSONArray("messages"),aiDraft.optLong("id"));if(!DraftPolicy.valid(d2,Instant.now())||!DraftPolicy.same(aiDraft,d2)||pay!=CheckoutPolicy.COD)throw IllegalArgumentException("Draft expired or changed")}
   if(selectedAddress!=null&&!AddressPolicy.current(selectedAddress,a.readAddresses()))throw MainActivity.StaleAddressException()
-  if(selectedQuote!=null&&!replay){val freshQuote=Api.`object`(a.api.rpc("account_coupon_quote",obj("p_code",selectedQuote.optString("coupon_code"),"p_items",items),true));if(!CheckoutPolicy.sameQuote(selectedQuote,freshQuote,selectedQuote.optString("coupon_code"),subtotal))throw MainActivity.StaleCouponException()}
-  a.api.reserveCheckout(buyerEmail,fingerprint,key)
-  val response=try{if(aiDraft!=null)Api.`object`(a.api.rpc("market_chat_order_confirm",obj("p_draft",aiDraft.optLong("id"),"p_form",DraftPolicy.form(payload),"p_key",key),true))else Api.`object`(a.api.rpc("account_action",obj("p_action","checkout","p_data",payload,"p_key",key),true))}
-   catch(err:Api.HttpError){if(CheckoutPolicy.deterministicRejection(err.status)&&!replay)a.api.clearCheckout(buyerEmail);throw err}
-  if(response.optLong("order_id",0)<1)throw IOException("Unconfirmed order");try{a.api.clearCheckout(buyerEmail)}catch(_:IOException){};return response
+  if(selectedQuote!=null&&!replay){val freshQuote=Api.`object`(a.requireApi().rpc("account_coupon_quote",obj("p_code",selectedQuote.optString("coupon_code"),"p_items",items),true));if(!CheckoutPolicy.sameQuote(selectedQuote,freshQuote,selectedQuote.optString("coupon_code"),subtotal))throw MainActivity.StaleCouponException()}
+  a.requireApi().reserveCheckout(buyerEmail,fingerprint,key)
+  val response=try{if(aiDraft!=null)Api.`object`(a.requireApi().rpc("market_chat_order_confirm",obj("p_draft",aiDraft.optLong("id"),"p_form",DraftPolicy.form(payload),"p_key",key),true))else Api.`object`(a.requireApi().rpc("account_action",obj("p_action","checkout","p_data",payload,"p_key",key),true))}
+   catch(err:Api.HttpError){if(CheckoutPolicy.deterministicRejection(err.status)&&!replay)a.requireApi().clearCheckout(buyerEmail);throw err}
+  if(response.optLong("order_id",0)<1)throw IOException("Unconfirmed order");try{a.requireApi().clearCheckout(buyerEmail)}catch(_:IOException){};return response
  }
  fun showPendingRecovery(owner:String){
   if(!a.buyer()||!a.email.equals(owner,true))return
   AlertDialog.Builder(a).setTitle("আগের order যাচাই করুন").setMessage("একই preview retry করলে একই request key ব্যবহৃত হবে। আগে অর্ডারের তালিকায় দেখে নিশ্চিত করুন। শুধু order হয়নি জেনে pending guard মুছুন; ভুলে মুছলে duplicate preview order হতে পারে।").setNegativeButton("Cancel",null).setNeutralButton("View orders"){_,_->a.orders()}.setPositiveButton("আমি যাচাই করেছি"){_,_->
-   AlertDialog.Builder(a).setTitle("আগের order হয়নি নিশ্চিত?").setMessage("শুধু Orders দেখে নিশ্চিত হওয়ার পর guard মুছুন।").setNegativeButton("না",null).setPositiveButton("Guard মুছুন"){_,_->a.task({a.api.clearCheckout(owner);true},{a.toast("আগের pending guard মুছে গেছে।")})}.show()
+   AlertDialog.Builder(a).setTitle("আগের order হয়নি নিশ্চিত?").setMessage("শুধু Orders দেখে নিশ্চিত হওয়ার পর guard মুছুন।").setNegativeButton("না",null).setPositiveButton("Guard মুছুন"){_,_->a.task({a.requireApi().clearCheckout(owner);true},{a.toast("আগের pending guard মুছে গেছে।")})}.show()
   }.show()
  }
  fun requestKey(finger:String):String=a.pendingKeys[finger]?:UUID.randomUUID().toString().also{a.pendingKeys[finger]=it}

@@ -51,7 +51,7 @@ class MarketProductDetailScreen(private val a:MainActivity){
  fun show(id:Long){
   val p=a.product(id);if(!ProductPolicy.active(p)||p==null){a.toast("পণ্য পাওয়া যায়নি।");return}
   if(a.screen=="store")a.scroll?.let{a.catalogScrollY=it.scrollY}
-  a.detailOrigin=ProductPolicy.origin(a.screen,a.detailOrigin);a.activeProduct=p;a.base("product","পণ্যের বিস্তারিত")
+  a.detailOrigin=ProductPolicy.origin(a.screen,a.detailOrigin)?:"store";a.activeProduct=p;a.base("product","পণ্যের বিস্তারিত")
   val content=requireNotNull(a.content);val scroll=requireNotNull(a.scroll);val root=requireNotNull(a.root)
   val header=a.findViewById<LinearLayout>(R.id.top_header);header.removeAllViews();header.setPadding(dp(8),dp(6),dp(8),dp(6));header.setBackgroundColor(WHITE)
   val toolbar=a.row();toolbar.addView(a.btn("‹",false,::back),LinearLayout.LayoutParams(dp(44),dp(48)))

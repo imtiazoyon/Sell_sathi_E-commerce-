@@ -66,7 +66,7 @@ internal class NativeAiVoice(
         a.net.execute{
             try{
                 if(!active||owner!=h.identity())return@execute
-                val data=a.api.nativeVoice("voice-demo-native",Api.obj("adult",true,"consent",if(shared)"public-context-audio-google-v1" else "sample-audio-google-v1","routeId",route,"deviceId",device,"idlePolicy","silence-v1","catalogPolicy","catalog-v2"))
+                val data=a.requireApi().nativeVoice("voice-demo-native",Api.obj("adult",true,"consent",if(shared)"public-context-audio-google-v1" else "sample-audio-google-v1","routeId",route,"deviceId",device,"idlePolicy","silence-v1","catalogPolicy","catalog-v2"))
                 main.post{if(valid()){if(!AiVoicePolicy.token(data,route,System.currentTimeMillis()))fail("AI session invalid.") else connect(data)}}
             }catch(_:Exception){main.post{fail("AI unavailable. Text Inbox remains available.")}}
         }
@@ -96,7 +96,7 @@ internal class NativeAiVoice(
                 recordStarted=true
                 a.net.execute{
                     try{
-                        val record=Api.`object`(a.api.rpc("market_voice_call_start",Api.obj("p_call",callId),true))
+                        val record=Api.`object`(a.requireApi().rpc("market_voice_call_start",Api.obj("p_call",callId),true))
                         main.post{
                             if(!valid())return@post
                             if(callId!=record.optString("id")){fail("Call record unavailable.");return@post}
@@ -151,7 +151,7 @@ internal class NativeAiVoice(
                 val f=calls.optJSONObject(i);val args=f.optJSONObject("args");val name=f.optString("name")
                 val result=try{
                     val p=JSONObject(args.toString()).put("routeId",route).put("deviceId",device).put("action",if(name=="find_market_products")"catalog" else "remember")
-                    val response=a.api.nativeVoice("voice-context-native",p)
+                    val response=a.requireApi().nativeVoice("voice-context-native",p)
                     if(name=="find_market_products")Api.obj("products",response.optJSONArray("products")) else Api.obj("saved",response.optBoolean("saved"))
                 }catch(_:Exception){Api.obj("error","Cannot verify public catalog now. Never invent facts.")}
                 replies.put(Api.obj("id",f.optString("id"),"name",name,"response",Api.obj("result",result)))
@@ -237,7 +237,7 @@ internal class NativeAiVoice(
         val out=speaker;speaker=null;if(out!=null)try{out.pause();out.flush();out.release()}catch(_:Exception){}
         h.audioRoute.stop();capture?.interrupt();play?.interrupt();val w=socket;socket=null;if(w!=null)try{w.close(1000,"Call ended")}catch(_:Exception){}
         if(ready&&recordStarted&&callId!=null&&owner==h.identity())try{
-            a.net.execute{try{if(owner==h.identity()&&a.api.hasSession())a.api.rpc("market_voice_call_end",Api.obj("p_call",callId,"p_outcome",outcome),true)}catch(_:Exception){}}
+            a.net.execute{try{if(owner==h.identity()&&a.requireApi().hasSession())a.requireApi().rpc("market_voice_call_end",Api.obj("p_call",callId,"p_outcome",outcome),true)}catch(_:Exception){}}
         }catch(_:Exception){}
     }
 }

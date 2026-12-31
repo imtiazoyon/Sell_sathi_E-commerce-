@@ -8,7 +8,7 @@ class MarketActivityLifecycle(private val a:MainActivity) {
     val poll=object:Runnable{
         override fun run(){
             if(!a.resumed||a.isFinishing||a.isDestroyed)return
-            if(!a.busy&&(a.nativeCalls==null||!a.nativeCalls.active())){
+            if(!a.busy&&(a.nativeCalls?.active()!=true)){
                 when(a.screen){
                     "chat"->a.refreshChat(true)
                     "threads"->if(a.admin())a.refreshSellerThreads(true)else Unit
@@ -20,11 +20,11 @@ class MarketActivityLifecycle(private val a:MainActivity) {
     }
     fun create(){
         a.api=Api(a);a.nativeCalls=NativeHumanCalls(a)
-        val interrupted=a.nativeCalls.diagnostics.interrupted()
+        val interrupted=requireNotNull(a.nativeCalls).diagnostics.interrupted()
         if(interrupted.isNotEmpty())AlertDialog.Builder(a).setTitle("Previous call interrupted")
             .setMessage("QA audio stage: $interrupted. Share only this code if the problem persists. No audio or personal details are recorded.")
             .setPositiveButton("OK",null).show()
-        if(a.api.hasSession()){
+        if(a.requireApi().hasSession()){
             a.base("store","সংযোগ করছি")
             a.text(a.content?:return,"আপনার account যাচাই করা হচ্ছে…",16,MarketActivityShell.MUTED,false)
             a.loadSnapshot(true)
@@ -68,9 +68,9 @@ class MarketActivityLifecycle(private val a:MainActivity) {
                 a.runOnUiThread{
                     if(a.isFinishing||a.isDestroyed)return@runOnUiThread
                     a.busy(false)
-                    if(a.signed()&&(!a.api.hasSession()||(e is Api.HttpError&&AuthPolicy.denied(e.status)))){
+                    if(a.signed()&&(!a.requireApi().hasSession()||(e is Api.HttpError&&AuthPolicy.denied(e.status)))){
                         a.resetAccount();a.login("login")
-                        a.toast(if(a.api.hasSession())"অ্যাক্সেস যাচাই করুন।"else "সেশন শেষ। আবার লগইন করুন।")
+                        a.toast(if(a.requireApi().hasSession())"অ্যাক্সেস যাচাই করুন।"else "সেশন শেষ। আবার লগইন করুন।")
                         return@runOnUiThread
                     }
                     if(old==a.epoch){
@@ -81,6 +81,6 @@ class MarketActivityLifecycle(private val a:MainActivity) {
         }
     }
     fun invalidateRevokedSession(){
-        if(a.signed()&&!a.api.hasSession()){a.resetAccount();a.login("login");a.toast("সেশন শেষ। আবার লগইন করুন।")}
+        if(a.signed()&&!a.requireApi().hasSession()){a.resetAccount();a.login("login");a.toast("সেশন শেষ। আবার লগইন করুন।")}
     }
 }
