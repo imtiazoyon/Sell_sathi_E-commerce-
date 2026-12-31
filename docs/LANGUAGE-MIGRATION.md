@@ -115,3 +115,7 @@ own coordinated conversion.
 ## Stage 73
 
 Actual Kotlin login/signup/verification/reset, password mask, explicit logout, verified customer/admin route and account UI. All JVM tests, previous Activity and call ABI, full unsigned SDK35, DEX, 4 ABIs, media permissions and alignment passed. No real account or physical test.
+
+## Stage 75 — native product detail
+
+Kotlin implements actual product detail UI, route and scroll preservation, share and question, SKU quantity/stock/price, reviews/spec/recommendations and cart/checkout guards. Existing JVM tests, MainActivity/Done/call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. Physical UI testing pending.
