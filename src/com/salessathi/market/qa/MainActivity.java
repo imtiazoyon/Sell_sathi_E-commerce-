@@ -34,26 +34,15 @@ public class MainActivity extends MarketActivityShell {
     JSONObject activeProduct; private byte[] pendingInvoice; private JSONObject checkoutDraft=null; private String invoiceOwner="",invoiceRole="";String sellerOrderFilter="all"; boolean checkoutFromCart=true; String detailOrigin="store"; int catalogScrollY=0; long pendingDetail=0;
     interface Done<T>{void accept(T value);}
     static final String[] DISTRICTS=AddressPolicy.DISTRICTS;
-    @Override public void onCreate(Bundle state){super.onCreate(state);api=new Api(this);nativeCalls=new NativeHumanCalls(this);String interrupted=nativeCalls.diagnostics.interrupted();if(!interrupted.isEmpty())new AlertDialog.Builder(this).setTitle("Previous call interrupted").setMessage("QA audio stage: "+interrupted+". Share only this code if the problem persists. No audio or personal details are recorded.").setPositiveButton("OK",null).show();if(api.hasSession()){base("store","সংযোগ করছি");text(content,"আপনার account যাচাই করা হচ্ছে…",16,MUTED,false);loadSnapshot(true);}else{store();loadCatalog();}}
-    @Override protected void onResume(){super.onResume();resumed=true;if(nativeCalls!=null)nativeCalls.resume();timer.removeCallbacks(poll);timer.postDelayed(poll,6000);}
-    @Override protected void onPause(){resumed=false;if(nativeCalls!=null)nativeCalls.pause();timer.removeCallbacks(poll);super.onPause();}
-    @Override protected void onDestroy(){if(nativeCalls!=null)nativeCalls.destroy();timer.removeCallbacksAndMessages(null);net.shutdown();images.shutdownNow();super.onDestroy();}
-    @Override public void onBackPressed(){if(busy){toast("কাজটি শেষ হওয়া পর্যন্ত অপেক্ষা করুন।");return;}switch(screen){
-        case "login":if(!authMode.equals("login"))login("login");else store();break;
-        case "product":backFromDetail();break;
-        case "order_detail":orders();break;
-        case "addresses":case "address_editor":account();break;
-        case "seller_coupon":sellerTab="coupons";seller();break;case "seller_editor":case "seller_variant":selectedPhoto=null;sellerTab="products";seller();break;case "seller":store();break;case "cart":case "wishlist":case "orders":case "account":case "threads":if(admin())seller();else store();break;
-        case "checkout":leaveCheckout();break;case "chat":saveChatDraft();if(admin())threads();else store();break;
-        default:new AlertDialog.Builder(this).setTitle("Market থেকে বের হবেন?").setMessage("আপনার লগইন সেশন মুছে যাবে না।").setNegativeButton("থাকুন",null).setPositiveButton("বের হই",(d,w)->finish()).show();
-    }}
-    <T> void task(Callable<T> work,Done<T> success){task(work,success,null);}
-    <T> void task(Callable<T> work,Done<T> success,Done<Exception> failure){
-        if(busy)return;busy(true);final int old=epoch;
-        net.execute(()->{try{T value=work.call();runOnUiThread(()->{if(isFinishing()||isDestroyed())return;busy(false);if(old==epoch)success.accept(value);});}
-        catch(Exception e){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;busy(false);if(signed()&&(!api.hasSession()||(e instanceof Api.HttpError&&AuthPolicy.denied(((Api.HttpError)e).status)))){resetAccount();login("login");toast(api.hasSession()?"অ্যাক্সেস যাচাই করুন।":"সেশন শেষ। আবার লগইন করুন।");return;}if(old==epoch){if(failure!=null)failure.accept(e);else{status(Api.friendly(e));toast(Api.friendly(e));}}});}});
-    }
-    void invalidateRevokedSession(){if(signed()&&!api.hasSession()){resetAccount();login("login");toast("সেশন শেষ। আবার লগইন করুন।");}}
+    private final MarketActivityLifecycle lifecycle=new MarketActivityLifecycle(this);
+    @Override public void onCreate(Bundle state){super.onCreate(state);lifecycle.create();}
+    @Override protected void onResume(){super.onResume();lifecycle.resume();}
+    @Override protected void onPause(){lifecycle.pause();super.onPause();}
+    @Override protected void onDestroy(){lifecycle.destroy();super.onDestroy();}
+    @Override public void onBackPressed(){lifecycle.back();}
+    <T> void task(Callable<T> work,Done<T> success){lifecycle.task(work,success::accept,null);}
+    <T> void task(Callable<T> work,Done<T> success,Done<Exception> failure){lifecycle.task(work,success::accept,failure==null?null:failure::accept);}
+    void invalidateRevokedSession(){lifecycle.invalidateRevokedSession();}
     void resetAccount(){if(nativeCalls!=null)nativeCalls.localFinish(false);activeProduct=null;photoCache.evictAll();query=category=sort="";limit=24;threadName="";composer=null;editorPhoto=null;photoStatus=null;messages=null;chatHint=null;catalogGrid=null;homeExtras=null;sellerInboxFilter="all";sellerInboxQuery="";sellerInboxOwner="";sellerThreads=new JSONArray();sellerThreadsLoaded=false;sellerDrafts.clear();sellerRead.clear();sellerThreadList=null;sellerUnread=null;threadDigest="";sellerSnapshot=null;sellerQuery="";sellerLimit=20;selectedPhoto=null;photoOwner="";photoEpoch=-1;sellerTab="products";sellerDays=30;checkoutDraft=null;pendingInvoice=null;invoiceOwner="";invoiceRole="";sellerOrderFilter="all";role=name=email="";authEmail="";loginTarget="store";pendingDetail=0;detailOrigin="store";catalogScrollY=0;maintenance=false;cart.clear();orders=new JSONArray();products=new JSONArray();catalogLoaded=false;catalogLoading=false;catalogError="";heroTitle="Discover more. Shop smarter.";heroSubtitle="Explore our curated catalog across 24 categories.";announcement="Catalog preview · Payments and delivery are not available";pendingKeys.clear();thread=null;chatDraft="";inboxMessages=new JSONArray();inboxCalls=new JSONArray();lastMessages="";}
     void applySnapshot(JSONObject data){String r=data.optString("role");if(!AuthPolicy.validSnapshot(r,data.optString("email"))){resetAccount();return;}
         if(!email.isEmpty()&&(!email.equalsIgnoreCase(data.optString("email"))||!role.equals(r)))resetAccount();
@@ -682,6 +671,6 @@ public class MainActivity extends MarketActivityShell {
         String scope=role,owner=email,t=buyer()?null:thread,slot="message:"+owner+":"+scope+":"+(buyer()?"own":String.valueOf(t)),finger=CheckoutPolicy.hash(words);hideKeyboard();
         task(()->{if("admin".equals(scope)&&(!SellerPolicy.admin(Api.object(api.rpc("account_snapshot",Api.obj(),true)),owner)||SellerInboxPolicy.find(SellerInboxPolicy.clean(Api.arr(api.rpc("market_chat_list",Api.obj(),true))),t)==null))throw new Api.HttpError(403,"seller_required");JSONObject old=api.pendingCheckout(slot);if(old!=null&&!CheckoutPolicy.matchingPending(old,finger))throw new PendingCheckoutException();String key=old==null?UUID.randomUUID().toString():old.optString("key");api.reserveCheckout(slot,finger,key);JSONObject v=Api.object(api.rpc("market_chat_send",Api.obj("p_thread",t,"p_text",words,"p_key",key),true));if(!InboxPolicy.confirmed(v,t,scope,words))throw new IOException("Message uncertain");api.clearCheckout(slot);return v;},v->{if(!owner.equalsIgnoreCase(email)||!scope.equals(role)||!InboxPolicy.confirmed(v,t,scope,words)){status("মেসেজ নিশ্চিত হয়নি। একই লেখা দিয়ে retry করুন।");return;}thread=v.optString("thread_id");if(words.equals(composer.getText().toString().trim()))composer.setText("");inboxMessages=InboxPolicy.merge(inboxMessages,new JSONArray().put(v));paintTimeline(true,false);status(admin()?"Human reply saved.":"মেসেজ সেভ হয়েছে। AI scheduled reply / Human support।");refreshChat(false);},e->{if(e instanceof PendingCheckoutException){status("আগের মেসেজ এখনও নিশ্চিত নয়। একই লেখা দিয়ে retry করুন, অথবা Inbox দেখে guard reset করুন।");return;}toast(Api.friendly(e));status("মেসেজ নিশ্চিত হয়নি। একই লেখা দিয়ে আবার চেষ্টা করলে একই request key থাকবে।");});
     }
-    final Runnable poll=new Runnable(){@Override public void run(){if(!resumed||isFinishing()||isDestroyed())return;if(!busy&&(nativeCalls==null||!nativeCalls.active())){if(screen.equals("chat"))refreshChat(true);else if(screen.equals("threads")&&admin())refreshSellerThreads(true);else if(screen.equals("seller")&&admin())refreshSellerOverview();}timer.postDelayed(this,6000);}};
+    final Runnable poll=lifecycle.getPoll();
     void openWeb(String suffix){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(Api.MARKET+suffix)));}catch(ActivityNotFoundException e){toast("ব্রাউজার পাওয়া যায়নি।");}}
 }

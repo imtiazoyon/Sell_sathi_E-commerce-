@@ -103,3 +103,7 @@ own coordinated conversion.
 ## Stage 66 — native Market UI shell
 - Kotlin now implements the actual shared Android screen shell, role-aware navigation, insets, theme, accessible buttons, inputs, status and progress state; existing Java feature screens inherit it as the next incremental migration boundary. Native call controls reference the same palette.
 - Actual Kotlin/Java compilation, all existing native JVM suites, inherited prior Activity member descriptors, call ABI, DEX, four native ABIs, microphone/network permissions and alignment pass. No physical UI/call, signing or install; AI remains disabled.
+
+## Stage 69 — Market native lifecycle and scoped tasks
+- Actual Kotlin orchestrates foreground native calls, poll intervals and route back, exited Activity checks, epoch-safe asynchronous callbacks and revoked-session handling. Java Activity composition retains platform superclass ordering and existing feature screens.
+- Complete unsigned SDK35 build, existing JVM suite, original MainActivity/Done/NativeHumanCalls member ABI, DEX, four ABIs, media permissions and alignment verified. No physical call, hosted authentication or AI activation.
