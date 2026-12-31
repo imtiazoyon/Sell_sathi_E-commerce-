@@ -182,3 +182,9 @@ and seller administration remain for later slices.
 ### Stage 57 — core state, UI lifecycle and password eye
 - Strict TypeScript owns the shared state initialization (cart only, legacy capability removal), renderer, busy/toast, modal/scroll/history and password visibility observer. Existing React views retain their lifecycle and private authentication data do not enter cart storage.
 - Full strict suite, direct storage test, browser auth and password masking, detail scroll on three widths, full isolated browser/SQL, private addresses and Inbox tests pass. No actual hosted authentication or production changes.
+
+## Stage 91 — final web runtime and regression audit
+
+The Market business runtime is strict TypeScript and its feature views are React, with deterministic JavaScript emitted for browser loading. The tracked runtime inventory is explicit: 56 typed source files, 39 emitted JS files, 57 small compatibility adapters/re-exports (browser dependency wiring and DOM mount), and one static hero artwork module. These are intentional compatibility boundaries, not a claim that every handwritten JS file has disappeared. HTML/CSS, SQL, tests and build tools retain their appropriate formats.
+
+Run npm run audit:runtime to check deterministic generated modules and classified tracked runtime paths. The full strict migration command, full DB + unit command, all ten migration browser suites and the five additional Inbox browser suites passed on local isolated PostgreSQL/synthetic Auth/mock provider fixtures. Coverage includes mobile/desktop storefront, auth/session, exact variants, coupons, checkout and saved addresses, engagement, deep links, shared AI demo consent, seven-second voice idle, output routing, call summaries, two-browser WebRTC with fake microphones, bidirectional messaging and no cross-tenant access. No real providers or live customer data were used. Physical handset sound and signed APK installation remain pending.
