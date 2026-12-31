@@ -112,96 +112,17 @@ public class MainActivity extends MarketActivityShell {
     @Override public void cart(){cartScreen.show();}
     void renderCart(String error){cartScreen.render(error);}
     JSONArray lines(Map<Long,Integer> selection){return cartScreen.lines(selection);}
-    void leaveCheckout(){if(checkoutDraft!=null){checkoutDraft=null;inbox();return;}if(checkoutFromCart)cart();else if(activeProduct!=null)detail(activeProduct.optLong("id"));else store();}
-    void checkout(LinkedHashMap<Long,Integer> selection,boolean clearCart){checkoutDraft=null;
-        if(!buyer()||maintenance){toast("Checkout এখন পাওয়া যাচ্ছে না।");return;}
-        if(!clearCart&&selection.size()!=1){toast("Buy Now-এ একটিমাত্র পণ্য নির্বাচন করুন।");return;}
-        final JSONArray expected;try{expected=lines(selection);}catch(Exception e){toast("Cart বা stock বদলেছে। আবার পণ্য দেখুন।");return;}
-        final String owner=email;
-        task(this::freshBuyerCatalog,data->{
-          if(!applyCartFresh(data,owner))return;
-          try{JSONArray updated=lines(selection);JSONArray accountLines=CartPolicy.lines(data.optJSONObject("account").optJSONArray("products"),selection);
-            if(!CartPolicy.sameLines(expected,updated)||!CartPolicy.sameLines(updated,accountLines)||maintenance)throw new IllegalArgumentException();
-            checkoutFromCart=clearCart;renderCheckout(selection,clearCart);
-          }catch(Exception changed){toast("দাম, ভ্যারিয়েন্ট বা স্টক বদলেছে। নতুন তথ্য দেখে আবার চেষ্টা করুন।");if(clearCart)renderCart("");else if(activeProduct!=null&&ProductPolicy.active(product(activeProduct.optLong("id"))))detail(activeProduct.optLong("id"));else store();}
-        },e->{status(Api.friendly(e));toast("দাম ও স্টক যাচাই হয়নি; Checkout করা যাবে না।");});
-    }
-    void reviewDraft(JSONObject draft){
-        if(!buyer()||!DraftPolicy.valid(draft,java.time.Instant.now())){toast("Draft expired or unavailable. Ask AI again.");return;}String owner=email;long did=draft.optLong("id");saveChatDraft();
-        task(()->{JSONObject profile=freshBuyerCatalog();JSONObject history=Api.object(api.rpc("market_chat_history",Api.obj("p_thread",null,"p_before",null),true));JSONObject current=DraftPolicy.find(history.optJSONArray("messages"),did);return Api.obj("profile",profile,"draft",current);},r->{
-          JSONObject profile=r.optJSONObject("profile"),d=r.optJSONObject("draft");if(!DraftPolicy.valid(d,java.time.Instant.now())||!DraftPolicy.same(draft,d)){toast("Draft বদলেছে বা মেয়াদ শেষ। আবার AI-কে বলুন।");refreshChat(false);return;}if(!applyCartFresh(profile,owner))return;
-          try{LinkedHashMap<Long,Integer> selection=DraftPolicy.selection(d);JSONArray current=lines(selection);if(!DraftPolicy.sameLines(d.optJSONArray("items"),current)||!CartPolicy.sameLines(current,CartPolicy.lines(profile.optJSONObject("account").optJSONArray("products"),selection))||maintenance)throw new IllegalArgumentException();checkoutDraft=d;checkoutFromCart=false;renderCheckout(selection,false);}catch(Exception e){checkoutDraft=null;toast("দাম, stock বা variant বদলেছে। নতুন draft চান।");}
-        },e->toast("Draft যাচাই করা যায়নি। আবার চেষ্টা করুন।"));
-    }
-    void renderCheckout(LinkedHashMap<Long,Integer> selection,boolean clearCart){if(!buyer()||maintenance){toast("Checkout এখন পাওয়া যাচ্ছে না।");return;}
-        JSONArray items;try{items=lines(selection);}catch(Exception e){toast("Cart বা stock বদলেছে। আবার পণ্য দেখুন।");return;}
-        final JSONObject aiDraft=checkoutDraft;base("checkout",aiDraft!=null?"AI order draft · Sample COD":clearCart?"Checkout · নমুনা":"Buy Now · নমুনা");button(content,"← ফিরে যান",false,this::leaveCheckout);if(!clearCart)text(content,aiDraft!=null?"AI-এর প্রস্তাব · শুধু নিচের নির্বাচিত পণ্য · আপনার cart অপরিবর্তিত থাকবে।":"শুধু নির্বাচিত পণ্যটি · আপনার cart অপরিবর্তিত থাকবে।",14,MUTED,false);
-        LinearLayout c=card(content);text(c,"১. নমুনা ডেলিভারি ঠিকানা",18,TEXT,true);text(c,"পরীক্ষার জন্য কেবল নমুনা তথ্য ব্যবহার করুন।",14,RED,false);
-        AddressFields form=new AddressFields(c,null);final JSONObject[] chosen={null};final boolean[] applying={false},addressNeedsReview={false};
-        TextView savedHint=text(c,"কোনো saved address নির্বাচিত নয়; নিজে তথ্য লিখতে পারেন।",13,MUTED,false);
-        form.watch(()->{if(!applying[0]&&addressNeedsReview[0]){addressNeedsReview[0]=false;savedHint.setText("Manual address · পরিবর্তিত তথ্য যাচাই করুন।");}if(!applying[0]&&chosen[0]!=null&&!AddressPolicy.sameAddress(form.values(),chosen[0].optJSONObject("address"))){chosen[0]=null;savedHint.setText("তথ্য পরিবর্তন করেছেন; এটি এখন manual address।");}});
-        button(c,"Saved address নির্বাচন (ঐচ্ছিক)",false,()->task(this::readAddresses,list->{
-          if(list.length()==0){toast("কোনো saved address নেই। নিজে লিখুন।");return;}List<JSONObject> records=AddressPolicy.list(list);String[] labels=new String[records.size()];for(int i=0;i<records.size();i++){JSONObject r=records.get(i);JSONObject ad=r.optJSONObject("address");labels[i]=str(r,"label")+" · "+str(ad,"district")+" / "+str(ad,"area");}
-          new AlertDialog.Builder(this).setTitle("একটি নমুনা ঠিকানা বাছুন").setItems(labels,(d,i)->{JSONObject r=records.get(i);applying[0]=true;form.fill(r.optJSONObject("address"));chosen[0]=r;addressNeedsReview[0]=false;applying[0]=false;savedHint.setText("নির্বাচিত: "+str(r,"label")+" · তথ্য যাচাই করুন।");}).setNegativeButton("Cancel",null).show();
-        }));
-        button(c,"Manual address / Clear selection",false,()->{chosen[0]=null;addressNeedsReview[0]=false;savedHint.setText("Manual address · কোনো saved address নির্বাচিত নয়।");});
-        LinearLayout payment=card(content);text(payment,"২. Payment method · preview only",18,TEXT,true);
-        RadioGroup methods=new RadioGroup(this);methods.setOrientation(RadioGroup.VERTICAL);RadioButton cod=new RadioButton(this),online=new RadioButton(this);cod.setId(View.generateViewId());online.setId(View.generateViewId());cod.setText("Cash on Delivery (Sample COD)");online.setText("Online payment simulation");methods.addView(cod,new RadioGroup.LayoutParams(M,W));methods.addView(online,new RadioGroup.LayoutParams(M,W));methods.check(cod.getId());if(aiDraft!=null){online.setVisibility(View.GONE);online.setEnabled(false);}section(payment,methods);
-        LinearLayout simulation=col();text(simulation,"Simulate result · কোনো payment credentials নয়",14,MUTED,true);Spinner resultChoice=new Spinner(this);String[] outcomes={"approved","declined","cancelled"};resultChoice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Approved (simulation)","Declined (simulation)","Cancelled (simulation)"}));section(simulation,resultChoice);section(payment,simulation);simulation.setVisibility(View.GONE);
-        LinearLayout summary=card(content);text(summary,"৩. অর্ডার সারাংশ",18,TEXT,true);long sum=0;for(JSONObject item:rows(items)){JSONObject p=product(item.optLong("id"));long subtotal=item.optLong("price")*item.optInt("quantity");sum+=subtotal;text(summary,str(p,"title")+" · SKU #"+item.optLong("id")+(variant(p).isEmpty()?"":" · "+variant(p))+" × "+item.optInt("quantity")+" · "+money(subtotal),14,TEXT,false);}
-        final long subtotal=sum;final JSONObject[] quote={null};final String[] method={CheckoutPolicy.COD};text(summary,"পণ্যের মোট "+money(subtotal),17,TEXT,true);
-        LinearLayout couponArea=col();EditText coupon=input(couponArea,"Sample coupon (optional, demo COD)","CODE",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,20);coupon.setSaveEnabled(false);coupon.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        TextView couponMessage=text(couponArea,"Seller-issued coupons apply to subtotal, not delivery.",13,MUTED,false);LinearLayout couponActions=row();section(couponArea,couponActions);section(summary,couponArea);
-        TextView total=text(summary,"মোট: জেলা নির্বাচন করুন",20,DEEP,true);CheckBox ack=new CheckBox(this);ack.setText("আমি বুঝেছি, কোনো বাস্তব টাকা/শিপমেন্ট নয়");
-        Runnable update=()->{boolean isOnline=CheckoutPolicy.ONLINE.equals(method[0]);simulation.setVisibility(isOnline?View.VISIBLE:View.GONE);couponArea.setVisibility(isOnline?View.GONE:View.VISIBLE);
-           long fee=CheckoutPolicy.fee(method[0],form.districtName()),discount=CheckoutPolicy.discount(method[0],quote[0]),amount=CheckoutPolicy.total(method[0],form.districtName(),subtotal,quote[0]);
-           total.setText(amount<0?"মোট: জেলা নির্বাচন করুন":(isOnline?"Online simulation · delivery fee excluded":"ডেলিভারি "+money(fee)+" · ছাড় "+money(discount))+"\nনমুনা মোট "+money(amount));
-           couponMessage.setText(quote[0]!=null?"Applied "+quote[0].optString("coupon_code")+". Server-quoted sample discount.":val(coupon).isEmpty()?"Seller-issued coupons apply to subtotal, not delivery.":"Apply or remove coupon before checkout.");
-        };
-        form.onDistrict=update;update.run();
-        methods.setOnCheckedChangeListener((g,id)->{method[0]=id==online.getId()?CheckoutPolicy.ONLINE:CheckoutPolicy.COD;quote[0]=null;if(CheckoutPolicy.ONLINE.equals(method[0]))coupon.setText("");ack.setChecked(false);update.run();});
-        resultChoice.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> a){}public void onItemSelected(AdapterView<?> a,View v,int i,long id){ack.setChecked(false);}});
-        coupon.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){quote[0]=null;ack.setChecked(false);update.run();}public void afterTextChanged(Editable e){}});
-        weighted(couponActions,btn("Apply",true,()->{String code=CheckoutPolicy.code(val(coupon));if(!CheckoutPolicy.COD.equals(method[0])||!CheckoutPolicy.codeValid(code)){toast("সঠিক COD coupon code দিন।");return;}quote[0]=null;update.run();task(()->Api.object(api.rpc("account_coupon_quote",Api.obj("p_code",code,"p_items",items),true)),q->{if(CheckoutPolicy.COD.equals(method[0])&&code.equals(CheckoutPolicy.code(val(coupon)))&&CheckoutPolicy.quoteValid(q,code,subtotal)){quote[0]=q;ack.setChecked(false);update.run();toast("নমুনা কুপন প্রয়োগ হয়েছে।");}else{quote[0]=null;update.run();toast("কুপন যাচাই হয়নি।");}});}));
-        weighted(couponActions,btn("Remove",false,()->{quote[0]=null;coupon.setText("");ack.setChecked(false);update.run();}));
-        text(summary,"COD: Dhaka ৳60, অন্য জেলা ৳120। Online simulation: delivery fee নেই। কোনো actual payment বা shipment নয়।",13,MUTED,false);section(summary,ack);
-        button(summary,"নমুনা অর্ডার নিশ্চিত করুন",true,()->{
-            hideKeyboard();JSONObject address=form.values();
-            if(addressNeedsReview[0]){toast("নতুন saved address বাছুন, অথবা Manual address চাপ দিয়ে পুনরায় যাচাই করুন।");return;}
-            if(!AddressPolicy.valid(address)||!ack.isChecked()){toast("নমুনা ঠিকানা ও সম্মতি যাচাই করুন।");return;}
-            if(chosen[0]!=null&&!AddressPolicy.sameAddress(address,chosen[0].optJSONObject("address")))chosen[0]=null;
-            final JSONObject selectedAddress=chosen[0];final String pay=method[0],sim=outcomes[resultChoice.getSelectedItemPosition()];
-            if(CheckoutPolicy.ONLINE.equals(pay)&&!CheckoutPolicy.approved(pay,sim)){toast("Payment simulation "+sim+". কোনো order তৈরি হয়নি।");return;}
-            if(CheckoutPolicy.COD.equals(pay)&&!val(coupon).isEmpty()&&!CheckoutPolicy.quoteValid(quote[0],val(coupon),subtotal)){toast("কুপন যাচাই করুন অথবা মুছে ফেলুন।");return;}
-            final JSONObject selectedQuote=CheckoutPolicy.COD.equals(pay)?quote[0]:null;final JSONObject payload;
-            try{payload=CheckoutPolicy.payload(items,address,pay,sim,selectedQuote,true);}catch(Exception invalid){toast("Checkout যাচাই করুন।");return;}
-            String fingerprint=CheckoutPolicy.hash((aiDraft==null?"":("chat-draft:"+aiDraft.optLong("id")+":"))+payload.toString());final String buyerEmail=email;
-            new AlertDialog.Builder(this).setTitle("Preview order তৈরি করবেন?").setMessage((CheckoutPolicy.ONLINE.equals(pay)?"Online payment simulation (approved)":"Sample COD")+" · "+money(CheckoutPolicy.total(pay,form.districtName(),subtotal,selectedQuote))+". কোনো বাস্তব টাকা বা delivery নয়।").setNegativeButton("না",null).setPositiveButton("হ্যাঁ",(d,w)->task(()->{
-              JSONObject pending=api.pendingCheckout(buyerEmail);boolean replay=pending!=null;if(replay&&!CheckoutPolicy.matchingPending(pending,fingerprint))throw new PendingCheckoutException();
-              String key=replay?pending.optString("key"):UUID.randomUUID().toString();
-              JSONObject fresh=freshBuyerCatalog();JSONObject acc=fresh.optJSONObject("account");if(!CartPolicy.sameOwner("buyer",buyerEmail,acc.optString("role"),acc.optString("email"))||(acc.optJSONObject("settings")!=null&&acc.optJSONObject("settings").optBoolean("maintenance")))throw new Api.HttpError(403,"checkout_unavailable");
-              JSONArray updated=CartPolicy.lines(fresh.optJSONArray("public_catalog"),selection),accountLines=CartPolicy.lines(acc.optJSONArray("products"),selection);if(!CartPolicy.sameLines(items,updated)||!CartPolicy.sameLines(updated,accountLines))throw new IllegalArgumentException("Price or stock changed");
-              if(aiDraft!=null){JSONObject h=Api.object(api.rpc("market_chat_history",Api.obj("p_thread",null,"p_before",null),true));JSONObject d2=DraftPolicy.find(h.optJSONArray("messages"),aiDraft.optLong("id"));if(!DraftPolicy.valid(d2,java.time.Instant.now())||!DraftPolicy.same(aiDraft,d2)||!CheckoutPolicy.COD.equals(pay))throw new IllegalArgumentException("Draft expired or changed");}
-              if(selectedAddress!=null&&!AddressPolicy.current(selectedAddress,readAddresses()))throw new StaleAddressException();
-              if(selectedQuote!=null&&!replay){JSONObject freshQuote=Api.object(api.rpc("account_coupon_quote",Api.obj("p_code",selectedQuote.optString("coupon_code"),"p_items",items),true));if(!CheckoutPolicy.sameQuote(selectedQuote,freshQuote,selectedQuote.optString("coupon_code"),subtotal))throw new StaleCouponException();}
-              api.reserveCheckout(buyerEmail,fingerprint,key);
-              JSONObject response;try{response=aiDraft!=null?Api.object(api.rpc("market_chat_order_confirm",Api.obj("p_draft",aiDraft.optLong("id"),"p_form",DraftPolicy.form(payload),"p_key",key),true)):Api.object(api.rpc("account_action",Api.obj("p_action","checkout","p_data",payload,"p_key",key),true));}catch(Api.HttpError err){if(CheckoutPolicy.deterministicRejection(err.status)&&!replay)api.clearCheckout(buyerEmail);throw err;}
-              if(response.optLong("order_id",0)<1)throw new IOException("Unconfirmed order");try{api.clearCheckout(buyerEmail);}catch(IOException ignored){}return response;
-            },r->{checkoutDraft=null;if(clearCart){for(Long id:selection.keySet())cart.remove(id);}toast("নমুনা অর্ডার #"+r.optLong("order_id")+" তৈরি হয়েছে।");orders();},e->{
-              if(e instanceof PendingCheckoutException){toast("আগের order নিশ্চিত হয়নি। Orders দেখে যাচাই করুন; নতুন order এখন বন্ধ।");showPendingRecovery(buyerEmail);return;}
-              if(e instanceof StaleCouponException){quote[0]=null;ack.setChecked(false);update.run();toast("Coupon বদলেছে। আবার Apply করুন। কোনো order তৈরি হয়নি।");return;}
-              if(e instanceof StaleAddressException){chosen[0]=null;addressNeedsReview[0]=true;savedHint.setText("Saved address বদলেছে বা মুছে গেছে। নতুন ঠিকানা বাছুন অথবা manual details পুনরায় যাচাই করুন।");toast("ঠিকানা বদলেছে; কোনো নতুন order তৈরি হয়নি।");return;}
-              ack.setChecked(false);update.run();toast("অর্ডার নিশ্চিত হয়নি। আগে Orders চেক করুন; একই preview পুনরায় দিলে একই request key ব্যবহৃত হবে।");status(Api.friendly(e));
-            })).show();
-        });
-        button(summary,"Review orders if a previous preview is pending",false,()->showPendingRecovery(email));
-    }
+    private final MarketCheckoutScreen checkoutScreen=new MarketCheckoutScreen(this);
+    JSONObject checkoutDraftValue(){return checkoutDraft;}
+    void setCheckoutDraftValue(JSONObject value){checkoutDraft=value;}
+    void leaveCheckout(){checkoutScreen.leave();}
+    void checkout(LinkedHashMap<Long,Integer> selection,boolean clearCart){checkoutScreen.checkout(selection,clearCart);}
+    void reviewDraft(JSONObject draft){checkoutScreen.reviewDraft(draft);}
+    void renderCheckout(LinkedHashMap<Long,Integer> selection,boolean clearCart){checkoutScreen.render(selection,clearCart);}
     static class PendingCheckoutException extends Exception {private static final long serialVersionUID=1L;}
     static class StaleCouponException extends Exception {private static final long serialVersionUID=1L;}
-    void showPendingRecovery(String owner){
-      if(!buyer()||!email.equalsIgnoreCase(owner))return;new AlertDialog.Builder(this).setTitle("আগের order যাচাই করুন").setMessage("একই preview retry করলে একই request key ব্যবহৃত হবে। আগে অর্ডারের তালিকায় দেখে নিশ্চিত করুন। শুধু order হয়নি জেনে pending guard মুছুন; ভুলে মুছলে duplicate preview order হতে পারে।").setNegativeButton("Cancel",null).setNeutralButton("View orders",(d,w)->orders()).setPositiveButton("আমি যাচাই করেছি",(d,w)->new AlertDialog.Builder(this).setTitle("আগের order হয়নি নিশ্চিত?").setMessage("শুধু Orders দেখে নিশ্চিত হওয়ার পর guard মুছুন।").setNegativeButton("না",null).setPositiveButton("Guard মুছুন",(a,b)->task(()->{api.clearCheckout(owner);return true;},v->toast("আগের pending guard মুছে গেছে।"))).show()).show();
-    }
-    String requestKey(String finger){String old=pendingKeys.get(finger);if(old!=null)return old;String k=UUID.randomUUID().toString();pendingKeys.put(finger,k);return k;}
+    void showPendingRecovery(String owner){checkoutScreen.showPendingRecovery(owner);}
+    String requestKey(String finger){return checkoutScreen.requestKey(finger);}
     static class StaleAddressException extends Exception { private static final long serialVersionUID=1L; }
     private final MarketAddressScreen addressScreen=new MarketAddressScreen(this);
     JSONArray readAddresses()throws Exception{return addressScreen.read();}
