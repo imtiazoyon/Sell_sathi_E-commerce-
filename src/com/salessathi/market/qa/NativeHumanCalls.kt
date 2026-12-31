@@ -104,8 +104,8 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
         owner=identity();role=a.role;adultConsent=false;sharedConsent=false;thread=if(a.buyer())null else requested;caller=true;state="ready"
         show(if(a.buyer())"SalesSathi Support" else a.threadName,"Human internet call · no recording. 10-second human wait for buyers; AI voice unavailable in this build.")
         if(a.buyer()&&NativeAiVoice.APPROVED){
-            val adult=CheckBox(a);adult.text="আমি ১৮+ পরীক্ষক। ১০ সেকেন্ডে Human না ধরলে Google Gemini free voice demo। Audio Google-এর উন্নয়ন/মানব পর্যালোচনায় ব্যবহৃত হতে পারে। ব্যক্তিগত/OTP/অর্ডার/পেমেন্ট তথ্য বলব না।";adult.setTextColor(MainActivity.WHITE)
-            val shared=CheckBox(a);shared.text="Optional: ৩০ দিন পর্যন্ত সর্বোচ্চ ৩টি পাবলিক SKU ও সাধারণ বিষয় মনে রাখবে; পূর্ণ চ্যাট নয়।";shared.setTextColor(MainActivity.WHITE);shared.isEnabled=false
+            val adult=CheckBox(a);adult.text="আমি ১৮+ পরীক্ষক। ১০ সেকেন্ডে Human না ধরলে Google Gemini free voice demo। Audio Google-এর উন্নয়ন/মানব পর্যালোচনায় ব্যবহৃত হতে পারে। ব্যক্তিগত/OTP/অর্ডার/পেমেন্ট তথ্য বলব না।";adult.setTextColor(MarketActivityShell.WHITE)
+            val shared=CheckBox(a);shared.text="Optional: ৩০ দিন পর্যন্ত সর্বোচ্চ ৩টি পাবলিক SKU ও সাধারণ বিষয় মনে রাখবে; পূর্ণ চ্যাট নয়।";shared.setTextColor(MarketActivityShell.WHITE);shared.isEnabled=false
             adultBox=adult;sharedBox=shared;adult.setOnCheckedChangeListener{_,b->shared.isEnabled=b;if(!b)shared.isChecked=false};pane?.addView(adult,4);pane?.addView(shared,5)
         }
         positive?.apply{text="Call";visibility=View.VISIBLE;setOnClickListener{permission()}}
@@ -122,8 +122,8 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
         val controls=routeControls?:return;val route=routeStatus?:return;if(dialog==null)return
         val active=audioRoute.running;controls.visibility=if(active)View.VISIBLE else View.GONE;route.visibility=if(active)View.VISIBLE else View.GONE;if(!active)return
         route.text=audioRoute.status();route.contentDescription=audioRoute.status()
-        speakerButton?.apply{isEnabled=audioRoute.hasSpeaker;contentDescription="Loudspeaker"+if(audioRoute.hasSpeaker)"" else " unavailable";isSelected=AudioRoutePolicy.success(AudioRoutePolicy.SPEAKER,audioRoute.actual,audioRoute.confirmed);background=a.bg(if(isSelected)MainActivity.CHAT_GREEN else 0xff475569.toInt(),12)}
-        earpieceButton?.apply{isEnabled=audioRoute.hasEarpiece;contentDescription="Handset earpiece"+if(audioRoute.hasEarpiece)"" else " unavailable";isSelected=AudioRoutePolicy.success(AudioRoutePolicy.EARPIECE,audioRoute.actual,audioRoute.confirmed);background=a.bg(if(isSelected)MainActivity.CHAT_GREEN else 0xff475569.toInt(),12)}
+        speakerButton?.apply{isEnabled=audioRoute.hasSpeaker;contentDescription="Loudspeaker"+if(audioRoute.hasSpeaker)"" else " unavailable";isSelected=AudioRoutePolicy.success(AudioRoutePolicy.SPEAKER,audioRoute.actual,audioRoute.confirmed);background=a.bg(if(isSelected)MarketActivityShell.CHAT_GREEN else 0xff475569.toInt(),12)}
+        earpieceButton?.apply{isEnabled=audioRoute.hasEarpiece;contentDescription="Handset earpiece"+if(audioRoute.hasEarpiece)"" else " unavailable";isSelected=AudioRoutePolicy.success(AudioRoutePolicy.EARPIECE,audioRoute.actual,audioRoute.confirmed);background=a.bg(if(isSelected)MarketActivityShell.CHAT_GREEN else 0xff475569.toInt(),12)}
         systemButton?.background=a.bg(0xff475569.toInt(),12)
     }
     fun permission(){
@@ -156,16 +156,16 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
     }
     fun `object`(o:Any?):JSONObject?=o as? JSONObject
     fun show(title:String?,subtitle:String){
-        dialog?.dismiss();val d=Dialog(a);dialog=d;val box=a.col();pane=box;box.setPadding(a.dp(22f),a.dp(22f),a.dp(22f),a.dp(18f));box.background=a.bg(MainActivity.DARK,20)
+        dialog?.dismiss();val d=Dialog(a);dialog=d;val box=a.col();pane=box;box.setPadding(a.dp(22f),a.dp(22f),a.dp(22f),a.dp(18f));box.background=a.bg(MarketActivityShell.DARK,20)
         a.text(box,"SALESSATHI CALL",13,0xffffdcba.toInt(),true).gravity=Gravity.CENTER
-        a.text(box,"☎",48,MainActivity.WHITE,true).gravity=Gravity.CENTER
-        a.text(box,title,22,MainActivity.WHITE,true).gravity=Gravity.CENTER
+        a.text(box,"☎",48,MarketActivityShell.WHITE,true).gravity=Gravity.CENTER
+        a.text(box,title,22,MarketActivityShell.WHITE,true).gravity=Gravity.CENTER
         a.text(box,subtitle,13,0xffe2e8f0.toInt(),false).gravity=Gravity.CENTER
-        clock=a.text(box,"00:00",34,MainActivity.WHITE,true).apply{gravity=Gravity.CENTER}
+        clock=a.text(box,"00:00",34,MarketActivityShell.WHITE,true).apply{gravity=Gravity.CENTER}
         status=a.text(box,"Ready",14,0xffe2e8f0.toInt(),true).apply{gravity=Gravity.CENTER}
         diagnosticView=a.text(box,"QA audio stage: READY",11,0xffe2e8f0.toInt(),false).apply{gravity=Gravity.CENTER}
         lastDiagnostic="";stage("READY")
-        val accept=plain("Accept",MainActivity.CHAT_GREEN);positive=accept;a.section(box,accept);accept.visibility=View.GONE
+        val accept=plain("Accept",MarketActivityShell.CHAT_GREEN);positive=accept;a.section(box,accept);accept.visibility=View.GONE
         val muteControl=plain("Mute",0xff475569.toInt());mute=muteControl;a.section(box,muteControl);muteControl.visibility=View.GONE
         muteControl.setOnClickListener{val t=track;if(t!=null){muted=!muted;try{t.setEnabled(!muted);muteControl.text=if(muted)"Unmute" else "Mute"}catch(_:Throwable){failAudio("CALLBACK_ERROR","Mute change failed")}}}
         val controls=a.row();routeControls=controls
@@ -176,11 +176,11 @@ internal class NativeHumanCalls(@JvmField val a:MainActivity) {
         routeStatus=a.text(box,"Audio route · device default",12,0xffe2e8f0.toInt(),false).apply{gravity=Gravity.CENTER;visibility=View.GONE}
         controls.visibility=View.GONE
         speaker.setOnClickListener{audioRoute.select(AudioRoutePolicy.SPEAKER)};ear.setOnClickListener{audioRoute.select(AudioRoutePolicy.EARPIECE)};sys.setOnClickListener{audioRoute.select(AudioRoutePolicy.UNKNOWN)}
-        val endControl=plain("End call",MainActivity.RED);end=endControl;a.section(box,endControl)
+        val endControl=plain("End call",MarketActivityShell.RED);end=endControl;a.section(box,endControl)
         endControl.setOnClickListener{if(state=="incoming"){ignored.add(id);finish("decline","Declined.",false)}else finish(if(id==null)null else "end","Call ended.",false)}
         d.setContentView(box);d.setCancelable(false);d.show();d.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);setLayout(minOf(a.resources.displayMetrics.widthPixels-a.dp(24f),a.dp(440f)),ViewGroup.LayoutParams.WRAP_CONTENT)}
     }
-    fun plain(label:String,color:Int):Button=Button(a).apply{text=label;setAllCaps(false);setTextColor(MainActivity.WHITE);minHeight=a.dp(48f);background=a.bg(color,12)}
+    fun plain(label:String,color:Int):Button=Button(a).apply{text=label;setAllCaps(false);setTextColor(MarketActivityShell.WHITE);minHeight=a.dp(48f);background=a.bg(color,12)}
     fun incoming(r:JSONObject){
         id=r.optString("id");thread=r.optString("thread_id");caller=false;row=r;state="incoming";deadline=SystemClock.elapsedRealtime()+HumanCallPolicy.duration(r,"ring_until")
         val known=if(a.admin())SellerInboxPolicy.find(a.sellerThreads,thread) else null

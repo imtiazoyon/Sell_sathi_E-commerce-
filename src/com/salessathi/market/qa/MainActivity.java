@@ -19,20 +19,17 @@ import java.net.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-public class MainActivity extends Activity {
-    static final int ORANGE=0xffef651c,DEEP=0xffd94b0e,DARK=0xff172437,TEXT=0xff192638,MUTED=0xff657184,BG=0xfff5f6f8,WHITE=0xffffffff,RED=0xffa91d2f,LINE=0xffe5e7eb,SECONDARY=0xfffff0e5,CHAT_GREEN=0xff168352;
-    static final int M=LinearLayout.LayoutParams.MATCH_PARENT,W=LinearLayout.LayoutParams.WRAP_CONTENT;
+public class MainActivity extends MarketActivityShell {
     final ExecutorService net=Executors.newSingleThreadExecutor(), images=Executors.newFixedThreadPool(3);
     final Handler timer=new Handler(Looper.getMainLooper());
     final LruCache<String,Bitmap> photoCache=new LruCache<String,Bitmap>(12*1024*1024){@Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}};
-    NativeHumanCalls nativeCalls; Api api; LinearLayout root, content, catalogGrid, homeExtras, messages; ScrollView scroll; TextView status, chatHint; ProgressBar progress;
+    NativeHumanCalls nativeCalls; Api api; LinearLayout catalogGrid, homeExtras, messages; TextView chatHint;
     String authMode="login",loginTarget="store",authEmail="";
     String sellerInboxFilter="all",sellerInboxQuery="",sellerInboxOwner="";JSONArray sellerThreads=new JSONArray();boolean sellerThreadsLoaded=false;final Map<String,String> sellerDrafts=new HashMap<>();final Map<String,Long> sellerRead=new HashMap<>();LinearLayout sellerThreadList;TextView sellerUnread;String threadDigest="";String sellerQuery="";int sellerLimit=20;String selectedPhoto=null,photoOwner="";int photoEpoch=-1;ImageView editorPhoto;TextView photoStatus;String sellerTab="products";int sellerDays=30;JSONObject sellerSnapshot=null;
-    String screen="store",role="",name="",email="",query="",category="",sort="",thread=null,threadName="",chatDraft="";
+    String name="",email="",query="",category="",sort="",thread=null,threadName="",chatDraft="";
     String heroTitle="Discover more. Shop smarter.",heroSubtitle="Explore our curated catalog across 24 categories.",announcement="Catalog preview · Payments and delivery are not available",catalogError="";boolean catalogLoaded=false,catalogLoading=false;
-    int epoch=0,limit=24; boolean busy=false,maintenance=false,resumed=false;
+    int limit=24; boolean maintenance=false,resumed=false;
     JSONArray products=new JSONArray(), orders=new JSONArray();
-    final LinkedHashMap<Long,Integer> cart=new LinkedHashMap<>();
     final HashMap<String,String> pendingKeys=new HashMap<>();
     JSONObject activeProduct; private byte[] pendingInvoice; private JSONObject checkoutDraft=null; private String invoiceOwner="",invoiceRole="";String sellerOrderFilter="all"; boolean checkoutFromCart=true; String detailOrigin="store"; int catalogScrollY=0; long pendingDetail=0;
     interface Done<T>{void accept(T value);}
@@ -50,59 +47,6 @@ public class MainActivity extends Activity {
         case "checkout":leaveCheckout();break;case "chat":saveChatDraft();if(admin())threads();else store();break;
         default:new AlertDialog.Builder(this).setTitle("Market থেকে বের হবেন?").setMessage("আপনার লগইন সেশন মুছে যাবে না।").setNegativeButton("থাকুন",null).setPositiveButton("বের হই",(d,w)->finish()).show();
     }}
-    GradientDrawable outlined(int color,int r,int stroke){GradientDrawable d=bg(color,r);d.setStroke(dp(1),stroke);return d;}
-    int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    boolean buyer(){return "buyer".equals(role);}
-    boolean admin(){return "admin".equals(role);}
-    boolean signed(){return buyer()||admin();}
-    GradientDrawable bg(int color,int r){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));return d;}
-    LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    void section(LinearLayout parent,View v){LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(M,W);a.setMargins(0,0,0,dp(10));parent.addView(v,a);}
-    TextView text(LinearLayout p,String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(dp(2),1f);if(bold)t.setTypeface(null,Typeface.BOLD);p.addView(t,new LinearLayout.LayoutParams(M,W));return t;}
-    Button btn(String title,boolean primary,Runnable action){Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setTextSize(14);b.setTextColor(primary?WHITE:DEEP);b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22000000),bg(primary?ORANGE:SECONDARY,6),null));b.setMinimumHeight(dp(48));b.setMinHeight(dp(48));b.setPadding(dp(9),dp(7),dp(9),dp(7));b.setOnClickListener(v->{if(!busy)action.run();else toast("অপেক্ষা করুন…");});return b;}
-    void button(LinearLayout parent,String title,boolean primary,Runnable action){section(parent,btn(title,primary,action));}
-    void weighted(LinearLayout p,View v){LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(0,W,1);a.setMargins(dp(3),dp(2),dp(3),dp(2));p.addView(v,a);}
-    LinearLayout card(LinearLayout p){LinearLayout c=col();c.setPadding(dp(16),dp(14),dp(16),dp(14));c.setBackground(outlined(WHITE,12,LINE));section(p,c);return c;}
-    EditText input(LinearLayout parent,String label,String hint,int type,int max){text(parent,label,13,MUTED,true);EditText e=new EditText(this);e.setHint(hint);e.setTextSize(16);e.setSingleLine(true);e.setInputType(type);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});e.setPadding(dp(12),dp(8),dp(12),dp(8));e.setMinHeight(dp(48));e.setTextColor(TEXT);e.setHintTextColor(MUTED);e.setBackground(outlined(WHITE,8,0xffd9dfe7));section(parent,e);return e;}
-    String val(EditText e){return e.getText().toString().trim();}
-    void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    void hideKeyboard(){View v=getCurrentFocus();if(v!=null){((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();}}
-    void base(String page,String title){
-        screen=page;epoch++;setContentView(R.layout.market_shell);
-        root=findViewById(R.id.market_root);content=findViewById(R.id.market_content);scroll=findViewById(R.id.market_scroll);
-        progress=findViewById(R.id.market_progress);status=findViewById(R.id.market_status);
-        // The platform handles insets; keep the shell controls outside system bars.
-        root.setOnApplyWindowInsetsListener((v,i)->{if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets x=i.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());v.setPadding(x.left,x.top,x.right,x.bottom);}else{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());}return i;});
-        root.requestApplyInsets();
-        LinearLayout top=findViewById(R.id.top_header);
-        LinearLayout branding=row();
-        TextView logo=new TextView(this);logo.setText("S");logo.setTextSize(25);logo.setTextColor(ORANGE);logo.setTypeface(null,Typeface.BOLD);logo.setGravity(Gravity.CENTER);logo.setBackground(bg(WHITE,10));branding.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));
-        LinearLayout word=col();word.setPadding(dp(9),0,0,0);TextView mark=text(word,"salessathi",23,WHITE,true);mark.setLetterSpacing(-.04f);TextView caption=text(word,"M A R K E T",9,0xffffe3cd,true);branding.addView(word,new LinearLayout.LayoutParams(0,W,1));
-        TextView currency=new TextView(this);currency.setText("BDT · ৳");currency.setTextSize(12);currency.setTextColor(WHITE);branding.addView(currency,new LinearLayout.LayoutParams(W,W));
-        section(top,branding);
-        if(page.equals("chat")||page.equals("threads")){
-           top.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff5dbb82,0xff2b8669}));
-           root.setBackgroundColor(0xffedf3e8);
-        }
-        text(top,title,19,WHITE,true);
-        progress.setVisibility(busy?View.VISIBLE:View.GONE);
-        LinearLayout bar=findViewById(R.id.bottom_nav);
-        boolean navigation=!page.equals("seller_coupon")&&!page.equals("seller_editor")&&!page.equals("seller_variant")&&!page.equals("login")&&!page.equals("checkout")&&!page.equals("chat")&&!page.equals("product");
-        bar.setVisibility(navigation?View.VISIBLE:View.GONE);
-        if(navigation){
-            if(admin())nav(bar,"▤","Seller Center",page.equals("seller"),this::seller);
-            nav(bar,"⌂","দোকান",page.equals("store"),this::store);
-            if(!admin())nav(bar,"▣","কার্ট"+(CartPolicy.units(cart)>0?" · "+CartPolicy.units(cart):""),page.equals("cart"),this::cart);
-            if(!admin()||!page.equals("seller"))nav(bar,"✉","ইনবক্স",page.equals("threads"),this::inbox);
-            nav(bar,"◉",signed()?"অ্যাকাউন্ট":"লগইন",page.equals("account")||page.equals("orders")||page.equals("wishlist"),this::account);
-        }
-    }
-    void nav(LinearLayout parent,String icon,String label,boolean selected,Runnable action){
-        TextView b=new TextView(this);b.setText(icon+"\n"+label);b.setTextColor(selected?DEEP:MUTED);b.setTextSize(12);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(52));b.setPadding(dp(3),dp(4),dp(3),dp(4));b.setTypeface(null,selected?Typeface.BOLD:Typeface.NORMAL);b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22ef651c),bg(selected?SECONDARY:WHITE,8),null));b.setContentDescription(label);b.setSelected(selected);b.setFocusable(true);b.setOnClickListener(v->{if(!busy)action.run();else toast("অপেক্ষা করুন…");});weighted(parent,b);
-    }
-    void status(String s){if(status!=null){status.setText(s);status.setVisibility(s.isEmpty()?View.GONE:View.VISIBLE);}}
-    void busy(boolean b){busy=b;if(progress!=null)progress.setVisibility(b?View.VISIBLE:View.GONE);}
     <T> void task(Callable<T> work,Done<T> success){task(work,success,null);}
     <T> void task(Callable<T> work,Done<T> success,Done<Exception> failure){
         if(busy)return;busy(true);final int old=epoch;
@@ -135,7 +79,7 @@ public class MainActivity extends Activity {
         if(o.outWidth<1||o.outHeight<1||o.outWidth>4096||o.outHeight>4096)return null;
         o.inJustDecodeBounds=false;o.inSampleSize=Math.max(1,Math.max(o.outWidth,o.outHeight)/420);return BitmapFactory.decodeByteArray(b,0,b.length,o);
     }
-    void store(){base("store","আপনার পছন্দের বাজার");
+    @Override public void store(){base("store","আপনার পছন্দের বাজার");
         LinearLayout banner=card(content);text(banner,"Marketplace Preview",17,DEEP,true);text(banner,announcement+" · বাস্তব ডেলিভারি বা পেমেন্ট নয়।",13,MUTED,false);
         if(!signed())button(banner,api.hasSession()?"সেশন পুনরায় সংযোগ করুন":"লগইন / নতুন অ্যাকাউন্ট",true,()->{if(api.hasSession())loadSnapshot(true);else requireLogin("store");});
         else text(banner,(admin()?"Seller • ":"স্বাগতম, ")+name,14,TEXT,true);
@@ -305,10 +249,10 @@ public class MainActivity extends Activity {
         button(content,"দোকানে ফিরে যান",false,this::store);button(content,"ওয়েবসাইটে খুলুন",false,()->openWeb(""));
     }
     void askLogout(){new AlertDialog.Builder(this).setTitle("লগআউট করবেন?").setMessage("এই ফোনের Market session বন্ধ হবে।").setNegativeButton("না",null).setPositiveButton("লগআউট",(d,w)->task(()->{api.logout();return true;},v->{resetAccount();store();loadCatalog();})).show();}
-    void account(){if(!signed()){requireLogin("account");return;}base("account","আমার অ্যাকাউন্ট");LinearLayout c=card(content);text(c,name,20,TEXT,true);text(c,email+" · "+(admin()?"Verified admin":"Verified customer"),14,MUTED,false);if(admin())button(c,"Seller Center",true,this::seller);button(c,"আমার "+(admin()?"Seller ":"")+"অর্ডার",true,this::orders);if(buyer()){button(c,"Wishlist",false,this::wishlist);button(c,"Saved addresses",false,this::addresses);}button(c,"ইনবক্স",false,this::inbox);button(c,"সেশন ও পণ্য Refresh",false,()->loadSnapshot(false));button(c,"লগআউট",false,this::askLogout);
+    @Override public void account(){if(!signed()){requireLogin("account");return;}base("account","আমার অ্যাকাউন্ট");LinearLayout c=card(content);text(c,name,20,TEXT,true);text(c,email+" · "+(admin()?"Verified admin":"Verified customer"),14,MUTED,false);if(admin())button(c,"Seller Center",true,this::seller);button(c,"আমার "+(admin()?"Seller ":"")+"অর্ডার",true,this::orders);if(buyer()){button(c,"Wishlist",false,this::wishlist);button(c,"Saved addresses",false,this::addresses);}button(c,"ইনবক্স",false,this::inbox);button(c,"সেশন ও পণ্য Refresh",false,()->loadSnapshot(false));button(c,"লগআউট",false,this::askLogout);
         LinearLayout info=card(content);text(info,"এই Native QA build-এর সীমা",17,TEXT,true);text(info,"Native catalog, নমুনা checkout, orders, wishlist, review, seller tools, Inbox ও Human Call pilot আছে। বাস্তব ফোনে পরীক্ষা বাকি। Native immediate text AI, Gemini voice fallback এবং guarded website settings save এখনো অনুমোদিত API ছাড়া চালু নয়। পেমেন্ট/ডেলিভারি কেবল demo।",14,MUTED,false);button(info,"পূর্ণ ওয়েবসাইট খুলুন",false,()->openWeb(""));
     }
-    void seller(){if(!admin()||!api.hasSession()){if(!signed())requireLogin("account");else toast("Seller access required.");return;}sellerRefresh();}
+    @Override public void seller(){if(!admin()||!api.hasSession()){if(!signed())requireLogin("account");else toast("Seller access required.");return;}sellerRefresh();}
     void sellerRefresh(){if(!admin())return;String owner=email;base("seller","SalesSathi Seller Center");text(content,"Seller data যাচাই করা হচ্ছে…",14,MUTED,false);
         task(()->Api.object(api.rpc("account_snapshot",Api.obj(),true)),r->{if(!SellerPolicy.admin(r,owner)){resetAccount();login("login");toast("Verified seller required.");return;}applySnapshot(r);renderSeller();},e->{status("Seller snapshot সাময়িকভাবে পাওয়া যায়নি।");button(content,"Retry",true,this::sellerRefresh);button(content,"Account",false,this::account);});
     }
@@ -441,7 +385,7 @@ public class MainActivity extends Activity {
         if(account==null||!CartPolicy.sameOwner("buyer",owner,account.optString("role"),account.optString("email"))){resetAccount();login("login");toast("অ্যাকাউন্ট বদলেছে। আবার লগইন করুন।");return false;}
         applySnapshot(account);JSONArray pub=data.optJSONArray("public_catalog");if(pub!=null)products=pub;return buyer();
     }
-    void cart(){if(!buyer()){if(!signed())requireLogin("cart");else{base("cart","কার্ট");text(content,"কেনাকাটার জন্য buyer account প্রয়োজন।",16,MUTED,false);}return;}
+    @Override public void cart(){if(!buyer()){if(!signed())requireLogin("cart");else{base("cart","কার্ট");text(content,"কেনাকাটার জন্য buyer account প্রয়োজন।",16,MUTED,false);}return;}
         base("cart","আমার শপিং কার্ট");text(content,"দাম ও স্টক যাচাই করছি…",14,MUTED,false);
         String owner=email;task(this::freshBuyerCatalog,data->{if(applyCartFresh(data,owner))renderCart("");},e->{status(Api.friendly(e));renderCart("দাম বা স্টক যাচাই সম্ভব হয়নি। Checkout বন্ধ আছে।");});
     }
@@ -668,7 +612,7 @@ public class MainActivity extends Activity {
        if(!SellerOrderPolicy.ack(old,action,result))throw new IOException("Order update unconfirmed");api.clearCheckout(slot);return result;
       },r->{if(r.optBoolean("stale"))toast("Order changed. Reload and review.");else toast("নমুনা order আপডেট হয়েছে।");orders();},e->{status(Api.friendly(e));toast(e instanceof PendingCheckoutException?"Previous action uncertain. Review order history first.":"Action unconfirmed. Refresh history; identical retry uses same key.");});
     }).show());}
-    void inbox(){if(!signed()){requireLogin("chat");return;}if(admin())threads();else {thread=null;threadName="SalesSathi Support";chat();}}
+    @Override public void inbox(){if(!signed()){requireLogin("chat");return;}if(admin())threads();else {thread=null;threadName="SalesSathi Support";chat();}}
     void threads(){if(!admin()){inbox();return;}saveChatDraft();thread=null;threadName="";chatDraft="";inboxMessages=new JSONArray();inboxCalls=new JSONArray();lastMessages="";
        if(!email.equalsIgnoreCase(sellerInboxOwner)){sellerInboxOwner=email;sellerThreads=new JSONArray();sellerThreadsLoaded=false;sellerDrafts.clear();sellerRead.clear();sellerInboxFilter="all";sellerInboxQuery="";}
        base("threads","Customer Inbox");LinearLayout head=card(content);text(head,"Inbox · Customer conversations",20,TEXT,true);sellerUnread=text(head,"Loading unread conversations…",14,CHAT_GREEN,true);button(head,"Refresh Inbox",false,()->refreshSellerThreads(false));EditText query=input(head,"Search customer / message / conversation","Search",1,120);query.setText(sellerInboxQuery);button(head,"Search",false,()->{sellerInboxQuery=val(query);hideKeyboard();threadDigest="";paintSellerThreads();});

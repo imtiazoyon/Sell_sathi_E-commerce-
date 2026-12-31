@@ -99,3 +99,7 @@ own coordinated conversion.
 ## Stage 60 — actual native Market human-call runtime
 - Kotlin owns foreground permission, caller/receiver identity, ringing and ringback, WebRTC audio-only SDP/ICE and audio statistics, scoped signaling, mute/routes and teardown. Existing 10-second human wait and explicit default-off AI guard remain unchanged; the UI reports connection and packet observations, not unverified handset audibility.
 - Full unsigned SDK35 build, JVM suites, original Java-facing field/method and nested callback descriptors, DEX, four ABIs, permissions and alignment pass. No actual phone call, microphone/earpiece/proximity or cross-network hardware verification, signing or install was performed.
+
+## Stage 66 — native Market UI shell
+- Kotlin now implements the actual shared Android screen shell, role-aware navigation, insets, theme, accessible buttons, inputs, status and progress state; existing Java feature screens inherit it as the next incremental migration boundary. Native call controls reference the same palette.
+- Actual Kotlin/Java compilation, all existing native JVM suites, inherited prior Activity member descriptors, call ABI, DEX, four native ABIs, microphone/network permissions and alignment pass. No physical UI/call, signing or install; AI remains disabled.
