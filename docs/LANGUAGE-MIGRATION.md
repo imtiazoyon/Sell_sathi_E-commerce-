@@ -131,3 +131,7 @@ Actual Kotlin buyer-scoped reviews and wishlist screen, fresh eligibility and ac
 ## Stage 81 — native seller dashboard
 
 Actual Kotlin verified seller snapshot, tabs, overview metrics, dated sales chart and restock/paid SKU reports. Native JVM suite, original Activity and call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. No hosted seller write or physical test.
+
+## Stage 82 — native seller coupon and settings
+
+Actual Kotlin sample coupon list/editor, revision and replay guards, local website settings preview and explicit rule-based proposals. Native JVM suite, original Activity and call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. No live coupon or website changes.
