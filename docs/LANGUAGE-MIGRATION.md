@@ -151,3 +151,7 @@ Actual Kotlin preview checkout/draft, address selection/refresh, sample COD and 
 ## Stage 86 — native order screens
 
 Actual Kotlin buyer/seller order history, tracking and sample fulfillment, role-scoped approval with fresh expected status and idempotency guards. JVM, original Activity/call ABI, unsigned SDK35, DEX, four ABIs, media permissions and alignment passed. No hosted order writes.
+
+## Stage 87 — native Market Inbox
+
+Actual Kotlin buyer/seller thread views, search/filter, per-thread draft and unread watermark, role-scoped retry-safe messages, call metadata and direction, AI order draft and history pagination. JVM, original Activity/call ABI, unsigned SDK35, DEX, four ABIs, microphone/network permissions and alignment passed. No live customer messages or audio sent.
