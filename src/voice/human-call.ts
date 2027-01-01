@@ -1,11 +1,11 @@
 // Shared browser-to-browser calling UI. Private RPC signaling; WebRTC carries audio directly.
 // No recording; when no TURN relay is configured some NAT/firewall pairs cannot connect.
-import {outputIcons} from './audio-output.js';
+import {outputIcons,selectLoudspeaker,loudspeakerHelp} from './audio-output.js';
 type Role='buyer'|'admin';
 type Phase='ringing'|'human'|'ai'|'ended';
 type CallAction='accept'|'decline'|'end'|'disconnect'|'offer'|'answer'|'connected'|'fallback'|'ai_unavailable';
 type CallRow={id:string;direction:Role;phase:Phase;mine:boolean;incoming:boolean;ring_until:string;server_now:string;outcome:string|null;offer:RTCSessionDescriptionInit|null;answer:RTCSessionDescriptionInit|null};
-type Call={id:string;direction:Role;caller:boolean;starting:boolean;device:string;account:string;consent?:boolean;shared?:boolean;row?:CallRow;stream?:MediaStream|null;pc?:RTCPeerConnection;connected?:number;muted?:boolean;fallback?:boolean;ai?:boolean;remoteAudio?:HTMLAudioElement;playBlocked?:boolean;localEnergy?:number;remoteEnergy?:number;connectTimeout?:number;disconnectTimeout?:number;audioStatsTimer?:number};
+type Call={id:string;direction:Role;caller:boolean;starting:boolean;device:string;account:string;consent?:boolean;shared?:boolean;row?:CallRow;stream?:MediaStream|null;pc?:RTCPeerConnection;connected?:number;muted?:boolean;fallback?:boolean;ai?:boolean;remoteAudio?:HTMLAudioElement;speakerBusy?:boolean;playBlocked?:boolean;localEnergy?:number;remoteEnergy?:number;connectTimeout?:number;disconnectTimeout?:number;audioStatsTimer?:number};
 type Transfer={id:string;device:string;shared?:boolean;stream:MediaStream;context:AudioContext|null;done:(connected?:boolean)=>void};
 type Port={rpc:(name:string,args:Record<string,unknown>)=>Promise<unknown>;identity:()=>string|null;aiFallback?:((route:Transfer)=>Promise<unknown>)|null;onHistory?:()=>void;iceServers?:RTCIceServer[];sharedConsent?:boolean};
 const rec=(v:unknown):Record<string,unknown>|null=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:null;
@@ -72,7 +72,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
  function show(title:string,subtitle:string){
   if(!view){
    view=document.createElement('dialog');view.className='ss-human-call';view.setAttribute('aria-labelledby','ss-human-call-title');
-   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 id="ss-human-call-title" data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। ১০ সেকেন্ডে মানুষ কল না ধরলে পরীক্ষামূলক AI কল চালু করতে চাই। AI বর্তমান পাবলিক ক্যাটালগ থেকে পণ্য, দাম ও স্টক দেখে পরামর্শ দেবে। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><label><input type="checkbox" data-ai-context-consent disabled> ঐচ্ছিক: একই আলোচনার সর্বোচ্চ ৩টি পাবলিক পণ্যের নম্বর ও একটি সাধারণ বিষয় AI মনে রাখবে (৩০ দিন), এবং পরের লেখা/ভয়েস আলোচনায় কাজে লাগাবে। Google-এ শুধু এই সীমিত প্রসঙ্গ যাবে, পূর্ণ চ্যাট নয়।</label><button type="button" data-ai-forget>মনে রাখা প্রসঙ্গ মুছে দিন</button><small data-ai-context-status role="status"></small></div><div class="ss-call-controls"><button class="ss-call-action ss-call-accept" data-human-accept hidden>'+PHONE+'<span>Accept</span></button><button class="ss-call-action ss-call-accept" data-human-start hidden>'+PHONE+'<span>Call</span></button><button class="ss-call-action" data-human-mute hidden aria-pressed="false"><span data-human-mute-icon>'+outputIcons.mic+'</span><span data-human-mute-label>Mute</span></button><button class="ss-call-action ss-call-end" data-human-end>'+outputIcons.end+'<span data-human-end-label>End call</span></button></div><p class="ss-call-default" data-human-default hidden>Audio · device default</p><button type="button" data-human-audio-enable hidden>Enable call sound</button><p data-human-audio-check role="status" hidden></p><small>Internet call · no recording</small></section>';
+   view.innerHTML='<section><div class="ss-call-brand">SALESSATHI CALL</div><div class="ss-call-avatar">'+PHONE+'</div><h2 id="ss-human-call-title" data-human-title></h2><p data-human-subtitle></p><strong data-human-clock>00:00</strong><p data-human-status role="status"></p><div data-human-consent hidden><label><input type="checkbox" data-ai-consent> আমি ১৮ বা তার বেশি বয়সী পরীক্ষক। ১০ সেকেন্ডে মানুষ কল না ধরলে পরীক্ষামূলক AI কল চালু করতে চাই। AI বর্তমান পাবলিক ক্যাটালগ থেকে পণ্য, দাম ও স্টক দেখে পরামর্শ দেবে। আমার মাইকের শব্দ Google Gemini-এর ফ্রি সেবায় যাবে; Google তা উন্নত করতে ব্যবহার করতে পারে ও মানব পর্যালোচনা করতে পারে। নাম, ফোন, ঠিকানা, অর্ডার নম্বর, OTP বা পেমেন্ট তথ্য বলব না।</label><label><input type="checkbox" data-ai-context-consent disabled> ঐচ্ছিক: একই আলোচনার সর্বোচ্চ ৩টি পাবলিক পণ্যের নম্বর ও একটি সাধারণ বিষয় AI মনে রাখবে (৩০ দিন), এবং পরের লেখা/ভয়েস আলোচনায় কাজে লাগাবে। Google-এ শুধু এই সীমিত প্রসঙ্গ যাবে, পূর্ণ চ্যাট নয়।</label><button type="button" data-ai-forget>মনে রাখা প্রসঙ্গ মুছে দিন</button><small data-ai-context-status role="status"></small></div><div class="ss-call-controls"><button class="ss-call-action ss-call-accept" data-human-accept hidden>'+PHONE+'<span>Accept</span></button><button class="ss-call-action ss-call-accept" data-human-start hidden>'+PHONE+'<span>Call</span></button><button class="ss-call-action" data-human-mute hidden aria-pressed="false"><span data-human-mute-icon>'+outputIcons.mic+'</span><span data-human-mute-label>Mute</span></button><button class="ss-call-action" data-human-speaker hidden aria-pressed="false">'+outputIcons.speaker+'<span>Loudspeaker</span></button><button class="ss-call-action ss-call-end" data-human-end>'+outputIcons.end+'<span data-human-end-label>End call</span></button></div><p class="ss-call-default" data-human-default hidden>Audio · device default</p><button type="button" data-human-audio-enable hidden>Enable call sound</button><p data-human-audio-check role="status" hidden></p><small>Internet call · no recording</small></section>';
    document.body.append(view);
    el('[data-human-accept]').onclick=()=>void accept();
    el('[data-human-start]').onclick=()=>void create();
@@ -80,17 +80,18 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
    el('[data-ai-consent]').onchange=()=>{const box=el('[data-ai-context-consent]');box.disabled=!sharedConsent||!el('[data-ai-consent]').checked;if(box.disabled)box.checked=false;};
    el('[data-ai-forget]').onclick=async()=>{if(!sharedConsent||role()!=='buyer'||account!==identity())return;const before=account,b=el('[data-ai-forget]');b.disabled=true;try{await rpc('market_shared_forget',{});if(before!==identity())return;el('[data-ai-context-consent]').checked=false;el('[data-ai-context-status]').textContent='মনে রাখা প্রসঙ্গ মুছে গেছে। আগের চ্যাট অক্ষত।';}catch{if(before===identity())el('[data-ai-context-status]').textContent='মুছতে পারিনি, আবার চেষ্টা করুন।';}finally{b.disabled=false;}};
    el('[data-human-end]').onclick=()=>void cancel();
+   el('[data-human-speaker]').onclick=()=>{if(active)void speaker(active,true);};
    el('[data-human-mute]').onclick=()=>{const v=active;if(!v?.stream)return;v.muted=!v.muted;for(const t of v.stream.getAudioTracks())t.enabled=!v.muted;el('[data-human-mute]').setAttribute('aria-pressed',String(v.muted));el('[data-human-mute-label]').textContent=v.muted?'Unmute':'Mute';el('[data-human-mute-icon]').innerHTML=v.muted?outputIcons.mute:outputIcons.mic;};
    el('[data-human-audio-enable]').onclick=()=>{const v=active;if(v){unlock();void playRemote(v,true);}};
    view.addEventListener('cancel',e=>{e.preventDefault();void cancel();});
   }
   el('[data-human-title]').textContent=title;el('[data-human-subtitle]').textContent=subtitle;
   el('[data-human-clock]').textContent='00:00';status('');
-  el('[data-human-audio-check]').hidden=true;el('[data-human-audio-enable]').hidden=true;el('[data-human-mute]').setAttribute('aria-pressed','false');el('[data-human-mute-label]').textContent='Mute';el('[data-human-mute-icon]').innerHTML=outputIcons.mic;
+  el('[data-human-speaker]').setAttribute('aria-pressed','false');el('[data-human-default]').textContent='Audio · device default';el('[data-human-audio-check]').hidden=true;el('[data-human-audio-enable]').hidden=true;el('[data-human-mute]').setAttribute('aria-pressed','false');el('[data-human-mute-label]').textContent='Mute';el('[data-human-mute-icon]').innerHTML=outputIcons.mic;
   if(!view.open)view.showModal();
  }
  function controls({start=false,accept=false,live=false,consent=false,end='End call'}={}){
-  el('[data-human-start]').hidden=!start;el('[data-human-accept]').hidden=!accept;el('[data-human-mute]').hidden=!live;el('[data-human-default]').hidden=!live;if(!view)return;view.dataset.phase=live?'active':(accept?'incoming':start?'ready':end==='Close'?'ended':'connecting');el('[data-human-consent]').hidden=!consent;el('[data-human-end-label]').textContent=end;
+  el('[data-human-start]').hidden=!start;el('[data-human-accept]').hidden=!accept;el('[data-human-mute]').hidden=!live;el('[data-human-speaker]').hidden=!live;el('[data-human-default]').hidden=!live;if(!view)return;view.dataset.phase=live?'active':(accept?'incoming':start?'ready':end==='Close'?'ended':'connecting');el('[data-human-consent]').hidden=!consent;el('[data-human-end-label]').textContent=end;
  }
 
  function cleanup(v:Call|null,retain=false){
@@ -158,6 +159,12 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
   if(pc.iceGatheringState==='complete')return;
   await new Promise<void>(resolve=>{let t:number;const check=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);pc.removeEventListener('icegatheringstatechange',check);resolve();}};pc.addEventListener('icegatheringstatechange',check);t=setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',check);resolve();},4500);});
  }
+ async function speaker(v:Call,manual=false){
+  if(!same(v)||v.speakerBusy||!v.remoteAudio)return;v.speakerBusy=true;
+  const selected=await selectLoudspeaker(v.remoteAudio,()=>same(v));v.speakerBusy=false;
+  if(!same(v))return;el('[data-human-speaker]').setAttribute('aria-pressed',String(selected));
+  el('[data-human-default]').textContent=selected?'Loudspeaker selected':manual?loudspeakerHelp:'Audio · device default';
+ }
  async function playRemote(v:Call,manual=false){
   if(!same(v)||!v.remoteAudio)return;
   try{v.remoteAudio.muted=false;v.remoteAudio.volume=1;await v.remoteAudio.play();
@@ -195,7 +202,7 @@ export function installHumanCalls({rpc,identity,aiFallback=null,onHistory=()=>{}
   pc.ontrack=e=>{
    if(!same(v)||e.track.kind!=='audio')return;
    if(!v.remoteAudio){const audio=document.createElement('audio');audio.autoplay=true;audio.muted=false;audio.volume=1;audio.setAttribute('playsinline','');audio.setAttribute('aria-hidden','true');audio.className='ss-remote-audio';document.body.append(audio);v.remoteAudio=audio;}
-   v.remoteAudio.srcObject=new MediaStream([e.track]);
+   v.remoteAudio.srcObject=new MediaStream([e.track]);void speaker(v);
    e.track.addEventListener('unmute',()=>{if(same(v)&&v.remoteAudio?.paused)void playRemote(v);});
    void playRemote(v);
   };

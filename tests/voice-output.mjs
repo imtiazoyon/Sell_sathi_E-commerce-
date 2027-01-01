@@ -7,3 +7,9 @@ const ctx={sinkId:'',async setSinkId(id){this.sinkId=id}};assert.equal(actualSin
 await assert.rejects(()=>routeAudio({},'a'),/unavailable/);await assert.rejects(()=>routeAudio({sinkId:'',setSinkId:async()=>{}},'a'),/not switched/);
 await assert.rejects(()=>routeAudio({setSinkId:async()=>{}},'a'),/unavailable/);
 console.log('PASS explicit audio output classification, real sink selection, return to default and honest unsupported fallback.');
+
+const {selectLoudspeaker}=await import('../web/modules/voice/audio-output.js');
+let chosen='';const fakeSink={sinkId:'',async setSinkId(id){this.sinkId=id;chosen=id;}};const speakerDevices={enumerateDevices:async()=>[{kind:'audiooutput',deviceId:'speaker-1',label:'Built-in speaker'},{kind:'audiooutput',deviceId:'headset-1',label:'Bluetooth headset'}]};
+assert.equal(await selectLoudspeaker(fakeSink,()=>true,speakerDevices),true);assert.equal(chosen,'speaker-1');
+assert.equal(await selectLoudspeaker(fakeSink,()=>true,{enumerateDevices:async()=>[{kind:'audiooutput',deviceId:'headset-1',label:'Headset'}]}),false);assert.equal(chosen,'speaker-1');
+assert.equal(await selectLoudspeaker({},()=>true,speakerDevices),false);assert.equal(await selectLoudspeaker(fakeSink,()=>false,speakerDevices),false);console.log('PASS single loudspeaker selects verified speaker only, unsupported and ended calls do not claim success.');

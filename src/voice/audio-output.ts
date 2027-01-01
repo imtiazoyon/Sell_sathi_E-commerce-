@@ -112,3 +112,11 @@ export function attachAudioRouter({root,sink,buttons,active,devices=navigator.me
  render();void refresh().then(()=>{if(ready()){render();if(missing())show(missingMessage());}}).catch(()=>{if(ready()){render();if(missing())show(missingMessage());}});
  return {render,close(){closed=true;for(const [node,fn] of handlers)node.removeEventListener('click',fn);devices?.removeEventListener?.('devicechange',changed);initialSink?.removeEventListener?.('sinkchange',changed);panel.hidden=true;if(routeLabel)routeLabel.hidden=true;for(const b of Object.values(buttons)){b.setAttribute('aria-pressed','false');b.disabled=true;}}};
 }
+
+// Web-only single loudspeaker action. Never infer physical speaker from the
+// default sink label, and never switch to a headset or earpiece by guesswork.
+export async function selectLoudspeaker(sink:Sink|null|undefined,active:()=>boolean,devices:Devices|undefined=navigator.mediaDevices):Promise<boolean>{
+ if(!active()||typeof sink?.setSinkId!=='function'||typeof sink.sinkId!=='string'||typeof devices?.enumerateDevices!=='function')return false;
+ try{const found=await devices.enumerateDevices();if(!active())return false;const choice=speakerCandidate(outputChoices(found));if(!choice)return false;await routeAudio(sink,choice.id);return active();}catch{return false;}
+}
+export const loudspeakerHelp='Loudspeaker is controlled by your phone. Choose speaker in the device’s media output and turn up media volume.';

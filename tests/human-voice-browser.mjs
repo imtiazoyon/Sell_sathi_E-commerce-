@@ -63,16 +63,18 @@ try{
  for(const page of [a,b]){
   const call=page.locator('.ss-human-call');
   assert(await call.evaluate(el=>el.scrollWidth<=el.clientWidth));
-  assert.equal(await call.locator('[data-human-speaker],[data-human-earpiece],[data-route-panel]').count(),0);
-  assert.equal(await call.locator('.ss-call-controls button:visible').count(),2);
-  assert.equal(await call.locator('[data-human-default]').textContent(),'Audio · device default');
-  assert.equal(await page.evaluate(()=>window.testOutputSinks?.length||0),0);
-  await page.evaluate(()=>{window.testHeadsetRemoved=true;window.testEnumError=true;navigator.mediaDevices.dispatchEvent(new Event('devicechange'));});
-  assert.equal(await page.evaluate(()=>window.testOutputSinks?.length||0),0);
+  assert.equal(await call.locator('[data-human-earpiece],[data-route-panel]').count(),0);
+  assert.equal(await call.locator('.ss-call-controls button:visible').count(),3);
+  await call.locator('[data-human-speaker]').click();
+  await page.waitForFunction(()=>window.testOutputSinks?.includes('speaker'));
+  assert.equal(await call.locator('[data-human-speaker]').getAttribute('aria-pressed'),'true');
+  assert.equal(await call.locator('[data-human-default]').textContent(),'Loudspeaker selected');
+  await page.evaluate(()=>{window.testEnumError=true;});await call.locator('[data-human-speaker]').click();
+  await call.getByText(/controlled by your phone/).waitFor();
   assert(await call.locator('[data-human-default]').isVisible());
   if(process.env.CALL_UI_PREVIEW)await page.screenshot({path:process.env.CALL_UI_PREVIEW+'/'+(page===a?'admin':'customer')+'.png'});
  }
- console.log('PASS both human call UI paths: only Mute and End, device default, no forced route or output panel');
+ console.log('PASS both human call UI paths: single Loudspeaker, Mute and End, genuine selected route or device default; no earpiece');
  await b.locator('[data-human-mute]').click();assert.equal(await b.locator('[data-human-mute]').getAttribute('aria-pressed'),'true');
  await b.locator('[data-human-end]').click();assert.equal(await b.locator('.ss-remote-audio').count(),0);await a.getByText('Call ended.',{exact:true}).waitFor({timeout:5000});await a.locator('[data-human-end]').click();
  const thread=(await db.query('select thread_id from commerce_lab.human_voice_calls limit 1')).rows[0].thread_id;

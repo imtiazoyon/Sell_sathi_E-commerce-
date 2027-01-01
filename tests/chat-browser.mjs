@@ -46,8 +46,8 @@ async function context(viewport){
  await ctx.addInitScript(()=>{
   const original=navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
   const sink=new WeakMap();
-  Object.defineProperty(AudioContext.prototype,'sinkId',{configurable:true,get(){return sink.get(this)||'';}});
-  AudioContext.prototype.setSinkId=async function(id){sink.set(this,id);(window.testAudioSinks??=[]).push(id);};
+  Object.defineProperty(HTMLMediaElement.prototype,'sinkId',{configurable:true,get(){return sink.get(this)||'';}});
+  HTMLMediaElement.prototype.setSinkId=async function(id){sink.set(this,id);(window.testAudioSinks??=[]).push(id);};
   navigator.mediaDevices.enumerateDevices=async()=>window.testSpeakerRoutes?[{kind:'audiooutput',deviceId:'default',label:'Default'},{kind:'audiooutput',deviceId:'real-speaker',label:'Built-in speaker'},{kind:'audiooutput',deviceId:'headset',label:'Bluetooth headset'},{kind:'audiooutput',deviceId:'earpiece',label:'Built-in earpiece'}]:[{kind:'audiooutput',deviceId:'default',label:'Default - speaker'}];
  });
 
@@ -121,7 +121,7 @@ try{
  const buyerDemo=buyer.locator('.voice-demo-dialog');await buyerDemo.waitFor({timeout:20000});
  
  await buyerDemo.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
- assert.equal(await buyerDemo.locator('[data-voice-speaker],[data-voice-earpiece],[data-route-panel]').count(),0);
+ assert.equal(await buyerDemo.locator('[data-voice-earpiece],[data-route-panel]').count(),0);
  assert(await buyerDemo.locator('[data-voice-default]').isVisible());
  assert.equal(await buyer.evaluate(()=>window.testAudioSinks?.length||0),0);
  await buyerDemo.locator('[data-voice-end]').click();
@@ -146,10 +146,9 @@ try{
  await dialog.getByText('Connected · speak in Bangla',{exact:true}).waitFor({timeout:15000});
  for(let i=0;i<35&&voiceAudio===0;i++)await admin.waitForTimeout(100);
  assert(voiceAudio>0,'PCM streamed from fake microphone');
- assert.equal(await dialog.locator('[data-voice-speaker],[data-voice-earpiece],[data-route-panel]').count(),0);
+ assert.equal(await dialog.locator('[data-voice-earpiece],[data-route-panel]').count(),0);
  assert(await dialog.locator('[data-voice-default]').isVisible());
- assert.equal(await admin.evaluate(()=>window.testAudioSinks?.length||0),0);
- console.log('PASS web uses device-default output without selector');
+ await dialog.locator('[data-voice-speaker]').click();await admin.waitForFunction(()=>window.testAudioSinks?.includes('real-speaker'));assert.equal(await dialog.locator('[data-voice-speaker]').getAttribute('aria-pressed'),'true');console.log('PASS single real speaker route and default when browser exposes none');
  if(process.env.VOICE_UI_PREVIEW)await admin.screenshot({path:process.env.VOICE_UI_PREVIEW+'/voice-active.png'});
  await dialog.locator('[data-voice-mute]').click();assert.equal(await dialog.locator('[data-mute-label]').innerText(),'Unmute mic');await admin.waitForTimeout(150);assert(voiceEnd>0);
  const mutedAt=voiceAudio;await admin.waitForTimeout(250);assert.equal(voiceAudio,mutedAt);
